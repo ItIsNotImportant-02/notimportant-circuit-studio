@@ -1,0 +1,47 @@
+{
+  "name": "notimportant-circuit-studio",
+  "productName": "NotImportant Circuit Studio",
+  "version": "0.1.0",
+  "description": "Simulátor elektrických obvodů s bloky, postavený na ngspice",
+  "private": true,
+  "type": "module",
+  "main": "dist/electron/main.cjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:unit": "vitest run --project jadro",
+    "test:sim": "vitest run --project simulace",
+    "build": "node skripty/build.mjs && vite build",
+    "dev:web": "node skripty/build.mjs && node dist/dev/server.mjs",
+    "start": "npm run build && electron .",
+    "e2e": "node skripty/build.mjs && vite build && playwright test",
+    "mcp": "node dist/mcp/server.mjs",
+    "knihovna:test": "node dist/cli/cli.mjs test-knihovny",
+    "dist:win": "npm run build && electron-builder --win"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "katex": "^0.19.1",
+    "koffi": "^3.4.0",
+    "mathjs": "^15.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "uplot": "^1.6.32",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  }
+}
