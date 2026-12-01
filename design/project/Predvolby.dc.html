@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Předvolby – vzhled a motivy</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4E9E}a:hover{color:#163a77}
+.t-papir{--bg:#EFEBE2;--chrome:#E6E1D5;--panel:#F6F3EC;--panel2:#FFFDF8;--line:#D6CFBF;--line2:#BDB4A0;--text:#1E1C18;--muted:#5E584C;--dim:#6E675A;--accent:#1F4E9E;--accent-ink:#FFFFFF;--accent-soft:#DCE5F3;--canvas:#FBF9F3;--grid:#EEE8DA;--grid-major:#DDD4C0;--ink:#1E1C18;--wire0:#8C877B;--vpos:#C2361F;--vneg:#2459C4;--current:#D9480F;--ok:#2F7A3E;--warn:#8A4E00;--warn-bg:#F8E9C8;--err:#B3261E;--sym:#FBF9F3;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-osciloskop{--bg:#0B0E0C;--chrome:#060807;--panel:#101411;--panel2:#161B17;--line:#243027;--line2:#33433A;--text:#D8E6DC;--muted:#9FB3A5;--dim:#7F9486;--accent:#F5D90A;--accent-ink:#141200;--accent-soft:#2A2A0C;--canvas:#070A08;--grid:#101812;--grid-major:#1D2A21;--ink:#B9CCBF;--wire0:#56695C;--vpos:#F5D90A;--vneg:#22D3EE;--current:#FF5FD2;--ok:#4ADE80;--warn:#F5B43B;--warn-bg:#2A1F08;--err:#F87171;--sym:#0B0E0C;--font-ui:'IBM Plex Mono',ui-monospace,monospace;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-blueprint{--bg:#123A66;--chrome:#0D2D50;--panel:#15426F;--panel2:#1A4C7E;--line:#2C5F94;--line2:#3D73AA;--text:#EAF2FF;--muted:#BFD1EA;--dim:#A3BBDD;--accent:#FFD166;--accent-ink:#1A1400;--accent-soft:#24578C;--canvas:#0F3560;--grid:#15406F;--grid-major:#215189;--ink:#F2F7FF;--wire0:#9FB6D3;--vpos:#FFD166;--vneg:#7FD3FF;--current:#FF8A5C;--ok:#7BE0A6;--warn:#FFD166;--warn-bg:#3A3A1E;--err:#FF8A80;--sym:#0F3560;--font-ui:'IBM Plex Sans Condensed','IBM Plex Sans',sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-grafit{--bg:#1A1B1E;--chrome:#141518;--panel:#202226;--panel2:#272A2F;--line:#33363C;--line2:#42464D;--text:#E4E4E2;--muted:#B0B1AD;--dim:#8F918C;--accent:#E8A33D;--accent-ink:#1A1206;--accent-soft:#3A2F1C;--canvas:#16171A;--grid:#1D1F23;--grid-major:#2B2E34;--ink:#D6D6D2;--wire0:#7D8087;--vpos:#E8A33D;--vneg:#5B9BE8;--current:#7EE0C3;--ok:#7BC88F;--warn:#E8A33D;--warn-bg:#33281A;--err:#E57373;--sym:#1A1B1E;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.app{background:var(--bg);color:var(--text);font-family:var(--font-ui)}
+.mono{font-family:var(--font-mono)}
+.lbl{font:500 10.5px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.btn{height:28px;padding:0 12px;border:1px solid var(--line2);border-radius:3px;background:var(--panel2);color:var(--text);font:500 12.5px var(--font-ui);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:3px;overflow:hidden}
+.seg button{height:26px;padding:0 10px;border:0;border-right:1px solid var(--line);background:var(--panel2);color:var(--muted);font:500 12px var(--font-ui);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.field{height:28px;border:1px solid var(--line2);border-radius:3px;background:var(--panel2);color:var(--text);padding:0 8px;font:500 12.5px var(--font-ui);box-sizing:border-box}
+.nav button{display:flex;align-items:center;width:100%;height:32px;padding:0 14px;border:0;background:transparent;color:var(--text);font:400 13px var(--font-ui);text-align:left;cursor:pointer}
+.nav button.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+.set{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.set .d{font-size:12px;color:var(--muted);margin-top:2px}
+.card{display:flex;flex-direction:column;padding:0;background:var(--panel2);border-radius:3px;cursor:pointer;text-align:left;font:inherit;color:var(--text);overflow:hidden}
+.pv{display:block;height:118px;background:var(--bg);position:relative;font-family:var(--font-ui)}
+.paper{background-color:var(--canvas);background-image:linear-gradient(var(--grid-major) 1px,transparent 1px),linear-gradient(90deg,var(--grid-major) 1px,transparent 1px),linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:40px 40px,40px 40px,8px 8px,8px 8px}
+</style>
+</helmet>
+<div class="app t-{{t}}" style="width:100%;height:900px;display:flex;flex-direction:column;font-size:13px;overflow:hidden">
+
+  <div style="height:30px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--chrome);border-bottom:1px solid var(--line2);flex-shrink:0">
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2" style="stroke:var(--ink)"/><path d="M3 11h3l1.5-5 3 8 1.5-3H15" style="stroke:var(--accent)" stroke-width="1.6"/></svg>
+    <span class="mono" style="font-weight:600;font-size:12px;letter-spacing:.08em">PŘEDVOLBY</span>
+    <span class="mono" style="margin-left:auto;font-size:11px;color:var(--muted)">Ctrl ,</span>
+  </div>
+
+  <div style="flex:1;display:flex;min-height:0">
+    <nav class="nav" style="width:240px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line2);padding:10px 0" aria-label="Sekce předvoleb">
+      <div style="padding:0 14px 8px"><input class="field" style="width:100%" placeholder="Hledat nastavení" aria-label="Hledat nastavení"></div>
+      <button class="on">Vzhled a motivy</button>
+      <button>Plátno a značky</button>
+      <button>Simulace a ngspice</button>
+      <button>Čísla a jednotky</button>
+      <button>Klávesové zkratky</button>
+      <button>Knihovna a soubory</button>
+      <button>Export (KiCad, protokoly)</button>
+    </nav>
+
+    <main style="flex:1;min-width:0;overflow:auto;padding:22px 32px 32px">
+      <h1 style="margin:0;font-size:22px;font-weight:600">Vzhled a motivy</h1>
+      <div style="margin-top:4px;color:var(--muted);font-size:13px">Motiv mění barvy, písmo i vzhled plátna. Každý motiv je soubor JSON ve složce <span class="mono">knihovna/motivy</span>, takže si můžeš udělat vlastní, podobně jako ve VS Code.</div>
+
+      <div class="lbl" style="margin:22px 0 10px">Motiv · vybrán: {{name}}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px">
+        <sc-for list="{{themes}}" as="th" hint-placeholder-count="4">
+          <button class="card" style="border:2px solid {{th.ring}}" onClick="{{th.pick}}" aria-pressed="{{th.sel}}">
+            <span class="pv {{th.cls}}">
+              <span style="position:absolute;left:0;right:0;top:0;height:12px;background:var(--chrome);border-bottom:1px solid var(--line)"></span>
+              <span style="position:absolute;left:0;right:0;top:12px;height:16px;background:var(--panel);border-bottom:1px solid var(--line2)"></span>
+              <span style="position:absolute;left:6px;top:15px;width:26px;height:10px;background:var(--accent-soft);border:1px solid var(--accent)"></span>
+              <span style="position:absolute;left:0;top:28px;bottom:0;width:42px;background:var(--panel);border-right:1px solid var(--line2)"></span>
+              <span style="position:absolute;right:0;top:28px;bottom:0;width:48px;background:var(--panel);border-left:1px solid var(--line2)"></span>
+              <span class="paper" style="position:absolute;left:43px;right:49px;top:29px;bottom:0"></span>
+              <svg viewBox="0 0 120 90" style="position:absolute;left:43px;right:49px;top:29px;bottom:0;width:calc(100% - 92px);height:89px" aria-hidden="true">
+                <path d="M14 60V20h46v8M60 52v8M60 40h30v8" fill="none" style="stroke:var(--vpos)" stroke-width="2"/>
+                <path d="M14 60v18h76v-14M60 72v6" fill="none" style="stroke:var(--wire0)" stroke-width="2"/>
+                <rect x="55" y="28" width="10" height="24" style="fill:var(--sym);stroke:var(--ink)" stroke-width="1.5"/>
+                <circle cx="90" cy="56" r="8" style="fill:var(--sym);stroke:var(--ink)" stroke-width="1.5"/>
+                <path d="M14 30V20h20" fill="none" style="stroke:var(--current)" stroke-width="2.5" stroke-dasharray="1.5 6" stroke-linecap="round"/>
+              </svg>
+              <span style="position:absolute;right:8px;top:36px;width:32px;height:6px;background:var(--line2)"></span>
+              <span style="position:absolute;right:8px;top:48px;width:24px;height:6px;background:var(--line2)"></span>
+              <span style="position:absolute;right:8px;top:62px;width:32px;height:10px;background:var(--accent)"></span>
+            </span>
+            <span style="display:block;padding:8px 10px 10px;border-top:1px solid var(--line2)">
+              <span style="display:block;font-weight:600;font-size:13px">{{th.name}}</span>
+              <span style="display:block;font-size:11.5px;color:var(--muted);margin-top:1px">{{th.desc}}</span>
+            </span>
+          </button>
+        </sc-for>
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:170px;border:2px dashed var(--line2);border-radius:3px;color:var(--muted);font-size:12px;text-align:center;padding:10px">
+          <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+          <span>Vlastní motiv</span>
+          <span style="display:flex;gap:6px"><button class="btn" style="height:24px;font-size:11.5px">Načíst .json</button><button class="btn" style="height:24px;font-size:11.5px">Upravit barvy</button></span>
+        </div>
+      </div>
+
+      <div class="lbl" style="margin:28px 0 0">Úpravy nad motivem</div>
+      <div class="set">
+        <div><div>Písmo rozhraní</div><div class="d">Hodnoty a jednotky vždy neproporcionálním písmem.</div></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <select class="field" aria-label="Písmo rozhraní"><option>Dle motivu</option><option>IBM Plex Sans</option><option>IBM Plex Mono</option><option>Systémové</option></select>
+          <div class="seg" role="group" aria-label="Velikost písma"><button>Malé</button><button class="on">Střední</button><button>Velké</button></div>
+        </div>
+      </div>
+      <div class="set">
+        <div><div>Hustota rozhraní</div><div class="d">Kompaktní = víc místa pro plátno.</div></div>
+        <div class="seg" role="group" aria-label="Hustota" style="justify-self:start"><button class="on">Kompaktní</button><button>Normální</button></div>
+      </div>
+      <div class="set">
+        <div><div>Barvy napětí na vodičích</div><div class="d">Jak se barví vodiče podle potenciálu.</div></div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <div class="seg" role="group" aria-label="Barevná stupnice"><button class="on">Dle motivu</button><button>Modrá → červená</button><button>Vypnuto</button></div>
+          <span style="width:120px;height:8px;background:linear-gradient(90deg,var(--vneg),var(--wire0),var(--vpos))"></span>
+        </div>
+      </div>
+      <div class="set">
+        <div><div>Animace proudu</div><div class="d">Tečky na vodičích, rychlost ∝ velikost proudu.</div></div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" checked style="accent-color:var(--accent)">zapnuto</label>
+          <label for="rch" style="color:var(--muted);font-size:12px">rychlost</label><input id="rch" type="range" value="50" style="width:160px;accent-color:var(--accent)">
+        </div>
+      </div>
+      <div class="set">
+        <div><div>Schematické značky</div><div class="d">Jak se kreslí součástky.</div></div>
+        <div class="seg" role="group" aria-label="Norma značek" style="justify-self:start"><button class="on">IEC / ČSN</button><button>ANSI (USA)</button></div>
+      </div>
+      <div class="set">
+        <div><div>Plátno</div><div class="d">Podklad pod schématem.</div></div>
+        <div class="seg" role="group" aria-label="Podklad plátna" style="justify-self:start"><button class="on">Milimetrový papír</button><button>Tečky</button><button>Čisté</button></div>
+      </div>
+    </main>
+  </div>
+
+  <footer style="height:52px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 20px;background:var(--panel);border-top:1px solid var(--line2)">
+    <button class="btn">Obnovit výchozí</button>
+    <span class="mono" style="font-size:11px;color:var(--muted)">změny se ukazují hned</span>
+    <span style="margin-left:auto;display:flex;gap:8px"><button class="btn">Zrušit</button><button class="btn pri">Použít</button></span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motiv":{"editor":"enum","options":["papir","osciloskop","blueprint","grafit"],"default":"papir"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const t = (this.state && this.state.t) || this.props.motiv || 'papir';
+    const list = [
+      { id: 'papir', name: 'Laboratorní papír', desc: 'Světlý · milimetrový papír a inkoust' },
+      { id: 'osciloskop', name: 'Osciloskop', desc: 'Tmavý · barvy stop jako na obrazovce' },
+      { id: 'blueprint', name: 'Blueprint', desc: 'Modrý technický výkres' },
+      { id: 'grafit', name: 'Grafit', desc: 'Neutrální tmavý · jantarový akcent' }
+    ];
+    const cur = list.find((x) => x.id === t) || list[0];
+    return {
+      t: cur.id,
+      name: cur.name,
+      themes: list.map((x) => ({
+        id: x.id,
+        name: x.name,
+        desc: x.desc,
+        cls: 't-' + x.id,
+        sel: x.id === cur.id,
+        ring: x.id === cur.id ? 'var(--accent)' : 'var(--line2)',
+        pick: () => this.setState({ t: x.id })
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

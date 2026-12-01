@@ -1,0 +1,25 @@
+# závislosti a sestavení
+node_modules/
+dist/
+out/
+build/
+release/
+*.tsbuildinfo
+
+# mezipaměť výsledků simulace
+vysledky/
+*.raw
+
+# tajné údaje (např. token TME API)
+.env
+.env.*
+*.secret.json
+
+# systém a editory
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log

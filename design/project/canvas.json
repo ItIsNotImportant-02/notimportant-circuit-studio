@@ -1,0 +1,24 @@
+{
+  "v": 3,
+  "createdOnFiles": { "v": 1, "at": "2026-12-01T18:20:00Z" },
+  "title": "Simulátor – návrh rozhraní",
+  "launch": { "view": "canvas" },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 1440, "h": 900, "title": "1 · Hlavní okno – pás nástrojů, struktura, vlastnosti", "expand": "fill" },
+    "Rozbaleno.dc.html": { "x": 1520, "y": 0, "w": 1440, "h": 900, "title": "2 · Pohled Součástky – celý obvod", "expand": "fill" },
+    "KartaBloku.dc.html": { "x": 0, "y": 1020, "w": 1440, "h": 900, "title": "3 · Karta bloku", "expand": "fill" },
+    "AnalyzaAC.dc.html": { "x": 1520, "y": 1020, "w": 1440, "h": 900, "title": "4 · Kompenzovaný dělič – frekvence a čas", "expand": "fill" },
+    "Predvolby.dc.html": { "x": 0, "y": 2040, "w": 1440, "h": 900, "title": "5 · Předvolby – motivy vzhledu", "expand": "fill", "is_interactive": true },
+    "Domov.dc.html": { "x": 1520, "y": 2040, "w": 1440, "h": 900, "title": "6 · Domovská obrazovka – obvody a bloky", "expand": "fill" },
+    "EditorBloku.dc.html": { "x": 0, "y": 3060, "w": 1440, "h": 900, "title": "7 · Editor bloku – spolupráce s Claudem", "expand": "fill" },
+    "Katalog.dc.html": { "x": 1520, "y": 3060, "w": 1440, "h": 900, "title": "8 · Katalog dílů – TME / GME", "expand": "fill" },
+    "Pristroje.dc.html": { "x": 0, "y": 4080, "w": 1440, "h": 900, "title": "9 · Přístroje jako v laboratoři", "expand": "fill" },
+    "PrechodovyDej.dc.html": { "x": 1520, "y": 4080, "w": 1440, "h": 900, "title": "10 · Přechodový děj – přehrávání, průběhy, logika", "expand": "fill" }
+  },
+  "order": ["Main.dc.html", "Rozbaleno.dc.html", "KartaBloku.dc.html", "AnalyzaAC.dc.html", "Predvolby.dc.html", "Domov.dc.html", "EditorBloku.dc.html", "Katalog.dc.html", "Pristroje.dc.html", "PrechodovyDej.dc.html"],
+  "notes": {
+    "nadpis": { "x": 0, "y": -300, "text": "Simulátor – návrh rozhraní v0.3", "kind": "title1", "maxW": 2960 }
+  },
+  "designSystems": []
+}

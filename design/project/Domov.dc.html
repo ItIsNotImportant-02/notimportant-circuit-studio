@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Domovská obrazovka</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4E9E}a:hover{color:#163a77}
+.t-papir{--bg:#EFEBE2;--chrome:#E6E1D5;--panel:#F6F3EC;--panel2:#FFFDF8;--line:#D6CFBF;--line2:#BDB4A0;--text:#1E1C18;--muted:#5E584C;--dim:#6E675A;--accent:#1F4E9E;--accent-ink:#FFFFFF;--accent-soft:#DCE5F3;--canvas:#FBF9F3;--grid:#EEE8DA;--grid-major:#DDD4C0;--ink:#1E1C18;--wire0:#8C877B;--vpos:#C2361F;--vneg:#2459C4;--current:#D9480F;--ok:#2F7A3E;--warn:#8A4E00;--warn-bg:#F8E9C8;--err:#B3261E;--sym:#FBF9F3;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-osciloskop{--bg:#0B0E0C;--chrome:#060807;--panel:#101411;--panel2:#161B17;--line:#243027;--line2:#33433A;--text:#D8E6DC;--muted:#9FB3A5;--dim:#7F9486;--accent:#F5D90A;--accent-ink:#141200;--accent-soft:#2A2A0C;--canvas:#070A08;--grid:#101812;--grid-major:#1D2A21;--ink:#B9CCBF;--wire0:#56695C;--vpos:#F5D90A;--vneg:#22D3EE;--current:#FF5FD2;--ok:#4ADE80;--warn:#F5B43B;--warn-bg:#2A1F08;--err:#F87171;--sym:#0B0E0C;--font-ui:'IBM Plex Mono',ui-monospace,monospace;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-blueprint{--bg:#123A66;--chrome:#0D2D50;--panel:#15426F;--panel2:#1A4C7E;--line:#2C5F94;--line2:#3D73AA;--text:#EAF2FF;--muted:#BFD1EA;--dim:#A3BBDD;--accent:#FFD166;--accent-ink:#1A1400;--accent-soft:#24578C;--canvas:#0F3560;--grid:#15406F;--grid-major:#215189;--ink:#F2F7FF;--wire0:#9FB6D3;--vpos:#FFD166;--vneg:#7FD3FF;--current:#FF8A5C;--ok:#7BE0A6;--warn:#FFD166;--warn-bg:#3A3A1E;--err:#FF8A80;--sym:#0F3560;--font-ui:'IBM Plex Sans Condensed','IBM Plex Sans',sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-grafit{--bg:#1A1B1E;--chrome:#141518;--panel:#202226;--panel2:#272A2F;--line:#33363C;--line2:#42464D;--text:#E4E4E2;--muted:#B0B1AD;--dim:#8F918C;--accent:#E8A33D;--accent-ink:#1A1206;--accent-soft:#3A2F1C;--canvas:#16171A;--grid:#1D1F23;--grid-major:#2B2E34;--ink:#D6D6D2;--wire0:#7D8087;--vpos:#E8A33D;--vneg:#5B9BE8;--current:#7EE0C3;--ok:#7BC88F;--warn:#E8A33D;--warn-bg:#33281A;--err:#E57373;--sym:#1A1B1E;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.app{background:var(--bg);color:var(--text);font-family:var(--font-ui)}
+.mono{font-family:var(--font-mono)}
+.lbl{font:500 10.5px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.btn{height:28px;padding:0 12px;border:1px solid var(--line2);border-radius:3px;background:var(--panel2);color:var(--text);font:500 12.5px var(--font-ui);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 16px;border:0;background:transparent;color:var(--text);font:400 13.5px var(--font-ui);text-align:left;cursor:pointer}
+.nav button.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+.nav .n{margin-left:auto;font:400 11px var(--font-mono);color:var(--muted)}
+.box{border:1px solid var(--line2);background:var(--panel2)}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;padding:0 12px;border-bottom:1px solid var(--line2);background:var(--panel)}
+.chip{display:inline-flex;align-items:center;height:20px;padding:0 7px;border:1px solid var(--line2);font:500 11px var(--font-mono);color:var(--text);background:var(--panel)}
+.prog{display:inline-block;width:70px;height:6px;background:var(--line);vertical-align:middle}
+.prog span{display:block;height:6px;background:var(--accent)}
+table{border-collapse:collapse;width:100%}
+td,th{padding:7px 12px;text-align:left;font-weight:400;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font:500 10.5px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line2);background:var(--panel)}
+.node{padding:10px 14px;border:1px solid var(--ink);background:var(--panel2);font-size:12.5px;text-align:center}
+.arr{font:500 11px var(--font-mono);color:var(--muted);text-align:center;padding:0 6px}
+</style>
+</helmet>
+<div class="app t-{{t}}" style="width:100%;height:900px;display:flex;flex-direction:column;font-size:13px;overflow:hidden">
+
+  <div style="height:30px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--chrome);border-bottom:1px solid var(--line2);flex-shrink:0">
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2" style="stroke:var(--ink)"/><path d="M3 11h3l1.5-5 3 8 1.5-3H15" style="stroke:var(--accent)" stroke-width="1.6"/></svg>
+    <span class="mono" style="font-weight:600;font-size:12px;letter-spacing:.08em">SIMULÁTOR</span>
+    <span class="mono" style="margin-left:auto;font-size:11px;color:var(--muted)">pracovní prostor E:\ČVUT\Simulator</span>
+  </div>
+
+  <div style="flex:1;display:flex;min-height:0">
+    <nav class="nav" style="width:230px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line2);display:flex;flex-direction:column;padding:12px 0" aria-label="Pracovní prostor">
+      <button class="on"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 7l6-5 6 5v7H2z"/></svg>Domů</button>
+      <button><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 8h3l1.5-4 3 8 1.5-4H15"/></svg>Obvody<span class="n">2</span></button>
+      <button><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="2" width="10" height="12"/><path d="M0 5h3M0 11h3M13 8h3"/></svg>Bloky<span class="n">4</span></button>
+      <button><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="5" width="12" height="6"/><path d="M0 8h2M14 8h2"/></svg>Katalog dílů</button>
+      <button><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1" y="3" width="14" height="10"/><path d="M3 10l3-4 3 4 3-4"/></svg>Přístroje</button>
+      <div class="lbl" style="padding:18px 16px 6px">Předměty</div>
+      <button>EMB · Elektrická měření<span class="n">5</span></button>
+      <button>EP · Elektronické prvky<span class="n">0</span></button>
+      <div style="margin-top:auto">
+        <button>Předvolby<span class="n">Ctrl ,</span></button>
+      </div>
+    </nav>
+
+    <main style="flex:1;min-width:0;overflow:auto;padding:22px 28px 28px;display:flex;flex-direction:column;gap:22px">
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+        <div>
+          <div class="lbl">Pracovní prostor</div>
+          <h1 style="margin:2px 0 0;font-size:24px;font-weight:600">ČVUT FEL – obvody a bloky</h1>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn">Otevřít…</button>
+          <button class="btn">Nový blok</button>
+          <button class="btn pri">Nový obvod</button>
+        </div>
+      </div>
+
+      <section aria-label="Pokračovat">
+        <div class="lbl" style="margin-bottom:8px">Pokračovat</div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+          <a href="Main.dc.html" class="box" style="display:block;padding:12px 14px;text-decoration:none;color:var(--text)">
+            <div style="display:flex;justify-content:space-between"><span class="chip">OBVOD</span><span class="mono" style="font-size:11px;color:var(--muted)">dnes 18:42</span></div>
+            <div style="font-weight:600;font-size:15px;margin-top:8px">Dva děliče za sebou</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px">EMB · 2 bloky · <span style="color:var(--warn)">1 upozornění</span></div>
+          </a>
+          <a href="EditorBloku.dc.html" class="box" style="display:block;padding:12px 14px;text-decoration:none;color:var(--text);border-color:var(--accent)">
+            <div style="display:flex;justify-content:space-between"><span class="chip" style="border-color:var(--accent);color:var(--accent)">BLOK · KONCEPT</span><span class="mono" style="font-size:11px;color:var(--muted)">dnes 18:52</span></div>
+            <div style="font-weight:600;font-size:15px;margin-top:8px">Kompenzovaný dělič</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px">úplnost 4/8 · <b style="color:var(--accent)">7 návrhů od Clauda</b> čeká</div>
+          </a>
+          <a href="AnalyzaAC.dc.html" class="box" style="display:block;padding:12px 14px;text-decoration:none;color:var(--text)">
+            <div style="display:flex;justify-content:space-between"><span class="chip">OBVOD</span><span class="mono" style="font-size:11px;color:var(--muted)">dnes 19:05</span></div>
+            <div style="font-weight:600;font-size:15px;margin-top:8px">Sonda 10 : 1 na osciloskopu</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px">EMB · 2 bloky · AC + přechodový děj</div>
+          </a>
+        </div>
+      </section>
+
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start">
+        <section class="box" aria-label="Obvody">
+          <div class="hd"><span class="lbl">Obvody · projekty</span><span class="mono" style="font-size:11px;color:var(--muted)">skládají se z bloků</span></div>
+          <table style="font-size:12.5px">
+            <thead><tr><th>Název</th><th>Používá bloky</th><th>Upraveno</th></tr></thead>
+            <tbody>
+              <tr><td><b style="font-weight:600">Dva děliče za sebou</b><div style="font-size:11.5px;color:var(--muted)">EMB</div></td><td><span class="chip">Dělič napětí v1 ×2</span></td><td class="mono" style="color:var(--muted)">18:42</td></tr>
+              <tr><td><b style="font-weight:600">Sonda 10 : 1 na osciloskopu</b><div style="font-size:11.5px;color:var(--muted)">EMB</div></td><td style="display:flex;gap:4px;flex-wrap:wrap"><span class="chip">Sonda 10:1 v1</span><span class="chip">Vstup osciloskopu v1</span></td><td class="mono" style="color:var(--muted)">19:05</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="box" aria-label="Bloky">
+          <div class="hd"><span class="lbl">Bloky · knihovna</span><span class="mono" style="font-size:11px;color:var(--muted)">každý blok = vlastní projekt</span></div>
+          <table style="font-size:12.5px">
+            <thead><tr><th>Blok</th><th>Stav</th><th>Úplnost</th><th>Použito</th></tr></thead>
+            <tbody>
+              <tr><td><b style="font-weight:600">Dělič napětí</b> <span class="mono" style="color:var(--muted)">v1</span><div style="font-size:11.5px;color:var(--muted)">EMB</div></td><td style="color:var(--ok)">vydáno · ověřeno 3/3</td><td><span class="prog"><span style="width:100%"></span></span> <span class="mono" style="font-size:11px">8/8</span></td><td class="mono">2 obvody</td></tr>
+              <tr><td><b style="font-weight:600">Sonda 10:1</b> <span class="mono" style="color:var(--muted)">v1</span><div style="font-size:11.5px;color:var(--muted)">EMB</div></td><td style="color:var(--ok)">vydáno · ověřeno 2/2</td><td><span class="prog"><span style="width:75%"></span></span> <span class="mono" style="font-size:11px">6/8</span></td><td class="mono">1 obvod</td></tr>
+              <tr><td><b style="font-weight:600">Vstup osciloskopu</b> <span class="mono" style="color:var(--muted)">v1</span><div style="font-size:11.5px;color:var(--muted)">EMB · model přístroje</div></td><td style="color:var(--ok)">vydáno · ověřeno 1/1</td><td><span class="prog"><span style="width:63%"></span></span> <span class="mono" style="font-size:11px">5/8</span></td><td class="mono">1 obvod</td></tr>
+              <tr style="background:var(--accent-soft)"><td><b style="font-weight:600">Kompenzovaný dělič</b> <span class="mono" style="color:var(--muted)">v0</span><div style="font-size:11.5px;color:var(--muted)">EMB</div></td><td style="color:var(--accent);font-weight:600">koncept · 7 návrhů</td><td><span class="prog"><span style="width:50%"></span></span> <span class="mono" style="font-size:11px">4/8</span></td><td class="mono" style="color:var(--muted)">–</td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <section class="box" aria-label="Jak spolu souvisí obvody, bloky a díly">
+        <div class="hd"><span class="lbl">Jak to drží pohromadě</span></div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:4px;padding:16px;flex-wrap:wrap">
+          <div class="node"><b>Obvod</b><div style="font-size:11px;color:var(--muted)">co stavíš · analýzy</div></div>
+          <div class="arr">──používá v1──▶</div>
+          <div class="node"><b>Blok</b><div style="font-size:11px;color:var(--muted)">co ses naučil · verze, testy</div></div>
+          <div class="arr">──skládá se z──▶</div>
+          <div class="node"><b>Součástky</b><div style="font-size:11px;color:var(--muted)">R, C, OZ… (i jiné bloky)</div></div>
+          <div class="arr">──přiřazený──▶</div>
+          <div class="node"><b>Díl z katalogu</b><div style="font-size:11px;color:var(--muted)">TME / GME · model · footprint</div></div>
+        </div>
+        <div style="padding:0 16px 14px;font-size:12px;color:var(--muted);line-height:1.55;text-align:center">Blok není podprojekt obvodu. Žije v knihovně sám, obvod si ho jen „půjčí“ v konkrétní verzi. Z části obvodu jde naopak vytvořit nový blok.</div>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motiv":{"editor":"enum","options":["papir","osciloskop","blueprint","grafit"],"default":"papir"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { t: this.props.motiv ?? 'papir' };
+  }
+}
+</script>
+</body>
+</html>

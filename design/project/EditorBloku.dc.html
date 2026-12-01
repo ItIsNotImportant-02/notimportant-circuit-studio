@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Editor bloku – spolupráce s Claudem</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Serif:ital@1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4E9E}a:hover{color:#163a77}
+.t-papir{--bg:#EFEBE2;--chrome:#E6E1D5;--panel:#F6F3EC;--panel2:#FFFDF8;--line:#D6CFBF;--line2:#BDB4A0;--text:#1E1C18;--muted:#5E584C;--dim:#6E675A;--accent:#1F4E9E;--accent-ink:#FFFFFF;--accent-soft:#DCE5F3;--canvas:#FBF9F3;--grid:#EEE8DA;--grid-major:#DDD4C0;--ink:#1E1C18;--wire0:#8C877B;--vpos:#C2361F;--vneg:#2459C4;--current:#D9480F;--ok:#2F7A3E;--warn:#8A4E00;--warn-bg:#F8E9C8;--err:#B3261E;--sym:#FBF9F3;--ai:#6B3FA0;--ai-bg:#EFE7F8;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-osciloskop{--bg:#0B0E0C;--chrome:#060807;--panel:#101411;--panel2:#161B17;--line:#243027;--line2:#33433A;--text:#D8E6DC;--muted:#9FB3A5;--dim:#7F9486;--accent:#F5D90A;--accent-ink:#141200;--accent-soft:#2A2A0C;--canvas:#070A08;--grid:#101812;--grid-major:#1D2A21;--ink:#B9CCBF;--wire0:#56695C;--vpos:#F5D90A;--vneg:#22D3EE;--current:#FF5FD2;--ok:#4ADE80;--warn:#F5B43B;--warn-bg:#2A1F08;--err:#F87171;--sym:#0B0E0C;--ai:#D99BFF;--ai-bg:#22142C;--font-ui:'IBM Plex Mono',ui-monospace,monospace;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-blueprint{--bg:#123A66;--chrome:#0D2D50;--panel:#15426F;--panel2:#1A4C7E;--line:#2C5F94;--line2:#3D73AA;--text:#EAF2FF;--muted:#BFD1EA;--dim:#A3BBDD;--accent:#FFD166;--accent-ink:#1A1400;--accent-soft:#24578C;--canvas:#0F3560;--grid:#15406F;--grid-major:#215189;--ink:#F2F7FF;--wire0:#9FB6D3;--vpos:#FFD166;--vneg:#7FD3FF;--current:#FF8A5C;--ok:#7BE0A6;--warn:#FFD166;--warn-bg:#3A3A1E;--err:#FF8A80;--sym:#0F3560;--ai:#E3B8FF;--ai-bg:#2A3E78;--font-ui:'IBM Plex Sans Condensed','IBM Plex Sans',sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-grafit{--bg:#1A1B1E;--chrome:#141518;--panel:#202226;--panel2:#272A2F;--line:#33363C;--line2:#42464D;--text:#E4E4E2;--muted:#B0B1AD;--dim:#8F918C;--accent:#E8A33D;--accent-ink:#1A1206;--accent-soft:#3A2F1C;--canvas:#16171A;--grid:#1D1F23;--grid-major:#2B2E34;--ink:#D6D6D2;--wire0:#7D8087;--vpos:#E8A33D;--vneg:#5B9BE8;--current:#7EE0C3;--ok:#7BC88F;--warn:#E8A33D;--warn-bg:#33281A;--err:#E57373;--sym:#1A1B1E;--ai:#C9A2F2;--ai-bg:#2A2236;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.app{background:var(--bg);color:var(--text);font-family:var(--font-ui)}
+.mono{font-family:var(--font-mono)}
+.lbl{font:500 10.5px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.btn{height:26px;padding:0 10px;border:1px solid var(--line2);border-radius:3px;background:var(--panel2);color:var(--text);font:500 12px var(--font-ui);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.ai{background:var(--ai);border-color:var(--ai);color:#fff}
+.menu button{height:26px;padding:0 8px;border:0;background:transparent;color:var(--text);font:400 12.5px var(--font-ui);cursor:pointer}
+.field{height:26px;border:1px solid var(--line2);border-radius:3px;background:var(--panel2);color:var(--text);padding:0 8px;font:500 12px var(--font-mono);box-sizing:border-box}
+.sec button{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 12px;border:0;background:transparent;color:var(--text);font:400 13px var(--font-ui);text-align:left;cursor:pointer}
+.sec button.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+.sec .st{width:14px;text-align:center;font:600 12px var(--font-mono)}
+.sec .ai{margin-left:auto;font:500 10.5px var(--font-mono);color:var(--ai);border:1px solid var(--ai);padding:0 5px}
+.f{border:1px solid var(--line2);background:var(--panel2)}
+.f.prop{border:1.5px dashed var(--ai);background:var(--ai-bg)}
+.fh{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:12px}
+.fb{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;padding:10px 12px;align-items:center}
+.who{font:600 10.5px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;padding:1px 6px}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 4px}
+.frac span:first-child{padding:0 4px 2px;border-bottom:1.3px solid currentColor}
+.frac span:last-child{padding:2px 4px 0}
+.eq{font-family:'IBM Plex Serif','Cambria Math',Georgia,serif;font-style:italic;font-size:18px}
+.kv{display:grid;grid-template-columns:70px minmax(0,1fr);gap:4px 8px;font-size:11.5px}
+.kv span:nth-child(odd){color:var(--muted)}
+</style>
+</helmet>
+<div class="app t-{{t}}" style="width:100%;height:900px;display:flex;flex-direction:column;font-size:13px;overflow:hidden">
+
+  <div style="height:30px;display:flex;align-items:center;gap:12px;padding:0 10px;background:var(--chrome);border-bottom:1px solid var(--line);flex-shrink:0">
+    <div style="display:flex;align-items:center;gap:7px">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2" style="stroke:var(--ink)"/><path d="M3 11h3l1.5-5 3 8 1.5-3H15" style="stroke:var(--accent)" stroke-width="1.6"/></svg>
+      <span class="mono" style="font-weight:600;font-size:12px;letter-spacing:.08em">SIMULÁTOR</span>
+    </div>
+    <nav class="menu" style="display:flex" aria-label="Hlavní nabídka"><button>Soubor</button><button>Úpravy</button><button>Zobrazit</button><button>Simulace</button><button>Knihovna</button><button>Předvolby</button><button>Nápověda</button></nav>
+  </div>
+
+  <!-- hlavička editoru bloku -->
+  <div style="display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line2);flex-shrink:0;flex-wrap:wrap">
+    <div>
+      <div class="lbl">Editor bloku · EMB · knihovna/bloky/kompenzovany-delic</div>
+      <div style="display:flex;align-items:baseline;gap:10px"><span style="font-size:19px;font-weight:600">Kompenzovaný dělič</span><span class="mono" style="font-size:12px;color:var(--accent);border:1px solid var(--accent);padding:0 6px">KONCEPT v0</span></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin-left:24px">
+      <span class="lbl">Úplnost</span>
+      <span style="display:flex;gap:2px" aria-label="Úplnost 4 z 8">
+        <span style="width:18px;height:8px;background:var(--ok)"></span><span style="width:18px;height:8px;background:var(--ok)"></span><span style="width:18px;height:8px;background:var(--ok)"></span><span style="width:18px;height:8px;background:var(--ok)"></span>
+        <span style="width:18px;height:8px;background:var(--ai)"></span><span style="width:18px;height:8px;background:var(--ai)"></span><span style="width:18px;height:8px;background:var(--ai)"></span><span style="width:18px;height:8px;background:var(--line2)"></span>
+      </span>
+      <span class="mono" style="font-size:11.5px">4/8 · +3 v návrzích</span>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn">Uložit <span class="mono" style="font-size:10px;color:var(--muted)">Ctrl S</span></button>
+      <button class="btn">Spustit testy</button>
+      <button class="btn">Vyzkoušet v obvodu</button>
+      <button class="btn pri">Vydat jako v1 →</button>
+    </div>
+  </div>
+
+  <div style="flex:1;display:flex;min-height:0">
+    <!-- sekce bloku -->
+    <nav class="sec" style="width:230px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line2);padding:8px 0;display:flex;flex-direction:column" aria-label="Sekce bloku">
+      <button><span class="st" style="color:var(--ok)">✓</span>1 Zapojení</button>
+      <button><span class="st" style="color:var(--ok)">✓</span>2 Porty<span class="mono" style="margin-left:auto;font-size:11px;color:var(--muted)">3</span></button>
+      <button><span class="st" style="color:var(--ok)">✓</span>3 Parametry<span class="mono" style="margin-left:auto;font-size:11px;color:var(--muted)">4</span></button>
+      <button class="on"><span class="st" style="color:var(--ai)">◐</span>4 Vzorce<span class="ai">+2</span></button>
+      <button><span class="st" style="color:var(--ai)">○</span>5 Charakteristiky<span class="ai">+2</span></button>
+      <button><span class="st" style="color:var(--ai)">○</span>6 Testy<span class="ai">+3</span></button>
+      <button><span class="st" style="color:var(--ok)">✓</span>7 Poznámky</button>
+      <button><span class="st" style="color:var(--dim)">○</span>8 Provedení · díly</button>
+      <div style="margin:14px 12px 0;padding:10px;border:1px solid var(--line2);background:var(--panel2)">
+        <div class="lbl" style="margin-bottom:6px">Vnitřní zapojení</div>
+        <svg viewBox="0 0 200 150" width="100%" role="img" aria-label="Miniatura: R1 paralelně s C1 nahoře, R2 paralelně s C2 dole" style="font-family:var(--font-mono)">
+          <path d="M10 20h40M50 20V8h20M90 8h20v12M50 20v14h26M84 34h26V20M110 20h20v40M130 60h-20v10M110 110v10h20M130 60h20v18M150 86v34h-20M130 120v14M10 134h120" fill="none" class="ink" style="stroke:var(--ink)" stroke-width="1.3"/>
+          <rect x="70" y="3" width="20" height="10" style="fill:var(--sym);stroke:var(--ink)" stroke-width="1.3"/>
+          <path d="M76 26v16M84 26v16" style="stroke:var(--ink)" stroke-width="1.6"/>
+          <rect x="104" y="70" width="12" height="40" style="fill:var(--sym);stroke:var(--ink)" stroke-width="1.3"/>
+          <path d="M142 78h16M142 86h16" style="stroke:var(--ink)" stroke-width="1.6"/>
+          <g font-size="9" style="fill:var(--muted)"><text x="68" y="0" dy="0"></text><text x="94" y="12">R1</text><text x="88" y="48">C1</text><text x="88" y="96">R2</text><text x="160" y="84">C2</text><text x="0" y="16">IN</text><text x="134" y="16">OUT</text></g>
+        </svg>
+      </div>
+    </nav>
+
+    <!-- obsah sekce: vzorce -->
+    <main style="flex:1;min-width:0;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">
+        <div><span style="font-size:17px;font-weight:600">4 · Vzorce</span> <span style="color:var(--muted);font-size:12.5px">teorie z výuky, každý vzorec se automaticky porovná se simulací</span></div>
+        <button class="btn">+ Přidat vzorec</button>
+      </div>
+
+      <div class="f">
+        <div class="fh"><span class="who" style="background:var(--accent-soft);color:var(--accent)">Jakub</span><b>Přenos na nízkých kmitočtech</b><span style="margin-left:auto;color:var(--ok)" class="mono">✓ ověřeno ngspice · 0,000 %</span></div>
+        <div class="fb">
+          <div class="eq"><span class="frac"><span>U₂</span><span>U₁</span></span> = <span class="frac"><span>R₂</span><span>R₁ + R₂</span></span></div>
+          <div class="kv mono"><span>výraz</span><span>R2/(R1+R2)</span><span>platí pro</span><span>f ≪ f<sub>p</sub></span><span>ověř. </span><span>.ac při 10 Hz</span></div>
+        </div>
+      </div>
+
+      <div class="f prop">
+        <div class="fh" style="border-bottom-color:var(--ai)"><span class="who" style="background:var(--ai);color:#fff">Návrh · Claude</span><b>Podmínka kompenzace</b>
+          <span style="margin-left:auto;display:flex;gap:6px"><button class="btn" style="height:22px">Upravit</button><button class="btn" style="height:22px">Zamítnout</button><button class="btn pri" style="height:22px">Přijmout</button></span></div>
+        <div class="fb">
+          <div class="eq">R₁C₁ = R₂C₂ &#8195;⇒&#8195; C₁ = <span class="frac"><span>R₂ C₂</span><span>R₁</span></span></div>
+          <div class="kv mono"><span>výraz</span><span>R2*C2/R1</span><span>výsledek</span><span>2,222 pF</span><span>ověř.</span><span style="color:var(--ok)">✓ plochý přenos ±0,01 dB</span></div>
+        </div>
+        <div style="padding:0 12px 10px;font-size:12px;color:var(--muted)"><b style="color:var(--ai)">Proč:</b> hlavní věc, kterou se z bloku učíš – při splnění dělí stejně na všech kmitočtech. Ověřeno rozmítáním C1 v ngspice.</div>
+      </div>
+
+      <div class="f prop">
+        <div class="fh" style="border-bottom-color:var(--ai)"><span class="who" style="background:var(--ai);color:#fff">Návrh · Claude</span><b>Přenos na vysokých kmitočtech</b>
+          <span style="margin-left:auto;display:flex;gap:6px"><button class="btn" style="height:22px">Upravit</button><button class="btn" style="height:22px">Zamítnout</button><button class="btn pri" style="height:22px">Přijmout</button></span></div>
+        <div class="fb">
+          <div class="eq"><span class="frac"><span>U₂</span><span>U₁</span></span> = <span class="frac"><span>C₁</span><span>C₁ + C₂</span></span></div>
+          <div class="kv mono"><span>výraz</span><span>C1/(C1+C2)</span><span>platí pro</span><span>f ≫ f<sub>p</sub></span><span>ověř.</span><span style="color:var(--ok)">✓ .ac při 1 MHz</span></div>
+        </div>
+      </div>
+
+      <div class="f" style="border-style:dashed">
+        <div class="fh"><b>Nový vzorec</b><span style="margin-left:auto;font-size:11.5px;color:var(--muted)">piš jako v sešitě, náhled se ukáže vpravo</span></div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:10px 12px;align-items:end">
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted)">Název<input class="field" style="font-family:var(--font-ui)" value="Mezní kmitočet pólu"></label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted)">Zápis (LaTeX)<input class="field" value="f_p = 1/(2π (R_1∥R_2)(C_1+C_2))"></label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted)">Výpočet<input class="field" value="1/(2*pi*(R1*R2/(R1+R2))*(C1+C2))"></label>
+        </div>
+      </div>
+    </main>
+
+    <!-- spolupráce -->
+    <aside style="width:340px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--line2);display:flex;flex-direction:column;min-height:0" aria-label="Spolupráce s Claudem">
+      <div style="height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid var(--line)"><span class="lbl">Spolupráce</span><span class="mono" style="font-size:11px;color:var(--ok)">● Claude Code připojen</span></div>
+      <div style="flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="lbl">Požádat Clauda</div>
+          <textarea aria-label="Požadavek pro Clauda" style="height:74px;resize:none;border:1px solid var(--line2);border-radius:3px;background:var(--panel2);color:var(--text);padding:8px;font:400 12.5px/1.45 var(--font-ui)">Zapojení a parametry mám. Doplň vzorce, charakteristiky a testy, ověř je simulací. Hodnoty nech, jak jsou.</textarea>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn">Doplň chybějící</button><button class="btn">Zkontroluj</button><button class="btn">Navrhni díly</button>
+            <button class="btn ai" style="margin-left:auto">Odeslat</button>
+          </div>
+        </div>
+        <div style="border:1px solid var(--ai);background:var(--ai-bg)">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-bottom:1px solid var(--ai)"><b style="font-size:12.5px;color:var(--ai)">7 návrhů čeká</b><span class="mono" style="font-size:11px;color:var(--muted)">18:52</span></div>
+          <div style="padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:12px">
+            <div>+ 2 vzorce <span style="color:var(--muted)">(kompenzace, vysoké f)</span></div>
+            <div>+ 2 charakteristiky <span style="color:var(--muted)">(Bode, odezva na obdélník)</span></div>
+            <div>+ 3 testy <span style="color:var(--muted)">(všechny prošly)</span></div>
+            <div style="color:var(--warn)">! poznámka: kapacita kabelu sondy se přičítá k C₂</div>
+          </div>
+          <div style="display:flex;gap:6px;padding:0 10px 10px"><button class="btn" style="height:24px">Projít po jednom</button><button class="btn pri" style="height:24px;margin-left:auto">Přijmout vše</button></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="lbl">Historie bloku</div>
+          <div class="mono" style="font-size:11.5px;display:flex;flex-direction:column;gap:6px;color:var(--muted)">
+            <div><span style="color:var(--text)">18:52</span> Claude · 7 návrhů, 3 testy spuštěny</div>
+            <div><span style="color:var(--text)">18:50</span> Jakub · požadavek „doplň…“</div>
+            <div><span style="color:var(--text)">18:46</span> Jakub · parametry R1, R2, C1, C2</div>
+            <div><span style="color:var(--text)">18:40</span> Jakub · zapojení, porty IN/OUT/GND</div>
+          </div>
+        </div>
+        <div style="padding:10px;border:1px solid var(--line2);font-size:11.5px;line-height:1.5;color:var(--muted)">
+          <b style="color:var(--text)">Jak to funguje:</b> blok je složka s textovými soubory. Claude (v Claude Code) zapisuje jen do <span class="mono">navrhy.json</span> a umí spustit simulaci přes nástroje programu. Do bloku se nic nedostane, dokud to nepřijmeš. U každé položky je vidět, kdo ji napsal.
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motiv":{"editor":"enum","options":["papir","osciloskop","blueprint","grafit"],"default":"papir"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { t: this.props.motiv ?? 'papir' };
+  }
+}
+</script>
+</body>
+</html>

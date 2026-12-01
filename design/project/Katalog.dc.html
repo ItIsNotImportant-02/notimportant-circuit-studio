@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Katalog dílů</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4E9E}a:hover{color:#163a77}
+.t-papir{--bg:#EFEBE2;--chrome:#E6E1D5;--panel:#F6F3EC;--panel2:#FFFDF8;--line:#D6CFBF;--line2:#BDB4A0;--text:#1E1C18;--muted:#5E584C;--dim:#6E675A;--accent:#1F4E9E;--accent-ink:#FFFFFF;--accent-soft:#DCE5F3;--canvas:#FBF9F3;--grid:#EEE8DA;--grid-major:#DDD4C0;--ink:#1E1C18;--wire0:#8C877B;--vpos:#C2361F;--vneg:#2459C4;--current:#D9480F;--ok:#2F7A3E;--warn:#8A4E00;--warn-bg:#F8E9C8;--err:#B3261E;--sym:#FBF9F3;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-osciloskop{--bg:#0B0E0C;--chrome:#060807;--panel:#101411;--panel2:#161B17;--line:#243027;--line2:#33433A;--text:#D8E6DC;--muted:#9FB3A5;--dim:#7F9486;--accent:#F5D90A;--accent-ink:#141200;--accent-soft:#2A2A0C;--canvas:#070A08;--grid:#101812;--grid-major:#1D2A21;--ink:#B9CCBF;--wire0:#56695C;--vpos:#F5D90A;--vneg:#22D3EE;--current:#FF5FD2;--ok:#4ADE80;--warn:#F5B43B;--warn-bg:#2A1F08;--err:#F87171;--sym:#0B0E0C;--font-ui:'IBM Plex Mono',ui-monospace,monospace;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-blueprint{--bg:#123A66;--chrome:#0D2D50;--panel:#15426F;--panel2:#1A4C7E;--line:#2C5F94;--line2:#3D73AA;--text:#EAF2FF;--muted:#BFD1EA;--dim:#A3BBDD;--accent:#FFD166;--accent-ink:#1A1400;--accent-soft:#24578C;--canvas:#0F3560;--grid:#15406F;--grid-major:#215189;--ink:#F2F7FF;--wire0:#9FB6D3;--vpos:#FFD166;--vneg:#7FD3FF;--current:#FF8A5C;--ok:#7BE0A6;--warn:#FFD166;--warn-bg:#3A3A1E;--err:#FF8A80;--sym:#0F3560;--font-ui:'IBM Plex Sans Condensed','IBM Plex Sans',sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-grafit{--bg:#1A1B1E;--chrome:#141518;--panel:#202226;--panel2:#272A2F;--line:#33363C;--line2:#42464D;--text:#E4E4E2;--muted:#B0B1AD;--dim:#8F918C;--accent:#E8A33D;--accent-ink:#1A1206;--accent-soft:#3A2F1C;--canvas:#16171A;--grid:#1D1F23;--grid-major:#2B2E34;--ink:#D6D6D2;--wire0:#7D8087;--vpos:#E8A33D;--vneg:#5B9BE8;--current:#7EE0C3;--ok:#7BC88F;--warn:#E8A33D;--warn-bg:#33281A;--err:#E57373;--sym:#1A1B1E;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.app{background:var(--bg);color:var(--text);font-family:var(--font-ui)}
+.mono{font-family:var(--font-mono)}
+.lbl{font:500 10.5px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.btn{height:26px;padding:0 10px;border:1px solid var(--line2);border-radius:3px;background:var(--panel2);color:var(--text);font:500 12px var(--font-ui);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:3px;overflow:hidden;flex-wrap:wrap}
+.seg button{height:24px;padding:0 8px;border:0;border-right:1px solid var(--line);background:var(--panel2);color:var(--muted);font:500 11.5px var(--font-ui);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.field{height:26px;border:1px solid var(--line2);border-radius:3px;background:var(--panel2);color:var(--text);padding:0 8px;font:500 12px var(--font-mono);box-sizing:border-box;width:100%}
+.flt{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.ck{display:flex;align-items:center;gap:6px;font-size:12.5px}
+table{border-collapse:collapse;width:100%}
+td,th{padding:6px 10px;text-align:left;font-weight:400;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font:500 10.5px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line2);background:var(--panel);position:sticky;top:0}
+tr.sel td{background:var(--accent-soft)}
+.tag{display:inline-block;padding:0 5px;border:1px solid var(--line2);font:500 10.5px var(--font-mono)}
+.kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:5px 10px;font-size:12px}
+.kv span:nth-child(odd){color:var(--muted)}
+.ph{color:var(--dim);font-style:italic}
+</style>
+</helmet>
+<div class="app t-{{t}}" style="width:100%;height:900px;display:flex;flex-direction:column;font-size:13px;overflow:hidden">
+
+  <div style="height:30px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--chrome);border-bottom:1px solid var(--line2);flex-shrink:0">
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2" style="stroke:var(--ink)"/><path d="M3 11h3l1.5-5 3 8 1.5-3H15" style="stroke:var(--accent)" stroke-width="1.6"/></svg>
+    <span class="mono" style="font-weight:600;font-size:12px;letter-spacing:.08em">KATALOG DÍLŮ</span>
+    <span class="mono" style="font-size:11px;color:var(--muted)">· přiřazuješ díl pro D1 › R1 (10 kΩ)</span>
+    <span class="mono" style="margin-left:auto;font-size:11px;color:var(--muted)">zdroj dat: TME API · GME ručně / odkazem</span>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line2);flex-shrink:0;flex-wrap:wrap">
+    <div style="flex:1;min-width:280px;max-width:520px"><input class="field" style="height:30px;font-size:13px" value="rezistor 10k 1% 0805" aria-label="Hledat díl"></div>
+    <div class="seg" role="group" aria-label="Úroveň dílu"><button>Generický díl</button><button class="on">Konkrétní výrobek</button></div>
+    <span style="font-size:12px;color:var(--muted)">Generický = „10 kΩ, 1 %, 0805“ pro simulaci. Konkrétní = výrobce + výrobní číslo pro nákup a DPS.</span>
+  </div>
+
+  <div style="flex:1;display:flex;min-height:0">
+    <aside style="width:250px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line2);overflow:auto" aria-label="Filtry">
+      <div class="flt"><div class="lbl">Typ</div><div class="seg"><button class="on">R</button><button>C</button><button>L</button><button>D</button><button>BJT</button><button>FET</button><button>OZ</button><button>IO</button></div></div>
+      <div class="flt"><div class="lbl">Hodnota</div><input class="field" value="10 kΩ"><div style="font-size:11.5px;color:var(--muted)">řada <b>E24</b> · E96 · E192</div></div>
+      <div class="flt"><div class="lbl">Montáž a pouzdro</div>
+        <div class="seg"><button>THT</button><button class="on">SMD</button></div>
+        <div class="seg"><button>0402</button><button>0603</button><button class="on">0805</button><button>1206</button><button>2512</button></div>
+      </div>
+      <div class="flt"><div class="lbl">Elektrické</div>
+        <div class="ck" style="justify-content:space-between"><span>Tolerance</span><span class="mono">≤ 1 %</span></div>
+        <div class="ck" style="justify-content:space-between"><span>Výkon</span><span class="mono">≥ 0,125 W</span></div>
+        <div class="ck" style="justify-content:space-between"><span>Teplotní koef.</span><span class="mono">≤ 100 ppm/K</span></div>
+        <div class="ck" style="justify-content:space-between"><span>Napětí</span><span class="mono">libovolné</span></div>
+      </div>
+      <div class="flt"><div class="lbl">Distributor</div>
+        <label class="ck"><input type="checkbox" checked style="accent-color:var(--accent)">TME</label>
+        <label class="ck"><input type="checkbox" checked style="accent-color:var(--accent)">GME</label>
+        <label class="ck"><input type="checkbox" checked style="accent-color:var(--accent)">jen skladem</label>
+      </div>
+      <div class="flt" style="border-bottom:0"><div class="lbl">Pro simulaci a DPS</div>
+        <label class="ck"><input type="checkbox" style="accent-color:var(--accent)">má SPICE model výrobce</label>
+        <label class="ck"><input type="checkbox" checked style="accent-color:var(--accent)">má KiCad footprint</label>
+        <label class="ck"><input type="checkbox" style="accent-color:var(--accent)">jen moje oblíbené</label>
+      </div>
+    </aside>
+
+    <main style="flex:1;min-width:0;display:flex;flex-direction:column">
+      <div style="display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)">
+        <span class="mono">4 výsledky</span><span>· řazeno: cena</span>
+        <span class="ph" style="margin-left:auto">ukázka – ceny, sklad a kódy distributorů načte TME API</span>
+      </div>
+      <div style="flex:1;overflow:auto">
+        <table style="font-size:12.5px">
+          <thead><tr><th>Výrobce</th><th>Výrobní číslo</th><th>Pouzdro</th><th>Tol.</th><th>Výkon</th><th>TK</th><th>TME</th><th>GME</th><th>Cena / ks</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td>Yageo</td><td class="mono"><b>RC0805FR-0710KL</b></td><td class="mono">0805</td><td class="mono">1 %</td><td class="mono">0,125 W</td><td class="mono">100</td><td><span class="tag">[kód]</span></td><td><span class="tag">[kód]</span></td><td class="ph">[cena]</td></tr>
+            <tr><td>Vishay</td><td class="mono">CRCW080510K0FKEA</td><td class="mono">0805</td><td class="mono">1 %</td><td class="mono">0,125 W</td><td class="mono">100</td><td><span class="tag">[kód]</span></td><td class="ph">–</td><td class="ph">[cena]</td></tr>
+            <tr><td>Panasonic</td><td class="mono">ERJ-6ENF1002V</td><td class="mono">0805</td><td class="mono">1 %</td><td class="mono">0,125 W</td><td class="mono">100</td><td><span class="tag">[kód]</span></td><td class="ph">–</td><td class="ph">[cena]</td></tr>
+            <tr><td>Yageo</td><td class="mono">RC1206FR-0710KL</td><td class="mono">1206</td><td class="mono">1 %</td><td class="mono">0,25 W</td><td class="mono">100</td><td><span class="tag">[kód]</span></td><td><span class="tag">[kód]</span></td><td class="ph">[cena]</td></tr>
+          </tbody>
+        </table>
+        <div style="margin:14px 12px;padding:10px 12px;border:1px solid var(--line2);background:var(--panel2);font-size:12px;line-height:1.55;color:var(--muted)">
+          <b style="color:var(--text)">Kontrola vůči obvodu:</b> R1 v obvodu „Dva děliče“ ztrácí 3,6 mW. Všechny nalezené díly mají rezervu &gt; 30×. U výkonových aplikací program upozorní, když díl nevyhoví.
+        </div>
+      </div>
+    </main>
+
+    <aside style="width:330px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--line2);display:flex;flex-direction:column;min-height:0" aria-label="Detail dílu">
+      <div style="padding:12px;border-bottom:1px solid var(--line)">
+        <div class="lbl">Yageo · tlustovrstvý čipový rezistor</div>
+        <div class="mono" style="font-size:16px;font-weight:600;margin-top:2px">RC0805FR-0710KL</div>
+        <svg viewBox="0 0 300 70" width="100%" style="margin-top:10px" role="img" aria-label="Náhled pouzdra 0805, rozměr 2,0 × 1,25 mm">
+          <rect x="105" y="15" width="90" height="40" style="fill:var(--ink)"/>
+          <rect x="95" y="12" width="16" height="46" style="fill:var(--wire0)"/><rect x="189" y="12" width="16" height="46" style="fill:var(--wire0)"/>
+          <text x="150" y="40" text-anchor="middle" style="fill:var(--sym);font:600 13px var(--font-mono)">103</text>
+          <text x="150" y="68" text-anchor="middle" style="fill:var(--muted);font:400 10.5px var(--font-mono)">0805 · 2,0 × 1,25 mm</text>
+        </svg>
+      </div>
+      <div style="flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:14px">
+        <div class="kv mono"><span>hodnota</span><span>10 kΩ</span><span>tolerance</span><span>± 1 %</span><span>výkon</span><span>0,125 W (70 °C)</span><span>TK</span><span>± 100 ppm/K</span></div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="lbl">Simulace</div>
+          <div class="kv"><span>SPICE model</span><span>obecný rezistor z parametrů</span><span>Monte Carlo</span><span>tolerance ± 1 % se použije</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="lbl">KiCad</div>
+          <div class="kv mono" style="font-size:11.5px"><span>symbol</span><span>Device:R</span><span>footprint</span><span>Resistor_SMD:R_0805_2012Metric</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="lbl">Odkazy</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn">Datasheet</button><button class="btn">TME</button><button class="btn">GME</button></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line2)">
+        <button class="btn">☆ Oblíbené</button>
+        <button class="btn pri" style="margin-left:auto">Přiřadit k D1 › R1</button>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motiv":{"editor":"enum","options":["papir","osciloskop","blueprint","grafit"],"default":"papir"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { t: this.props.motiv ?? 'papir' };
+  }
+}
+</script>
+</body>
+</html>

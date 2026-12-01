@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Přístroje jako v laboratoři</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4E9E}a:hover{color:#163a77}
+.t-papir{--bg:#EFEBE2;--chrome:#E6E1D5;--panel:#F6F3EC;--panel2:#FFFDF8;--line:#D6CFBF;--line2:#BDB4A0;--text:#1E1C18;--muted:#5E584C;--dim:#6E675A;--accent:#1F4E9E;--accent-ink:#FFFFFF;--accent-soft:#DCE5F3;--ink:#1E1C18;--ok:#2F7A3E;--warn:#8A4E00;--body:#D9D4C8;--body2:#C9C2B3;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-osciloskop{--bg:#0B0E0C;--chrome:#060807;--panel:#101411;--panel2:#161B17;--line:#243027;--line2:#33433A;--text:#D8E6DC;--muted:#9FB3A5;--dim:#7F9486;--accent:#F5D90A;--accent-ink:#141200;--accent-soft:#2A2A0C;--ink:#B9CCBF;--ok:#4ADE80;--warn:#F5B43B;--body:#1A201B;--body2:#232B24;--font-ui:'IBM Plex Mono',ui-monospace,monospace;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-blueprint{--bg:#123A66;--chrome:#0D2D50;--panel:#15426F;--panel2:#1A4C7E;--line:#2C5F94;--line2:#3D73AA;--text:#EAF2FF;--muted:#BFD1EA;--dim:#A3BBDD;--accent:#FFD166;--accent-ink:#1A1400;--accent-soft:#24578C;--ink:#F2F7FF;--ok:#7BE0A6;--warn:#FFD166;--body:#1E5288;--body2:#255E98;--font-ui:'IBM Plex Sans Condensed','IBM Plex Sans',sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-grafit{--bg:#1A1B1E;--chrome:#141518;--panel:#202226;--panel2:#272A2F;--line:#33363C;--line2:#42464D;--text:#E4E4E2;--muted:#B0B1AD;--dim:#8F918C;--accent:#E8A33D;--accent-ink:#1A1206;--accent-soft:#3A2F1C;--ink:#D6D6D2;--ok:#7BC88F;--warn:#E8A33D;--body:#2B2E33;--body2:#34383E;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.app{background:var(--bg);color:var(--text);font-family:var(--font-ui)}
+.mono{font-family:var(--font-mono)}
+.lbl{font:500 10.5px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.inst{background:var(--body);border:1px solid var(--line2);border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 0 var(--line2);display:flex;flex-direction:column}
+.ih{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line2);font:600 12px var(--font-mono);letter-spacing:.06em}
+.ih .r{margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:400;letter-spacing:0}
+.scr{background:#050806;border:3px solid #111;border-radius:3px}
+.key{min-width:44px;height:26px;padding:0 6px;border:1px solid var(--line2);border-radius:4px;background:var(--body2);color:var(--text);font:600 10.5px var(--font-mono);cursor:pointer;box-shadow:0 2px 0 var(--line2)}
+.key.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.knob{display:flex;flex-direction:column;align-items:center;gap:3px;font:500 9.5px var(--font-mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;text-align:center}
+.tog{display:inline-flex;border:1px solid var(--line2);border-radius:3px;overflow:hidden}
+.tog button{height:20px;padding:0 7px;border:0;background:var(--panel2);color:var(--muted);font:500 10.5px var(--font-mono)}
+.tog button.on{background:var(--accent);color:var(--accent-ink)}
+.lcd{background:#C9D3B8;color:#1B2414;border:3px solid #2a2f26;border-radius:3px;font-family:var(--font-mono)}
+.vfd{background:#06110D;color:#5BF0C4;border:3px solid #111;border-radius:3px;font-family:var(--font-mono)}
+.spec{font:400 11px var(--font-mono);color:var(--muted);line-height:1.5}
+</style>
+</helmet>
+<div class="app t-{{t}}" style="width:100%;height:900px;display:flex;flex-direction:column;font-size:13px;overflow:hidden">
+
+  <div style="height:30px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--chrome);border-bottom:1px solid var(--line2);flex-shrink:0">
+    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2" style="stroke:var(--ink)"/><path d="M3 11h3l1.5-5 3 8 1.5-3H15" style="stroke:var(--accent)" stroke-width="1.6"/></svg>
+    <span class="mono" style="font-weight:600;font-size:12px;letter-spacing:.08em">PŘÍSTROJE</span>
+    <span class="mono" style="font-size:11px;color:var(--muted)">· obvod Sonda 10 : 1 · panely jsou ukotvené vedle plátna, jdou vytáhnout na druhý monitor</span>
+  </div>
+
+  <div style="flex:1;min-height:0;padding:14px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,auto));gap:14px;overflow:auto">
+
+    <!-- osciloskop -->
+    <section class="inst" style="grid-row:span 3" aria-label="Osciloskop OSC1">
+      <div class="ih">OSC1 · OSCILOSKOP 4+8 KANÁLŮ
+        <div class="r"><span class="mono" style="font-size:11px;color:var(--muted)">model</span><div class="tog"><button>Ideální</button><button class="on">Reálný</button></div></div>
+      </div>
+      <div style="display:flex;gap:12px;padding:12px;flex-wrap:wrap">
+        <div style="flex:1;min-width:420px;display:flex;flex-direction:column;gap:6px">
+          <div class="scr">
+            <svg viewBox="0 0 520 330" width="100%" role="img" aria-label="Obrazovka osciloskopu: CH1 výstup sondy, obdélník 1 V s malým překmitem; CH2 generátor 10 V; logické kanály D0 a D1" style="display:block;font-family:'IBM Plex Mono',monospace">
+              <g stroke="#1E2A22" stroke-width="1">
+                <path d="M10 10v240M60 10v240M110 10v240M160 10v240M210 10v240M310 10v240M360 10v240M410 10v240M460 10v240M510 10v240"/>
+                <path d="M10 10h500M10 50h500M10 90h500M10 170h500M10 210h500M10 250h500"/>
+              </g>
+              <path d="M260 10v240M10 130h500" stroke="#2E4034" stroke-width="1"/>
+              <path d="M10 110H60V30H185V110H310V30H435V110H510" fill="none" stroke="#22D3EE" stroke-width="1.6"/>
+              <path d="M10 210H60V122Q64 124 72 128T95 130H185V218Q189 216 197 212T220 210H310V122Q314 124 322 128T345 130H435V218Q439 216 447 212T470 210H510" fill="none" stroke="#F5D90A" stroke-width="2"/>
+              <text x="2" y="214" fill="#F5D90A" font-size="11">1▸</text>
+              <text x="2" y="114" fill="#22D3EE" font-size="11">2▸</text>
+              <path d="M10 170h500" stroke="#F5D90A" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>
+              <text x="470" y="166" fill="#F5D90A" font-size="10">T 0,5V</text>
+              <path d="M10 258h500" stroke="#2E4034"/>
+              <text x="12" y="276" fill="#4ADE80" font-size="10">D0</text>
+              <path d="M34 282H60V270H185V282H310V270H435V282H510" fill="none" stroke="#4ADE80" stroke-width="1.6"/>
+              <text x="12" y="304" fill="#4ADE80" font-size="10">D1</text>
+              <path d="M34 310H60V298H310V310H510" fill="none" stroke="#4ADE80" stroke-width="1.6"/>
+              <text x="12" y="326" fill="#7F9486" font-size="9.5">D2–D7 vypnuto</text>
+            </svg>
+          </div>
+          <div class="mono" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line2);border:1px solid var(--line2);font-size:11px">
+            <div style="background:var(--panel2);padding:4px 6px"><span style="color:#B39A00;font-weight:600">CH1</span> 500 mV/d<br><span style="color:var(--muted)">DC · 10× · 1 MΩ</span></div>
+            <div style="background:var(--panel2);padding:4px 6px"><span style="color:#0E8FA6;font-weight:600">CH2</span> 5 V/d<br><span style="color:var(--muted)">DC · 1× · 1 MΩ</span></div>
+            <div style="background:var(--panel2);padding:4px 6px"><b>H</b> 20 µs/d<br><span style="color:var(--muted)">1 GSa/s · 10 k bodů</span></div>
+            <div style="background:var(--panel2);padding:4px 6px"><b>Trig</b> CH1 ↑ 0,5 V<br><span style="color:var(--muted)">hrana · Auto</span></div>
+          </div>
+          <div class="mono" style="display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;padding:4px 2px">
+            <span class="lbl" style="align-self:center">Měření</span>
+            <span>CH1 Vpp <b>1,20 V</b></span><span>Vavg <b>0,50 V</b></span><span>f <b>10,000 kHz</b></span><span>překmit <b>10 %</b></span><span style="color:var(--muted)">→ sonda je mírně překompenzovaná</span>
+          </div>
+        </div>
+        <div style="width:210px;display:flex;flex-direction:column;gap:12px">
+          <div>
+            <div class="lbl" style="margin-bottom:6px">Vertikál</div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">
+              <button class="key on" style="background:#F5D90A;border-color:#F5D90A;color:#141200">CH1</button><button class="key" style="color:#0E8FA6">CH2</button><button class="key">CH3</button><button class="key">CH4</button>
+            </div>
+            <div style="display:flex;justify-content:space-around;margin-top:8px">
+              <div class="knob"><svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="19" style="fill:var(--body2);stroke:var(--line2)" stroke-width="2"/><path d="M23 23L23 7" style="stroke:var(--text)" stroke-width="2.5" stroke-linecap="round"/></svg>V/dílek</div>
+              <div class="knob"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" style="fill:var(--body2);stroke:var(--line2)" stroke-width="2"/><path d="M18 18L28 10" style="stroke:var(--text)" stroke-width="2.5" stroke-linecap="round"/></svg>Pozice</div>
+            </div>
+          </div>
+          <div>
+            <div class="lbl" style="margin-bottom:6px">Horizontál · trigger</div>
+            <div style="display:flex;justify-content:space-around">
+              <div class="knob"><svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="19" style="fill:var(--body2);stroke:var(--line2)" stroke-width="2"/><path d="M23 23L35 13" style="stroke:var(--text)" stroke-width="2.5" stroke-linecap="round"/></svg>Čas/dílek</div>
+              <div class="knob"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" style="fill:var(--body2);stroke:var(--line2)" stroke-width="2"/><path d="M18 18L10 9" style="stroke:var(--text)" stroke-width="2.5" stroke-linecap="round"/></svg>Úroveň</div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px">
+            <button class="key" style="color:#2F9E5E">D0–D7</button><button class="key">MATH</button><button class="key">FFT</button><button class="key">MĚŘENÍ</button><button class="key">KURZORY</button><button class="key">AUTOSET</button><button class="key" style="background:#2F7A3E;color:#fff;border-color:#2F7A3E">RUN</button><button class="key">SINGLE</button>
+          </div>
+          <div class="spec">Reálný: vstup 1 MΩ ∥ 20 pF zatěžuje obvod, šířka pásma 100 MHz, vzorkování a vertikální rozlišení 8 bit.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- multimetr -->
+    <section class="inst" aria-label="Multimetr DMM1">
+      <div class="ih">DMM1 · MULTIMETR 4½ MÍSTA
+        <div class="r"><div class="tog"><button>Ideální</button><button class="on">Reálný</button></div></div>
+      </div>
+      <div style="display:flex;gap:12px;padding:12px;align-items:stretch;flex-wrap:wrap">
+        <div class="lcd" style="flex:1;min-width:200px;padding:8px 12px;display:flex;flex-direction:column;justify-content:center">
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:600"><span>AUTO</span><span>DC</span><span>20 V</span></div>
+          <div style="font-size:40px;font-weight:600;letter-spacing:.02em;line-height:1.1;text-align:right">4,0012<span style="font-size:18px"> V</span></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,auto));gap:4px;align-content:center">
+          <button class="key on">V⎓</button><button class="key">V~</button><button class="key">A⎓</button><button class="key">A~</button><button class="key">Ω</button><button class="key">Hz</button><button class="key">⊣⊢</button><button class="key">→|</button>
+        </div>
+      </div>
+      <div class="spec" style="padding:0 12px 10px">R<sub>vst</sub> 10 MΩ · přesnost ±(0,05 % + 2 d) · <b style="color:var(--text)">nejistota údaje ±0,0022 V</b> (spočteno jako v EMB)</div>
+    </section>
+
+    <!-- generátor -->
+    <section class="inst" aria-label="Funkční generátor G1">
+      <div class="ih">G1 · FUNKČNÍ GENERÁTOR
+        <div class="r"><button class="key on" style="background:#2F7A3E;border-color:#2F7A3E;color:#fff;height:22px">VÝSTUP ON</button></div>
+      </div>
+      <div style="display:flex;gap:12px;padding:12px;flex-wrap:wrap">
+        <div class="vfd" style="flex:1;min-width:220px;padding:8px 12px;font-size:13px;line-height:1.6">
+          <div style="display:flex;justify-content:space-between"><b>⊓ OBDÉLNÍK</b><span>Hi-Z</span></div>
+          <div>f&#8195;&#8195;<b style="font-size:17px">10,000 000 kHz</b></div>
+          <div>U&#8195;&#8195;<b>10,00 Vpp</b>&#8195;offset <b>5,00 V</b></div>
+          <div>střída <b>50 %</b></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;gap:4px"><button class="key">∿</button><button class="key on">⊓</button><button class="key">⋀</button><button class="key">Pulz</button><button class="key">Šum</button></div>
+          <div style="display:flex;align-items:center;gap:6px;font-size:11px" class="mono"><span style="color:var(--muted)">Zátěž</span><div class="tog"><button class="on">Hi-Z</button><button>50 Ω</button></div></div>
+          <div class="spec">Výstupní odpor 50 Ω (reálný). Nastavení „zátěž 50 Ω“ mění zobrazenou amplitudu jako na skutečném přístroji.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- zdroj -->
+    <section class="inst" aria-label="Laboratorní zdroj PS1">
+      <div class="ih">PS1 · LABORATORNÍ ZDROJ 2 × 30 V / 3 A</div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="vfd" style="padding:6px 10px;font-size:12px"><div style="display:flex;justify-content:space-between"><b>CH1</b><span style="color:#FFB14A">CV</span></div><div style="font-size:20px;font-weight:600">10,00 V</div><div>0,0006 A&#8195;<span style="opacity:.7">lim 0,100 A</span></div></div>
+          <div style="display:flex;gap:4px"><button class="key on" style="flex:1">ON</button><button class="key" style="flex:1">LIM I</button></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="vfd" style="padding:6px 10px;font-size:12px;opacity:.45"><div style="display:flex;justify-content:space-between"><b>CH2</b><span>OFF</span></div><div style="font-size:20px;font-weight:600">0,00 V</div><div>0,000 A</div></div>
+          <div style="display:flex;gap:4px"><button class="key" style="flex:1">ON</button><button class="key" style="flex:1">SÉRIE</button></div>
+        </div>
+      </div>
+      <div class="spec" style="padding:0 12px 10px">Proudové omezení funguje i v simulaci: při zkratu přejde do CC a ukáže to.</div>
+    </section>
+  </div>
+
+  <!-- jak vypadají na schématu -->
+  <div style="flex-shrink:0;display:flex;align-items:center;gap:18px;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line2);flex-wrap:wrap">
+    <span class="lbl">Na schématu</span>
+    <svg width="330" height="44" viewBox="0 0 330 44" role="img" aria-label="Symboly přístrojů na schématu: osciloskop, multimetr, generátor, zdroj" style="font-family:var(--font-mono)">
+      <g style="fill:var(--panel2);stroke:var(--ink)" stroke-width="1.3">
+        <rect x="2" y="4" width="70" height="36" rx="3"/><rect x="88" y="4" width="70" height="36" rx="3"/><rect x="174" y="4" width="70" height="36" rx="3"/><rect x="260" y="4" width="66" height="36" rx="3"/>
+      </g>
+      <path d="M10 30l8-12 8 12 8-12 8 12" fill="none" stroke="#B39A00" stroke-width="1.6"/>
+      <g font-size="10" style="fill:var(--text)"><text x="48" y="18">OSC1</text><text x="96" y="18">DMM1</text><text x="96" y="32" font-weight="600">4,001 V</text><text x="182" y="18">G1</text><text x="182" y="32">10 kHz</text><text x="268" y="18">PS1</text><text x="268" y="32">10,0 V</text></g>
+    </svg>
+    <span style="font-size:12px;color:var(--muted);max-width:620px">Na plátně jsou přístroje malé „arkádové“ symboly se sondami a živým údajem. Dvojklik otevře plný panel. Přepínač Ideální/Reálný říká, jestli přístroj obvod zatěžuje.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motiv":{"editor":"enum","options":["papir","osciloskop","blueprint","grafit"],"default":"papir"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { t: this.props.motiv ?? 'papir' };
+  }
+}
+</script>
+</body>
+</html>

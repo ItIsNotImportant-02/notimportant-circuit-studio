@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Kompenzovaný dělič – frekvence a čas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans+Condensed:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F4E9E}a:hover{color:#163a77}
+.t-papir{--bg:#EFEBE2;--chrome:#E6E1D5;--panel:#F6F3EC;--panel2:#FFFDF8;--line:#D6CFBF;--line2:#BDB4A0;--text:#1E1C18;--muted:#5E584C;--dim:#6E675A;--accent:#1F4E9E;--accent-ink:#FFFFFF;--accent-soft:#DCE5F3;--canvas:#FBF9F3;--grid:#EEE8DA;--grid-major:#DDD4C0;--ink:#1E1C18;--wire0:#8C877B;--vpos:#C2361F;--vneg:#2459C4;--current:#D9480F;--ok:#2F7A3E;--warn:#8A4E00;--warn-bg:#F8E9C8;--err:#B3261E;--sym:#FBF9F3;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-osciloskop{--bg:#0B0E0C;--chrome:#060807;--panel:#101411;--panel2:#161B17;--line:#243027;--line2:#33433A;--text:#D8E6DC;--muted:#9FB3A5;--dim:#7F9486;--accent:#F5D90A;--accent-ink:#141200;--accent-soft:#2A2A0C;--canvas:#070A08;--grid:#101812;--grid-major:#1D2A21;--ink:#B9CCBF;--wire0:#56695C;--vpos:#F5D90A;--vneg:#22D3EE;--current:#FF5FD2;--ok:#4ADE80;--warn:#F5B43B;--warn-bg:#2A1F08;--err:#F87171;--sym:#0B0E0C;--font-ui:'IBM Plex Mono',ui-monospace,monospace;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-blueprint{--bg:#123A66;--chrome:#0D2D50;--panel:#15426F;--panel2:#1A4C7E;--line:#2C5F94;--line2:#3D73AA;--text:#EAF2FF;--muted:#BFD1EA;--dim:#A3BBDD;--accent:#FFD166;--accent-ink:#1A1400;--accent-soft:#24578C;--canvas:#0F3560;--grid:#15406F;--grid-major:#215189;--ink:#F2F7FF;--wire0:#9FB6D3;--vpos:#FFD166;--vneg:#7FD3FF;--current:#FF8A5C;--ok:#7BE0A6;--warn:#FFD166;--warn-bg:#3A3A1E;--err:#FF8A80;--sym:#0F3560;--font-ui:'IBM Plex Sans Condensed','IBM Plex Sans',sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.t-grafit{--bg:#1A1B1E;--chrome:#141518;--panel:#202226;--panel2:#272A2F;--line:#33363C;--line2:#42464D;--text:#E4E4E2;--muted:#B0B1AD;--dim:#8F918C;--accent:#E8A33D;--accent-ink:#1A1206;--accent-soft:#3A2F1C;--canvas:#16171A;--grid:#1D1F23;--grid-major:#2B2E34;--ink:#D6D6D2;--wire0:#7D8087;--vpos:#E8A33D;--vneg:#5B9BE8;--current:#7EE0C3;--ok:#7BC88F;--warn:#E8A33D;--warn-bg:#33281A;--err:#E57373;--sym:#1A1B1E;--font-ui:'IBM Plex Sans',system-ui,sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,monospace}
+.app{background:var(--bg);color:var(--text);font-family:var(--font-ui)}
+.mono{font-family:var(--font-mono)}
+.lbl{font:500 10.5px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tb{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:40px;height:44px;padding:0 5px;border:1px solid transparent;border-radius:3px;background:transparent;color:var(--text);font:400 10.5px var(--font-ui);cursor:pointer}
+.tb.on{background:var(--accent-soft);border-color:var(--accent)}
+.grp{display:flex;flex-direction:column;padding:2px 8px 0;border-right:1px solid var(--line)}
+.grp-row{display:flex;gap:1px;align-items:center;flex:1}
+.grp-t{font:500 9.5px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);text-align:center;padding:1px 0 3px}
+.btn{height:26px;padding:0 10px;border:1px solid var(--line2);border-radius:3px;background:var(--panel2);color:var(--text);font:500 12px var(--font-ui);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:3px;overflow:hidden}
+.seg button{height:22px;padding:0 8px;border:0;border-right:1px solid var(--line);background:var(--panel2);color:var(--muted);font:500 11.5px var(--font-ui);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.field{height:24px;border:1px solid var(--line2);border-radius:3px;background:var(--panel2);color:var(--text);padding:0 6px;font:500 12px var(--font-mono);box-sizing:border-box}
+.menu button{height:26px;padding:0 8px;border:0;background:transparent;color:var(--text);font:400 12.5px var(--font-ui);cursor:pointer}
+.tab{height:28px;padding:0 12px;border:0;border-right:1px solid var(--line);background:transparent;color:var(--muted);font:500 12px var(--font-ui);cursor:pointer}
+.tab.on{background:var(--panel2);color:var(--text);box-shadow:inset 0 2px 0 var(--accent)}
+.tr{display:flex;align-items:center;gap:8px;height:24px;padding:0 8px;font-size:12.5px;color:var(--text)}
+.tr .k{font:600 11.5px var(--font-mono);color:var(--muted);width:34px}
+.tr .v{margin-left:auto;font:400 11.5px var(--font-mono);color:var(--muted)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
+.paper{background-color:var(--canvas);background-image:linear-gradient(var(--grid-major) 1px,transparent 1px),linear-gradient(90deg,var(--grid-major) 1px,transparent 1px),linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:100px 100px,100px 100px,10px 10px,10px 10px}
+table{border-collapse:collapse;width:100%}
+td,th{padding:3px 6px;text-align:left;font-weight:400;border-bottom:1px solid var(--line)}
+th{font:500 10px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line2)}
+.ink{stroke:var(--ink)}.sym{fill:var(--sym);stroke:var(--ink)}.t{fill:var(--text)}.m{fill:var(--muted)}.w0{stroke:var(--wire0)}
+.frame{fill:color-mix(in srgb,var(--accent) 5%,transparent);stroke:var(--line2);stroke-dasharray:6 4}
+.c-pod{stroke:var(--vneg)}.c-komp{stroke:var(--text)}.c-nad{stroke:var(--vpos)}
+.gl{stroke:var(--grid-major)}
+</style>
+</helmet>
+<div class="app t-{{t}}" style="width:100%;height:900px;display:flex;flex-direction:column;font-size:13px;overflow:hidden">
+
+  <div style="height:30px;display:flex;align-items:center;gap:12px;padding:0 10px;background:var(--chrome);border-bottom:1px solid var(--line);flex-shrink:0">
+    <div style="display:flex;align-items:center;gap:7px">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="2" style="stroke:var(--ink)"/><path d="M3 11h3l1.5-5 3 8 1.5-3H15" style="stroke:var(--accent)" stroke-width="1.6"/></svg>
+      <span class="mono" style="font-weight:600;font-size:12px;letter-spacing:.08em">SIMULÁTOR</span>
+    </div>
+    <nav class="menu" style="display:flex" aria-label="Hlavní nabídka">
+      <button>Soubor</button><button>Úpravy</button><button>Zobrazit</button><button>Simulace</button><button>Knihovna</button><button>Předvolby</button><button>Nápověda</button>
+    </nav>
+    <div class="mono" style="margin-left:auto;font-size:11px;color:var(--muted)">sonda-10x.sim · uloženo 19:05</div>
+  </div>
+
+  <div style="display:flex;align-items:stretch;background:var(--panel);border-bottom:1px solid var(--line2);flex-shrink:0;flex-wrap:wrap">
+    <div class="grp" role="group" aria-label="Kreslení">
+      <div class="grp-row">
+        <button class="tb on"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 2l10 5-4.2 1.4L7.5 13z"/></svg>Výběr</button>
+        <button class="tb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 12h4V4h8"/></svg>Vodič</button>
+        <button class="tb"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12.5 6.5A5 5 0 1 0 13 10M13 2.5v4h-4"/></svg>Otočit</button>
+      </div>
+      <div class="grp-t">Kreslení</div>
+    </div>
+    <div class="grp" role="group" aria-label="Součástky">
+      <div class="grp-row">
+        <button class="tb"><svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M0 6h5M17 6h5"/><rect x="5" y="3" width="12" height="6"/></svg>R</button>
+        <button class="tb"><svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M0 6h9M13 6h9M9 0v12M13 0v12"/></svg>C</button>
+        <button class="tb"><svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M0 6h5M17 6h5"/><rect x="5" y="3" width="12" height="6" fill="currentColor"/></svg>L</button>
+        <button class="tb"><svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="11" cy="6" r="5"/><path d="M0 6h22"/></svg>U</button>
+        <button class="tb"><svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M11 0v6M4 6h14M7 9h8M9.5 12h3"/></svg>Zem</button>
+      </div>
+      <div class="grp-t">Součástky</div>
+    </div>
+    <div class="grp" role="group" aria-label="Bloky">
+      <div class="grp-row">
+        <button class="tb" style="min-width:76px"><svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="4" y="1" width="14" height="14"/><path d="M0 5h4M0 11h4M18 8h4M7 5h8"/></svg>Vložit blok ▾</button>
+      </div>
+      <div class="grp-t">Bloky</div>
+    </div>
+    <div class="grp" role="group" aria-label="Přístroje">
+      <div class="grp-row">
+        <button class="tb"><svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1" y="2" width="16" height="12"/><path d="M3 10l3-5 3 5 3-5 3 5"/></svg>Osciloskop</button>
+        <button class="tb"><svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1" y="2" width="16" height="12"/><path d="M3 5h7l5 6"/></svg>Bode</button>
+        <button class="tb"><svg width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="9" cy="8" r="6.5"/><path d="M5 8q2-5 4 0t4 0"/></svg>Generátor</button>
+      </div>
+      <div class="grp-t">Přístroje</div>
+    </div>
+    <div class="grp" role="group" aria-label="Simulace">
+      <div class="grp-row" style="gap:6px">
+        <select aria-label="Analýza" class="field" style="width:170px;font-family:var(--font-ui)"><option>AC + přechodový děj</option></select>
+        <button class="btn pri"><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5l9.5 5.5L4 13.5z"/></svg>Spustit</button>
+        <button class="btn">Rozmítat C1 ▾</button>
+      </div>
+      <div class="grp-t">Simulace</div>
+    </div>
+    <div class="grp" role="group" aria-label="Modely a zobrazení" style="border-right:0">
+      <div style="display:flex;flex-direction:column;gap:3px;justify-content:center;flex:1">
+        <div style="display:flex;align-items:center;gap:6px"><span class="lbl" style="width:62px">Modely</span><div class="seg"><button class="on">Ideální</button><button>Reálné</button><button>Díly</button></div></div>
+        <div style="display:flex;align-items:center;gap:6px"><span class="lbl" style="width:62px">Pohled</span><div class="seg"><button>Bloky</button><button class="on">Součástky</button></div></div>
+      </div>
+      <div class="grp-t">Modely · pohled</div>
+    </div>
+  </div>
+
+  <div style="flex:1;display:flex;min-height:0">
+    <aside style="width:240px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--line2);display:flex;flex-direction:column;min-height:0" aria-label="Struktura obvodu">
+      <div style="display:flex;align-items:center;height:28px;padding:0 10px;border-bottom:1px solid var(--line)"><span class="lbl">Struktura obvodu</span></div>
+      <div style="padding:6px 0">
+        <div class="tr" style="font-weight:600">▾ Sonda 10 : 1 na osciloskopu</div>
+        <div class="tr" style="padding-left:22px"><span class="k">G1</span>generátor<span class="v">10 kHz</span></div>
+        <div class="tr" style="padding-left:22px"><span class="k">D1</span>▾ Sonda 10 : 1<span class="v">v1</span></div>
+        <div class="tr" style="padding-left:52px;color:var(--muted)"><span class="k">R1</span>rezistor<span class="v">9 MΩ</span></div>
+        <div class="tr" style="padding-left:52px;color:var(--muted)"><span class="k">C1</span>trimr<span class="v">sweep</span></div>
+        <div class="tr" style="padding-left:22px"><span class="k">D2</span>▾ Vstup osciloskopu<span class="v">v1</span></div>
+        <div class="tr" style="padding-left:52px;color:var(--muted)"><span class="k">R2</span>rezistor<span class="v">1 MΩ</span></div>
+        <div class="tr" style="padding-left:52px;color:var(--muted)"><span class="k">C2</span>kondenzátor<span class="v">20 pF</span></div>
+        <div class="tr" style="padding-left:22px"><span class="k">BP1</span>Bodeho plotter</div>
+        <div class="tr" style="padding-left:22px"><span class="k">OSC1</span>osciloskop</div>
+      </div>
+      <div style="height:28px;display:flex;align-items:center;padding:0 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)"><span class="lbl">Analýzy</span></div>
+      <div style="padding:6px 0">
+        <div class="tr"><span style="color:var(--ok)">●</span>AC · 10 Hz–1 MHz<span class="v">×3</span></div>
+        <div class="tr"><span style="color:var(--ok)">●</span>Přech. děj · 200 µs<span class="v">×3</span></div>
+        <div class="tr" style="color:var(--muted)">↳ rozmítání C1: 1 · 2,22 · 5 pF</div>
+      </div>
+    </aside>
+
+    <main style="flex:1;min-width:0;display:flex;flex-direction:column">
+      <div class="paper" style="height:300px;flex-shrink:0;position:relative;overflow:hidden;border-bottom:1px solid var(--line2)">
+        <div style="position:absolute;left:10px;top:10px;right:10px;display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line2);background:var(--panel2);font-size:12px;color:var(--muted);flex-wrap:wrap">
+          <b style="color:var(--text);font-weight:600">Pořád je to dělič</b>
+          <span>jen má vedle odporů i kapacity. Dělí stejně na všech kmitočtech, jen když R₁C₁ = R₂C₂.</span>
+        </div>
+        <svg viewBox="0 0 880 290" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Schéma: generátor, blok sonda 10:1 (R1 9 MΩ paralelně s trimrem C1), blok vstup osciloskopu (R2 1 MΩ paralelně s C2 20 pF), připojený Bodeho plotter a osciloskop" style="font-family:var(--font-ui)">
+          <rect x="170" y="52" width="230" height="102" class="frame" stroke-width="1.3"/>
+          <rect x="170" y="40" width="110" height="16" fill="var(--panel2)" class="ink" stroke-width="1"/>
+          <text x="176" y="52" class="t mono" font-size="10.5" font-weight="600">D1 · SONDA 10:1</text>
+          <rect x="440" y="52" width="200" height="216" class="frame" stroke-width="1.3"/>
+          <rect x="440" y="40" width="150" height="16" fill="var(--panel2)" class="ink" stroke-width="1"/>
+          <text x="446" y="52" class="t mono" font-size="10.5" font-weight="600">D2 · VSTUP OSCILOSKOPU</text>
+
+          <g class="ink" fill="none" stroke-width="1.8">
+            <path d="M90 150V90h120M210 90V72h40M310 72h40v18M210 90v34h66M284 124h66V90M350 90h190v40M540 130h-40v20M500 210v20h40M540 130h40v44M580 182v48h-40M540 230v20M90 190v60h450"/>
+            <path d="M540 90h140M680 90h20M680 90v80h20"/>
+          </g>
+          <rect x="250" y="64" width="60" height="16" class="sym" stroke-width="1.8"/>
+          <path d="M276 112v24M284 112v24" class="ink" stroke-width="2.2"/>
+          <path d="M266 140l28-32M290 108l4 0 0 4" class="ink" stroke-width="1.2" fill="none"/>
+          <rect x="492" y="150" width="16" height="60" class="sym" stroke-width="1.8"/>
+          <path d="M568 174h24M568 182h24" class="ink" stroke-width="2.2"/>
+          <circle cx="210" cy="90" r="3" style="fill:var(--ink)"/><circle cx="350" cy="90" r="3" style="fill:var(--ink)"/><circle cx="540" cy="90" r="3" style="fill:var(--ink)"/><circle cx="540" cy="130" r="3" style="fill:var(--ink)"/><circle cx="540" cy="230" r="3" style="fill:var(--ink)"/>
+          <g class="mono" font-size="11.5">
+            <text x="262" y="96" class="t" font-weight="600">R1</text><text x="318" y="68" class="m">9 MΩ</text>
+            <text x="300" y="146" class="t" font-weight="600">C1</text><text x="300" y="160" style="fill:var(--accent)" font-weight="600" text-anchor="start" dy="-1"></text>
+            <text x="456" y="176" class="t" font-weight="600">R2</text><text x="452" y="192" class="m">1 MΩ</text>
+            <text x="598" y="176" class="t" font-weight="600">C2</text><text x="598" y="192" class="m">20 pF</text>
+            <text x="320" y="146" class="m">1–5 pF</text>
+            <text x="548" y="84" class="t" font-weight="600">OUT</text>
+          </g>
+          <circle cx="90" cy="170" r="20" class="sym" stroke-width="1.8"/>
+          <path d="M80 174h5v-8h5v8h5v-8" class="ink" stroke-width="1.4" fill="none"/>
+          <text x="34" y="166" class="t mono" font-size="12" font-weight="600">G1</text>
+          <text x="20" y="182" class="m mono" font-size="10.5">0–10 V</text>
+          <path d="M524 250h32M529 256h22M535 262h10" class="ink" stroke-width="2" fill="none"/>
+          <rect x="700" y="62" width="150" height="50" class="sym" stroke-width="1.2"/>
+          <path d="M712 78h40l24 22" fill="none" style="stroke:var(--accent)" stroke-width="1.6"/>
+          <text x="782" y="82" class="t mono" font-size="11" font-weight="600">BP1</text><text x="782" y="98" class="m mono" font-size="10">Bode</text>
+          <rect x="700" y="146" width="150" height="50" class="sym" stroke-width="1.2"/>
+          <path d="M712 180v-18h18v18h18v-18" fill="none" style="stroke:var(--accent)" stroke-width="1.6"/>
+          <text x="782" y="166" class="t mono" font-size="11" font-weight="600">OSC1</text><text x="782" y="182" class="m mono" font-size="10">CH1</text>
+        </svg>
+      </div>
+
+      <section style="flex:1;min-height:0;background:var(--panel);display:flex;flex-direction:column" aria-label="Výsledky">
+        <div style="display:flex;align-items:center;border-bottom:1px solid var(--line)" role="tablist">
+          <button class="tab" role="tab">Pracovní bod</button><button class="tab on" role="tab">Grafy</button><button class="tab" role="tab">Netlist</button><button class="tab" role="tab">Zprávy</button>
+          <div style="margin-left:auto;display:flex;gap:12px;align-items:center;padding-right:10px;font-size:11.5px" class="mono">
+            <span style="display:flex;align-items:center;gap:5px"><svg width="20" height="4" aria-hidden="true"><path d="M0 2h20" class="c-pod" stroke-width="2"/></svg>C1 = 1 pF podkomp.</span>
+            <span style="display:flex;align-items:center;gap:5px"><svg width="20" height="4" aria-hidden="true"><path d="M0 2h20" class="c-komp" stroke-width="3"/></svg>2,22 pF kompenzovaný</span>
+            <span style="display:flex;align-items:center;gap:5px"><svg width="20" height="4" aria-hidden="true"><path d="M0 2h20" class="c-nad" stroke-width="2" stroke-dasharray="5 3"/></svg>5 pF překomp.</span>
+          </div>
+        </div>
+        <div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line)">
+          <div style="background:var(--panel2);display:flex;flex-direction:column;padding:8px 10px 4px">
+            <div class="lbl">AC · Bodeho plotter BP1 · modul přenosu OUT/IN</div>
+            <svg viewBox="0 0 440 250" width="100%" style="flex:1;min-height:0;font-family:var(--font-mono)" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Frekvenční charakteristika: kompenzovaný dělič má −20 dB na všech kmitočtech, podkompenzovaný klesá nad 10 kHz na −26 dB, překompenzovaný stoupá na −14 dB">
+              <path d="M50 16h380M50 61h380M50 106h380M50 151h380M126 16v180M202 16v180M278 16v180M354 16v180" class="gl" stroke-width="1"/>
+              <path d="M50 16v180h380" fill="none" class="ink" stroke-width="1"/>
+              <g class="m" font-size="10.5">
+                <text x="44" y="20" text-anchor="end">−10</text><text x="44" y="65" text-anchor="end">−15</text><text x="44" y="110" text-anchor="end">−20</text><text x="44" y="155" text-anchor="end">−25</text><text x="44" y="200" text-anchor="end">−30</text>
+                <text x="50" y="212" text-anchor="middle">10</text><text x="126" y="212" text-anchor="middle">100</text><text x="202" y="212" text-anchor="middle">1k</text><text x="278" y="212" text-anchor="middle">10k</text><text x="354" y="212" text-anchor="middle">100k</text><text x="430" y="212" text-anchor="middle">1M</text>
+                <text x="240" y="232" text-anchor="middle">f [Hz]</text>
+                <text x="12" y="106" transform="rotate(-90 12 106)" text-anchor="middle">|H| [dB]</text>
+              </g>
+              <polyline points="50,106 126,106 202,106.4 238.3,109.6 255.1,114.8 278,129.5 300.9,147.8 314.3,155.3 354,163.1 430,164" fill="none" class="c-pod" stroke-width="2" stroke-linejoin="round"/>
+              <polyline points="50,106 126,106 202,103.8 238.3,91.2 255.1,78.9 278,63.1 300.9,55.2 314.3,53.4 354,52 430,51.8" fill="none" class="c-nad" stroke-width="2" stroke-dasharray="5 3" stroke-linejoin="round"/>
+              <path d="M50 106h380" class="c-komp" stroke-width="3"/>
+              <text x="426" y="46" class="t" font-size="10.5" text-anchor="end">−14,0 dB</text>
+              <text x="426" y="180" class="t" font-size="10.5" text-anchor="end">−26,4 dB</text>
+              <text x="58" y="98" class="t" font-size="10.5">−20,0 dB = 1/10</text>
+            </svg>
+          </div>
+          <div style="background:var(--panel2);display:flex;flex-direction:column;padding:8px 10px 4px">
+            <div class="lbl">Přechodový děj · osciloskop OSC1 · obdélník 10 kHz</div>
+            <svg viewBox="0 0 440 250" width="100%" style="flex:1;min-height:0;font-family:var(--font-mono)" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Odezva na obdélník: kompenzovaný dělič dává čistý obdélník 0 až 1 V, překompenzovaný má na hranách špičky až 2 V, podkompenzovaný má zaoblené náběžné hrany">
+              <path d="M50 27.25h380M50 83.5h380M50 139.75h380M164 16v180M259 16v180M354 16v180" class="gl" stroke-width="1"/>
+              <path d="M50 16v180h380" fill="none" class="ink" stroke-width="1"/>
+              <g class="m" font-size="10.5">
+                <text x="44" y="31" text-anchor="end">2</text><text x="44" y="87" text-anchor="end">1</text><text x="44" y="144" text-anchor="end">0</text><text x="44" y="199" text-anchor="end">−1</text>
+                <text x="69" y="212" text-anchor="middle">0</text><text x="164" y="212" text-anchor="middle">50</text><text x="259" y="212" text-anchor="middle">100</text><text x="354" y="212" text-anchor="middle">150</text>
+                <text x="240" y="232" text-anchor="middle">t [µs]</text>
+                <text x="12" y="106" transform="rotate(-90 12 106)" text-anchor="middle">u [V]</text>
+              </g>
+              <polyline points="50,139.75 69,139.75 69,27.3 88,47.4 107,60.4 126,68.7 145,74 164,77.4 164,189.9 183,171.9 202,160.4 221,153.2 240,148.5 259,145.4 259,32.7 278,50.9 297,62.6 316,70.1 335,74.9 354,78 354,190.4 373,172.3 392,160.6 411,153.4 430,148.6" fill="none" class="c-nad" stroke-width="1.8" stroke-dasharray="5 3" stroke-linejoin="round"/>
+              <polyline points="50,139.75 69,139.75 69,113 88,100.9 107,93.7 126,89.5 145,87 164,85.6 164,112.4 183,123.6 202,130.2 221,134.2 240,136.5 259,137.8 259,111 278,99.7 297,93.1 316,89.1 335,86.8 354,85.5 354,112.3 373,123.6 392,130.1 411,134.1 430,136.4" fill="none" class="c-pod" stroke-width="1.8" stroke-linejoin="round"/>
+              <polyline points="50,139.75 69,139.75 69,83.5 164,83.5 164,139.75 259,139.75 259,83.5 354,83.5 354,139.75 430,139.75" fill="none" class="c-komp" stroke-width="2.6"/>
+            </svg>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside style="width:300px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--line2);display:flex;flex-direction:column;min-height:0" aria-label="Nastavení analýz">
+      <div style="height:28px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--line)"><span class="lbl">Vlastnosti · analýzy</span></div>
+      <div style="flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="lbl">AC – frekvenční</div>
+          <div class="row"><span style="color:var(--muted)">Rozsah</span><span class="mono">10 Hz – 1 MHz</span></div>
+          <div class="row"><span style="color:var(--muted)">Bodů / dekádu</span><span class="mono">50</span></div>
+          <div style="font-size:11.5px;color:var(--muted);line-height:1.5">Buzení sinusovkou, kmitočet se postupně mění. Graf říká, kolikrát se signál zeslabí na každém kmitočtu.</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="lbl">Přechodový děj</div>
+          <div class="row"><span style="color:var(--muted)">Čas</span><span class="mono">0 – 200 µs</span></div>
+          <div class="row"><span style="color:var(--muted)">Buzení</span><span class="mono">obdélník 0–10 V, 10 kHz</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="lbl">Rozmítání parametru</div>
+          <div class="row"><span style="color:var(--muted)">Součástka</span><span class="mono">D1 › C1</span></div>
+          <div class="row"><span style="color:var(--muted)">Hodnoty</span><span class="mono">1 p · 2,22 p · 5 p</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="lbl">Měření</div>
+          <table style="font-size:11.5px">
+            <thead><tr><th style="padding-left:0">C1</th><th>nízké f</th><th>vysoké f</th><th>hrana</th></tr></thead>
+            <tbody class="mono">
+              <tr><td style="padding-left:0;color:var(--vneg)">1 pF</td><td>−20,0</td><td>−26,4 dB</td><td>zaoblená</td></tr>
+              <tr><td style="padding-left:0;font-weight:600">2,22 pF</td><td>−20,0</td><td>−20,0 dB</td><td>čistá</td></tr>
+              <tr><td style="padding-left:0;color:var(--vpos)">5 pF</td><td>−20,0</td><td>−14,0 dB</td><td>špička 2 V</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--line2);background:var(--panel2)">
+          <div class="lbl">Kontrola teorie</div>
+          <div class="mono" style="font-size:12px;line-height:1.6">R₁C₁ = R₂C₂<br>C₁ = 1 MΩ · 20 pF / 9 MΩ<br><b>C₁ = 2,22 pF</b> <span style="color:var(--ok)">✓ shoda</span></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="mono" style="height:22px;flex-shrink:0;display:flex;align-items:center;gap:14px;padding:0 10px;background:var(--chrome);border-top:1px solid var(--line);font-size:10.5px;color:var(--muted)">
+    <span><span style="color:var(--ok)">●</span> ngspice</span><span>.ac + .tran · 3 běhy · 41 ms</span>
+    <span style="margin-left:auto">motiv: {{t}}</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motiv":{"editor":"enum","options":["papir","osciloskop","blueprint","grafit"],"default":"papir"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { t: this.props.motiv ?? 'papir' };
+  }
+}
+</script>
+</body>
+</html>
