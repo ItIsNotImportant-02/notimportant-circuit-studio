@@ -1,0 +1,45 @@
+# NotImportant Circuit Studio – program
+
+Electron + TypeScript + React, simulace přes ngspice (sdílená knihovna, FFI `koffi`) v odděleném procesu.
+
+## Požadavky
+
+- Node.js 22+
+- ngspice jako sdílená knihovna:
+  - Linux: `apt install libngspice0` (ověřeno s ngspice 42),
+  - Windows: `ngspice.dll` do `resources/ngspice/win32/` nebo cesta v Předvolbách (neověřeno, viz `resources/ngspice/README.md`).
+
+## Příkazy
+
+| Příkaz | Co dělá |
+|---|---|
+| `npm install` | závislosti |
+| `npm start` | sestaví a spustí desktopovou aplikaci |
+| `npm run dev:web` | totéž rozhraní v prohlížeči na http://localhost:5180 (`npx vite` pro živé úpravy na :5173) |
+| `npm test` | všechny testy Vitest (jádro + simulace + služby) |
+| `npm run e2e` | E2E testy rozhraní v Chromiu (Playwright) |
+| `npm run e2e:electron` | kouřový test Electronu (Linux přes `xvfb-run`) |
+| `npm run typecheck` | kontrola typů |
+| `npm run knihovna:test -- <prostor>` | spustí testy všech bloků v pracovním prostoru |
+| `npm run mcp` | MCP server pro Clauda (stdio), prostor z `NICS_PROSTOR` |
+| `npm run dist:win` | instalátor pro Windows (neověřeno) |
+| `npm run ngspice:over` | ukáže, kterou knihovnu ngspice by aplikace načetla |
+
+## Struktura
+
+| Složka | Obsah |
+|---|---|
+| `jadro/` | čistý TypeScript bez UI: model, jednotky, geometrie, sítě, netlist, ERC, katalog, schémata souborů v1, export |
+| `simulace/` | worker s libngspice a klient, který ho spouští |
+| `sluzby/` | API programu (stejné pro Electron IPC, vývojový HTTP server i MCP) |
+| `electron/` | hlavní proces a preload |
+| `rozhrani/` | React: editor schémat, výsledky, bloky, přístroje, katalog, předvolby |
+| `mcp/`, `cli/` | MCP server a příkazová řádka |
+| `knihovna/ukazky/` | ukázkový pracovní prostor (generuje `npx tsx skripty/ukazky.ts`) |
+| `testy/` | `jadro/`, `simulace/`, `reference/`, `sluzby/` (Vitest), `e2e/` (Playwright) |
+
+## Proměnné prostředí
+
+- `NICS_PROSTOR` – při startu vytvoří/otevře pracovní prostor (s ukázkami, pokud `NICS_UKAZKY` ≠ `0`).
+- `NICS_DATA` – složka s předvolbami (místo výchozí složky aplikace).
+- `NICS_NGSPICE_LIB` – přesná cesta ke knihovně ngspice.
