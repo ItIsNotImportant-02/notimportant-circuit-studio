@@ -58,7 +58,7 @@ describe('osciloskop', () => {
   it('řada 1-2-5 a autoset', () => {
     expect(rada125(1e-3, 1)).toEqual([0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1]);
     const a = autoset(t, sin.map((x) => 3 * x));
-    expect(a.voltNaDilek).toBe(0.5);
+    expect(a.voltNaDilek).toBe(1); // amplituda 3 V se musí vejít do ±4 dílků
     expect(a.casNaDilek).toBe(0.5e-3);
   });
 });

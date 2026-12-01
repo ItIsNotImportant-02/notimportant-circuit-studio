@@ -280,7 +280,8 @@ export function rada125(od: number, do_: number): number[] {
 /** Automatické nastavení (tlačítko AUTOSET): V/dílek a čas/dílek podle signálu. */
 export function autoset(t: number[], v: number[]): { voltNaDilek: number; casNaDilek: number; uroven: number } {
   const m = zmerPrubeh(t, v);
-  const vdil = rada125(1e-3, 100).find((x) => x * 6 >= Math.max(Math.abs(m.vmax), Math.abs(m.vmin), 1e-3)) ?? 10;
+  // obrazovka má ±4 dílky od středu, signál má zůstat celý vidět (s malou rezervou)
+  const vdil = rada125(1e-3, 100).find((x) => x * 3.8 >= Math.max(Math.abs(m.vmax), Math.abs(m.vmin), 1e-3)) ?? 10;
   const per = m.perioda ?? (t[t.length - 1] - t[0]) / 2;
   const tdil = rada125(1e-9, 10).find((x) => x * 10 >= 2.5 * per) ?? 1;
   return { voltNaDilek: vdil, casNaDilek: tdil, uroven: (m.vmax + m.vmin) / 2 };

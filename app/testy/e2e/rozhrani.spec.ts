@@ -47,6 +47,7 @@ test('netlist obsahuje podobvody bloků', async ({ page }) => {
 
 test('vložení rezistoru na plátno přidá prvek do struktury', async ({ page }) => {
   await page.getByTestId('obvod-dva-delice').click();
+  await expect(page.locator('[data-ref="V1"]')).toBeAttached();
   const pred = await page.locator('svg > g [data-ref]').count();
   await page.getByTestId('vlozit-rezistor').click();
   const box = (await page.getByTestId('platno').boundingBox())!;
