@@ -1,0 +1,26 @@
+{
+  "cas": "2026-12-01T22:45:22.043Z",
+  "vysledky": [
+    {
+      "test": "t-prenos",
+      "vzorec": "prenos",
+      "sada": {},
+      "ok": true,
+      "ocekavano": 0.5,
+      "zmereno": 0.499999997,
+      "odchylka": 3.000000026176508e-9
+    },
+    {
+      "test": "t-prenos",
+      "vzorec": "prenos",
+      "sada": {
+        "R1": "1k",
+        "R2": "3k"
+      },
+      "ok": true,
+      "ocekavano": 0.75,
+      "zmereno": 0.7499999986875,
+      "odchylka": 1.3124999975744345e-9
+    }
+  ]
+}

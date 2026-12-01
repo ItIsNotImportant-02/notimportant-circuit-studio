@@ -186,7 +186,7 @@ function blokKompenzovany(): BalikBloku {
   port(k, 'OUT', 18, 9, 'vystup');
   port(k, 'GND', 9, 20, 'zem');
   k.w({ x: 0, y: 0 }, { x: 12, y: 0 }, ['C1', 0]).w({ x: 6, y: 0 }, ['R1', 0]);
-  k.w(['R1', 1], ['R2', 0]).w(['C1', 1], ['C2', 0]).w({ x: 6, y: 9 }, { x: 18, y: 9 });
+  k.w(['R1', 1], ['R2', 0]).w(['C1', 1], ['C2', 0]).w({ x: 6, y: 9 }, { x: 12, y: 9 }).w({ x: 12, y: 9 }, { x: 18, y: 9 });
   k.w(['R2', 1], { x: 6, y: 20 }, { x: 12, y: 20 }, ['C2', 1]);
   const v = k.vysledek({ R1: ['IN', 'OUT'], C1: ['IN', 'OUT'], R2: ['OUT', 'GND'], C2: ['OUT', 'GND'] });
   return {
@@ -234,15 +234,14 @@ function blokNeinvertujici(): BalikBloku {
   port(k, 'IN', 0, 2);
   k.s('U1', 'oz', 8, 0, {}, 0);
   k.s('R2', 'rezistor', 8, -7, { hodnota: '{R2}' });
-  k.s('R1', 'rezistor', 0, -4, { hodnota: '{R1}' }, 90);
+  k.s('R1', 'rezistor', -2, -5, { hodnota: '{R1}' }, 90);
   port(k, 'OUT', 16, 0, 'vystup');
   port(k, 'VCC', 8, -3, 'napajeni');
   port(k, 'VEE', 8, 3, 'napajeni');
-  port(k, 'GND', 0, -10, 'zem');
+  port(k, 'GND', -2, -10, 'zem');
   // + vstup (pin 0 na 4,2), − vstup (pin 1 na 4,−2), výstup (12,0)
   k.w({ x: 0, y: 2 }, ['U1', 0]).w(['U1', 1], { x: 3, y: -2 }, { x: 3, y: -7 }, ['R2', 0]).w(['R2', 1], { x: 12, y: -7 }, ['U1', 2]).w(['U1', 2], { x: 16, y: 0 });
-  k.w({ x: 3, y: -2 }, { x: 0, y: -2 }, ['R1', 0]).w(['R1', 1], { x: 0, y: -10 });
-  // R1 svisle: piny (0,−7) a (0,−1) → otočit: pin0 nahoře
+  k.w({ x: 3, y: -2 }, ['R1', 1]).w(['R1', 0], { x: -2, y: -10 });
   const v = k.vysledek({ U1: ['IN', 'N_R1_2', 'OUT', 'VCC', 'VEE'] });
   return {
     blok: {
@@ -285,8 +284,8 @@ function blokDelicSeSledovacem(delic: Blok): BalikBloku {
   // piny bloku D1: IN (−6, 0) → (2,0); OUT (6,0) → (14,0); GND (0,4) → (8,4)
   k.w({ x: 0, y: 0 }, ['D1', 0]).w(['D1', 1], { x: 16, y: 0 }, { x: 16, y: 6 }, ['U1', 0]);
   k.w(['U1', 1], { x: 18, y: 2 }, { x: 18, y: -2 }, { x: 27, y: -2 }, { x: 27, y: 4 }).w(['U1', 2], { x: 30, y: 4 });
-  k.w(['D1', 2], { x: 8, y: 8 });
-  const v = k.vysledek({ U1: ['N_D1_OUT', 'OUT', 'OUT', '', ''], D1: ['IN', 'N_D1_OUT', 'GND'] });
+  k.w(['D1', 2], { x: 8, y: 8 }).nav('DELIC', ['D1', 1]);
+  const v = k.vysledek({ U1: ['DELIC', 'OUT', 'OUT', '', ''], D1: ['IN', 'DELIC', 'GND'] });
   return {
     blok: {
       schema: 'nics-blok/1',
@@ -325,8 +324,8 @@ function obvodDvaDelice(delic: Blok): Obvod {
   k.s('GND1', 'zem', 12, 12);
   // V1 piny: (0,3) a (0,9); D1: IN (6,0) OUT (18,0) GND (12,4); D2: IN (26,0) OUT (38,0) GND (32,4)
   k.w(['V1', 0], { x: 0, y: 0 }, ['D1', 0]).w(['D1', 1], ['D2', 0]).w(['V1', 1], { x: 0, y: 12 }, { x: 32, y: 12 }, ['D2', 2]).w(['D1', 2], { x: 12, y: 12 });
-  k.nav('A', { x: 22, y: 0 }).nav('OUT', ['D2', 1]);
-  const v = k.vysledek({ V1: ['N_D1_IN', '0'], D1: ['N_D1_IN', 'A', '0'], D2: ['A', 'OUT', '0'] });
+  k.nav('IN', ['V1', 0]).nav('A', { x: 22, y: 0 }).nav('OUT', ['D2', 1]);
+  const v = k.vysledek({ V1: ['IN', '0'], D1: ['IN', 'A', '0'], D2: ['A', 'OUT', '0'] });
   v.bloky[0].parametry = { R1: '10k', R2: '10k' };
   return {
     schema: 'nics-obvod/1',
@@ -375,7 +374,8 @@ function obvodSchmittLed(): Obvod {
   k.w(['V1', 0], { x: 0, y: 0 }, ['R1', 0]).w(['R1', 1], ['U1', 0]).w({ x: 12, y: 0 }, ['C1', 0]).w(['U1', 1], ['R2', 0]).w(['R2', 1], { x: 32, y: 0 }, ['D1', 0]);
   k.w(['V1', 1], { x: 0, y: 12 }, { x: 32, y: 12 }, ['D1', 1]).w(['C1', 1], { x: 12, y: 12 });
   k.nav('IN', { x: 0, y: 0 }).nav('A', { x: 12, y: 0 }).nav('Y', { x: 22, y: 0 });
-  const v = k.vysledek({ R1: ['IN', 'A'], U1: ['A', 'Y'], D1: ['N_D1_A', '0'] });
+  k.nav('LED', ['D1', 0]);
+  const v = k.vysledek({ R1: ['IN', 'A'], U1: ['A', 'Y'], D1: ['LED', '0'] });
   return {
     schema: 'nics-obvod/1',
     id: 'schmitt-led',
@@ -396,7 +396,7 @@ function obvodZesilovac(): Obvod {
   k.s('R2', 'rezistor', 12, -6, { hodnota: '10k' });
   k.s('U1', 'oz', 12, 2, {}, 0, { dil: 'lm358' });
   k.s('VCC', 'zdroj_napeti', 24, 6, { dc: '15' });
-  k.s('VEE', 'zdroj_napeti', 30, 6, { dc: '15' });
+  k.s('VEE', 'zdroj_napeti', 30, 6, { dc: '15' }, 180);
   k.s('RL', 'rezistor', 20, 8, { hodnota: '10k' }, 90);
   k.s('GND1', 'zem', 8, 14);
   // U1: + (8,4) − (8,0) OUT (16,2) VCC (12,−1) VEE (12,5)

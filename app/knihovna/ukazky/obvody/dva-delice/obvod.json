@@ -1,0 +1,197 @@
+{
+  "schema": "nics-obvod/1",
+  "id": "dva-delice",
+  "nazev": "Dva děliče za sebou",
+  "popis": "Ukázka vzájemného zatěžování bloků: D1 je zatížen blokem D2.",
+  "predmet": "EMB",
+  "soucastky": [
+    {
+      "ref": "V1",
+      "typ": "zdroj_napeti",
+      "hodnoty": {
+        "dc": "10",
+        "prubeh": "dc",
+        "ac": "0",
+        "acFaze": "0",
+        "offset": "0",
+        "amplituda": "1",
+        "frekvence": "1k",
+        "zpozdeni": "0",
+        "faze": "0",
+        "v1": "0",
+        "v2": "5",
+        "nabeh": "1n",
+        "sestup": "1n",
+        "sirka": "0.5m",
+        "perioda": "1m",
+        "pwl": "0 0 1m 1",
+        "ri": "0"
+      },
+      "piny": [
+        "IN",
+        "0"
+      ],
+      "umisteni": {
+        "x": 0,
+        "y": 6,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "GND1",
+      "typ": "zem",
+      "hodnoty": {},
+      "piny": [
+        "0"
+      ],
+      "umisteni": {
+        "x": 12,
+        "y": 12,
+        "rot": 0
+      }
+    }
+  ],
+  "bloky": [
+    {
+      "ref": "D1",
+      "blok": {
+        "id": "delic-napeti",
+        "verze": 1
+      },
+      "parametry": {
+        "R1": "10k",
+        "R2": "10k"
+      },
+      "piny": [
+        "IN",
+        "A",
+        "0"
+      ],
+      "umisteni": {
+        "x": 12,
+        "y": 0
+      }
+    },
+    {
+      "ref": "D2",
+      "blok": {
+        "id": "delic-napeti",
+        "verze": 1
+      },
+      "parametry": {},
+      "piny": [
+        "A",
+        "OUT",
+        "0"
+      ],
+      "umisteni": {
+        "x": 32,
+        "y": 0
+      }
+    }
+  ],
+  "kresba": {
+    "vodice": [
+      {
+        "id": "w1",
+        "body": [
+          {
+            "x": 0,
+            "y": 3
+          },
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 6,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "id": "w2",
+        "body": [
+          {
+            "x": 18,
+            "y": 0
+          },
+          {
+            "x": 26,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "id": "w3",
+        "body": [
+          {
+            "x": 0,
+            "y": 9
+          },
+          {
+            "x": 0,
+            "y": 12
+          },
+          {
+            "x": 32,
+            "y": 12
+          },
+          {
+            "x": 32,
+            "y": 4
+          }
+        ]
+      },
+      {
+        "id": "w4",
+        "body": [
+          {
+            "x": 12,
+            "y": 4
+          },
+          {
+            "x": 12,
+            "y": 12
+          }
+        ]
+      }
+    ],
+    "navesti": [
+      {
+        "id": "n5",
+        "nazev": "IN",
+        "bod": {
+          "x": 0,
+          "y": 3
+        }
+      },
+      {
+        "id": "n6",
+        "nazev": "A",
+        "bod": {
+          "x": 22,
+          "y": 0
+        }
+      },
+      {
+        "id": "n7",
+        "nazev": "OUT",
+        "bod": {
+          "x": 38,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "analyzy": [
+    {
+      "typ": "op"
+    }
+  ],
+  "simulace": {
+    "uroven": "idealni"
+  },
+  "pristroje": [],
+  "upraveno": "2026-12-01T22:45:22.055Z"
+}

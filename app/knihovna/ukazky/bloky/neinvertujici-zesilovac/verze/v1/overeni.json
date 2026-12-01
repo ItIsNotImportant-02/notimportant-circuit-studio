@@ -1,0 +1,38 @@
+{
+  "cas": "2026-12-01T22:45:22.024Z",
+  "vysledky": [
+    {
+      "test": "t-a",
+      "vzorec": "zesileni",
+      "sada": {},
+      "ok": true,
+      "ocekavano": 10,
+      "zmereno": 9.99999988079071,
+      "odchylka": 1.1920928955078125e-7
+    },
+    {
+      "test": "t-a",
+      "vzorec": "zesileni",
+      "sada": {
+        "R1": "10k",
+        "R2": "10k"
+      },
+      "ok": true,
+      "ocekavano": 2,
+      "zmereno": 1.9999998807907104,
+      "odchylka": 1.1920928955078125e-7
+    },
+    {
+      "test": "t-a",
+      "vzorec": "zesileni",
+      "sada": {
+        "R1": "1k",
+        "R2": "99k"
+      },
+      "ok": true,
+      "ocekavano": 100,
+      "zmereno": 99.99999010562897,
+      "odchylka": 0.000009894371032714844
+    }
+  ]
+}

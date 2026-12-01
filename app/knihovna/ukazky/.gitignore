@@ -1,0 +1,5 @@
+# mezipaměť výsledků simulace
+obvody/*/vysledky/
+*.raw
+# tajné údaje
+*.secret.json

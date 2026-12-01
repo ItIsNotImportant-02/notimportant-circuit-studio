@@ -1,0 +1,37 @@
+[
+  {
+    "id": "t-fm",
+    "vzorec": "fm",
+    "mereni": {
+      "typ": "f_3db",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND",
+      "od": "1",
+      "do": "100Meg"
+    },
+    "sady": [
+      {},
+      {
+        "R": "10k",
+        "C": "1n"
+      }
+    ],
+    "tolerance": 0.002
+  },
+  {
+    "id": "t-prenos-fm",
+    "vzorec": "prenos_fm",
+    "mereni": {
+      "typ": "prenos_ac",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND",
+      "frekvence": "1.5915494309k"
+    },
+    "sady": [
+      {}
+    ],
+    "tolerance": 0.0001
+  }
+]

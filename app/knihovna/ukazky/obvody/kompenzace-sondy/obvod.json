@@ -1,0 +1,217 @@
+{
+  "schema": "nics-obvod/1",
+  "id": "kompenzace-sondy",
+  "nazev": "Kompenzace sondy osciloskopu",
+  "popis": "Obdélník 10 kHz přes sondu 10 : 1. Zkus rozmítat C1 bloku S1: 1 / 2,22 / 5 pF.",
+  "predmet": "EMB",
+  "soucastky": [
+    {
+      "ref": "G1",
+      "typ": "generator",
+      "hodnoty": {
+        "tvar": "obdelnik",
+        "frekvence": "10k",
+        "amplituda": "0.5",
+        "offset": "0.5",
+        "strida": "50",
+        "hrana": "10n",
+        "ac": "1",
+        "zatez": "HiZ",
+        "rout": "50"
+      },
+      "piny": [
+        "HROT",
+        "0"
+      ],
+      "umisteni": {
+        "x": 0,
+        "y": 6,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "GND1",
+      "typ": "zem",
+      "hodnoty": {},
+      "piny": [
+        "0"
+      ],
+      "umisteni": {
+        "x": 12,
+        "y": 12,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "CH1",
+      "typ": "sonda_osc",
+      "hodnoty": {
+        "kanal": "1",
+        "sonda": "1x",
+        "rvst": "1Meg",
+        "cvst": "20p",
+        "ckabel": "80p"
+      },
+      "piny": [
+        "OSC",
+        "0"
+      ],
+      "umisteni": {
+        "x": 24,
+        "y": 6,
+        "rot": 0
+      }
+    }
+  ],
+  "bloky": [
+    {
+      "ref": "S1",
+      "blok": {
+        "id": "kompenzovany-delic",
+        "verze": 1
+      },
+      "parametry": {},
+      "piny": [
+        "HROT",
+        "OSC",
+        "0"
+      ],
+      "umisteni": {
+        "x": 12,
+        "y": 0
+      }
+    }
+  ],
+  "kresba": {
+    "vodice": [
+      {
+        "id": "w1",
+        "body": [
+          {
+            "x": 0,
+            "y": 3
+          },
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 6,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "id": "w2",
+        "body": [
+          {
+            "x": 18,
+            "y": 0
+          },
+          {
+            "x": 24,
+            "y": 0
+          },
+          {
+            "x": 24,
+            "y": 3
+          }
+        ]
+      },
+      {
+        "id": "w3",
+        "body": [
+          {
+            "x": 0,
+            "y": 9
+          },
+          {
+            "x": 0,
+            "y": 12
+          },
+          {
+            "x": 24,
+            "y": 12
+          },
+          {
+            "x": 24,
+            "y": 9
+          }
+        ]
+      },
+      {
+        "id": "w4",
+        "body": [
+          {
+            "x": 12,
+            "y": 4
+          },
+          {
+            "x": 12,
+            "y": 12
+          }
+        ]
+      }
+    ],
+    "navesti": [
+      {
+        "id": "n5",
+        "nazev": "HROT",
+        "bod": {
+          "x": 3,
+          "y": 0
+        }
+      },
+      {
+        "id": "n6",
+        "nazev": "OSC",
+        "bod": {
+          "x": 21,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "analyzy": [
+    {
+      "typ": "tran",
+      "krok": "0.1u",
+      "konec": "300u",
+      "maxKrok": "0.2u"
+    },
+    {
+      "typ": "ac",
+      "rozmitani": "dec",
+      "bodu": 50,
+      "od": "10",
+      "do": "100Meg"
+    }
+  ],
+  "simulace": {
+    "uroven": "idealni",
+    "rozmitani": {
+      "ref": "S1",
+      "parametr": "C1",
+      "hodnoty": [
+        "1p",
+        "2.222p",
+        "5p"
+      ]
+    }
+  },
+  "pristroje": [
+    {
+      "id": "osc1",
+      "typ": "osciloskop",
+      "nastaveni": {
+        "casNaDilek": 0.00002,
+        "kanaly": [
+          {
+            "voltNaDilek": 0.02
+          }
+        ]
+      }
+    }
+  ],
+  "upraveno": "2026-12-01T22:45:22.067Z"
+}

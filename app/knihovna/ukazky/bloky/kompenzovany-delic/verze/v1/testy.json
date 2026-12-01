@@ -1,0 +1,40 @@
+[
+  {
+    "id": "t-prenos",
+    "vzorec": "prenos",
+    "mereni": {
+      "typ": "prenos_dc",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND"
+    },
+    "sady": [
+      {},
+      {
+        "R1": "1Meg",
+        "R2": "1Meg"
+      }
+    ]
+  },
+  {
+    "id": "t-vf",
+    "vzorec": "prenos_vf",
+    "mereni": {
+      "typ": "prenos_ac",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND",
+      "frekvence": "100Meg"
+    },
+    "sady": [
+      {},
+      {
+        "C1": "5p"
+      },
+      {
+        "C1": "1p"
+      }
+    ],
+    "tolerance": 0.001
+  }
+]

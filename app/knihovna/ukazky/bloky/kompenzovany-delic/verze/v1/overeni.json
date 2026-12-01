@@ -1,0 +1,57 @@
+{
+  "cas": "2026-12-01T22:45:21.995Z",
+  "vysledky": [
+    {
+      "test": "t-prenos",
+      "vzorec": "prenos",
+      "sada": {},
+      "ok": true,
+      "ocekavano": 0.1,
+      "zmereno": 0.099999910000081,
+      "odchylka": 8.999991900349169e-8
+    },
+    {
+      "test": "t-prenos",
+      "vzorec": "prenos",
+      "sada": {
+        "R1": "1Meg",
+        "R2": "1Meg"
+      },
+      "ok": true,
+      "ocekavano": 0.5,
+      "zmereno": 0.4999997500001251,
+      "odchylka": 2.499998749128096e-7
+    },
+    {
+      "test": "t-vf",
+      "vzorec": "prenos_vf",
+      "sada": {},
+      "ok": true,
+      "ocekavano": 0.0999909999099991,
+      "zmereno": 0.0999909999100555,
+      "odchylka": 5.639932965095795e-14
+    },
+    {
+      "test": "t-vf",
+      "vzorec": "prenos_vf",
+      "sada": {
+        "C1": "5p"
+      },
+      "ok": true,
+      "ocekavano": 0.2,
+      "zmereno": 0.19999999962473547,
+      "odchylka": 3.7526454166325607e-10
+    },
+    {
+      "test": "t-vf",
+      "vzorec": "prenos_vf",
+      "sada": {
+        "C1": "1p"
+      },
+      "ok": true,
+      "ocekavano": 0.04761904761904762,
+      "zmereno": 0.047619048194781126,
+      "odchylka": 5.757335025391441e-10
+    }
+  ]
+}

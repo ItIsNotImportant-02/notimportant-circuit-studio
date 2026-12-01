@@ -1,0 +1,24 @@
+[
+  {
+    "id": "t-a",
+    "vzorec": "zesileni",
+    "mereni": {
+      "typ": "prenos_dc",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND"
+    },
+    "sady": [
+      {},
+      {
+        "R1": "10k",
+        "R2": "10k"
+      },
+      {
+        "R1": "1k",
+        "R2": "99k"
+      }
+    ],
+    "tolerance": 0.0001
+  }
+]

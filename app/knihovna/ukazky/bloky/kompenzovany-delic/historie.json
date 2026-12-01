@@ -1,0 +1,20 @@
+[
+  {
+    "cas": "2026-12-01T22:45:21.974Z",
+    "autor": "Jakub",
+    "akce": "uprava",
+    "popis": "vytvořen blok"
+  },
+  {
+    "cas": "2026-12-01T22:45:21.976Z",
+    "autor": "Jakub",
+    "akce": "uprava",
+    "popis": "ukázkový blok"
+  },
+  {
+    "cas": "2026-12-01T22:45:21.995Z",
+    "autor": "Jakub",
+    "akce": "vydani",
+    "popis": "vydána verze v1: První verze, parametry sondy 10 : 1."
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "cas": "2026-12-01T22:45:21.896Z",
+    "autor": "Jakub",
+    "akce": "uprava",
+    "popis": "vytvořen blok"
+  },
+  {
+    "cas": "2026-12-01T22:45:21.908Z",
+    "autor": "Jakub",
+    "akce": "uprava",
+    "popis": "ukázkový blok"
+  },
+  {
+    "cas": "2026-12-01T22:45:21.937Z",
+    "autor": "Jakub",
+    "akce": "vydani",
+    "popis": "vydána verze v1: První verze podle přednášky EMB."
+  }
+]

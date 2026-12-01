@@ -1,0 +1,317 @@
+{
+  "schema": "nics-obvod/1",
+  "id": "schmitt-led",
+  "nazev": "RC článek + 74HC14 + LED",
+  "popis": "Přechodový děj: RC článek zpožďuje hranu, Schmittův invertor ji ostří, LED svítí při L na vstupu.",
+  "predmet": "EP",
+  "soucastky": [
+    {
+      "ref": "V1",
+      "typ": "zdroj_napeti",
+      "hodnoty": {
+        "dc": "0",
+        "prubeh": "pulse",
+        "ac": "0",
+        "acFaze": "0",
+        "offset": "0",
+        "amplituda": "1",
+        "frekvence": "1k",
+        "zpozdeni": "0.5m",
+        "faze": "0",
+        "v1": "0",
+        "v2": "5",
+        "nabeh": "1u",
+        "sestup": "1u",
+        "sirka": "5m",
+        "perioda": "10m",
+        "pwl": "0 0 1m 1",
+        "ri": "0"
+      },
+      "piny": [
+        "IN",
+        "0"
+      ],
+      "umisteni": {
+        "x": 0,
+        "y": 6,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "R1",
+      "typ": "rezistor",
+      "hodnoty": {
+        "hodnota": "10k",
+        "tolerance": "1",
+        "tk": "100",
+        "pmax": "0.25",
+        "lpar": "0",
+        "cpar": "0"
+      },
+      "piny": [
+        "IN",
+        "A"
+      ],
+      "umisteni": {
+        "x": 6,
+        "y": 0,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "C1",
+      "typ": "kondenzator",
+      "hodnoty": {
+        "hodnota": "220n",
+        "tolerance": "10",
+        "esr": "10m",
+        "rleak": "1G",
+        "umax": "50"
+      },
+      "piny": [
+        "A",
+        "0"
+      ],
+      "umisteni": {
+        "x": 12,
+        "y": 6,
+        "rot": 90
+      }
+    },
+    {
+      "ref": "U1",
+      "typ": "schmitt_invertor",
+      "hodnoty": {
+        "rodina": "HC",
+        "vtp": "2.7",
+        "vtn": "1.8"
+      },
+      "piny": [
+        "A",
+        "Y"
+      ],
+      "umisteni": {
+        "x": 18,
+        "y": 0,
+        "rot": 0
+      },
+      "dil": "74hc14"
+    },
+    {
+      "ref": "R2",
+      "typ": "rezistor",
+      "hodnoty": {
+        "hodnota": "330",
+        "tolerance": "1",
+        "tk": "100",
+        "pmax": "0.25",
+        "lpar": "0",
+        "cpar": "0"
+      },
+      "piny": [
+        "Y",
+        "LED"
+      ],
+      "umisteni": {
+        "x": 26,
+        "y": 0,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "D1",
+      "typ": "led",
+      "hodnoty": {
+        "barva": "červená",
+        "uf": "1.8",
+        "is": "1e-19",
+        "n": "1.8",
+        "rs": "2",
+        "imax": "20m",
+        "svit": "10m"
+      },
+      "piny": [
+        "LED",
+        "0"
+      ],
+      "umisteni": {
+        "x": 32,
+        "y": 6,
+        "rot": 90
+      },
+      "dil": "led-cervena-5mm"
+    },
+    {
+      "ref": "GND1",
+      "typ": "zem",
+      "hodnoty": {},
+      "piny": [
+        "0"
+      ],
+      "umisteni": {
+        "x": 12,
+        "y": 12,
+        "rot": 0
+      }
+    }
+  ],
+  "bloky": [],
+  "kresba": {
+    "vodice": [
+      {
+        "id": "w1",
+        "body": [
+          {
+            "x": 0,
+            "y": 3
+          },
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 3,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "id": "w2",
+        "body": [
+          {
+            "x": 9,
+            "y": 0
+          },
+          {
+            "x": 15,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "id": "w3",
+        "body": [
+          {
+            "x": 12,
+            "y": 0
+          },
+          {
+            "x": 12,
+            "y": 3
+          }
+        ]
+      },
+      {
+        "id": "w4",
+        "body": [
+          {
+            "x": 21,
+            "y": 0
+          },
+          {
+            "x": 23,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "id": "w5",
+        "body": [
+          {
+            "x": 29,
+            "y": 0
+          },
+          {
+            "x": 32,
+            "y": 0
+          },
+          {
+            "x": 32,
+            "y": 3
+          }
+        ]
+      },
+      {
+        "id": "w6",
+        "body": [
+          {
+            "x": 0,
+            "y": 9
+          },
+          {
+            "x": 0,
+            "y": 12
+          },
+          {
+            "x": 32,
+            "y": 12
+          },
+          {
+            "x": 32,
+            "y": 9
+          }
+        ]
+      },
+      {
+        "id": "w7",
+        "body": [
+          {
+            "x": 12,
+            "y": 9
+          },
+          {
+            "x": 12,
+            "y": 12
+          }
+        ]
+      }
+    ],
+    "navesti": [
+      {
+        "id": "n8",
+        "nazev": "IN",
+        "bod": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "n9",
+        "nazev": "A",
+        "bod": {
+          "x": 12,
+          "y": 0
+        }
+      },
+      {
+        "id": "n10",
+        "nazev": "Y",
+        "bod": {
+          "x": 22,
+          "y": 0
+        }
+      },
+      {
+        "id": "n11",
+        "nazev": "LED",
+        "bod": {
+          "x": 32,
+          "y": 3
+        }
+      }
+    ]
+  },
+  "analyzy": [
+    {
+      "typ": "tran",
+      "krok": "10u",
+      "konec": "20m",
+      "maxKrok": "20u"
+    }
+  ],
+  "simulace": {
+    "uroven": "realna"
+  },
+  "pristroje": [],
+  "upraveno": "2026-12-01T22:45:22.081Z"
+}
