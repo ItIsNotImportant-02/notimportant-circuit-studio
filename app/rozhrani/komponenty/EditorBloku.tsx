@@ -1,0 +1,737 @@
+/**
+ * Editor bloku: 8 sekcí s úplností, návrhy od Clauda (Přijmout / Upravit / Zamítnout),
+ * panel Spolupráce (požadavek, čekající návrhy, historie), testy a vydání verze.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { useStav } from '../stav';
+import { api } from '../api';
+import { Vzorec } from './Vzorec';
+import { Markdown, NahledZapojeni } from './KartaBloku';
+import { Dialog } from './Dialog';
+import { CASTI_BLOKU, NAZVY_CASTI, uplnost, vypoctiVzorce, zkontrolujVyraz, hodnotyParametru, type CastBloku, type Navrh, type VysledekTestu } from '../../jadro/bloky';
+import { formatujHodnotu } from '../../jadro/jednotky';
+import type { BalikBloku, Mereni, Port, TestBloku, Charakteristika } from '../../jadro/model';
+
+type Detail = Awaited<ReturnType<typeof api.detailBloku>>;
+
+const fh = (x: number | string | undefined, j = '') => (typeof x === 'string' ? x : x === undefined || !Number.isFinite(x) ? '—' : formatujHodnotu(x, j, { cislic: 4 }));
+
+function Pole({ hodnota, onZmena, sirka, mono = true, placeholder, test }: { hodnota: string; onZmena: (h: string) => void; sirka?: number | string; mono?: boolean; placeholder?: string; test?: string }) {
+  return <input className="field" style={{ width: sirka ?? '100%', fontFamily: mono ? 'var(--font-mono)' : 'var(--font-ui)' }} value={hodnota} placeholder={placeholder} onChange={(e) => onZmena(e.target.value)} data-testid={test} aria-label={placeholder} />;
+}
+
+function Sekce({ id, hotovo, children, akce }: { id: CastBloku; hotovo: boolean; children: React.ReactNode; akce?: React.ReactNode }) {
+  return (
+    <section className="karta" id={`sekce-${id}`}>
+      <div className="hlava" style={{ height: 34 }}>
+        <span className="radek" style={{ gap: 8 }}>
+          <span style={{ color: hotovo ? 'var(--ok)' : 'var(--dim)' }}>{hotovo ? '●' : '○'}</span>
+          <b style={{ fontWeight: 600 }}>{NAZVY_CASTI[id]}</b>
+        </span>
+        {akce}
+      </div>
+      <div style={{ padding: 12 }}>{children}</div>
+    </section>
+  );
+}
+
+function hodnotaNavrhu(n: Navrh) {
+  const h = n.hodnota as Record<string, unknown> | string | undefined;
+  if (typeof h === 'string') return <Markdown text={h} />;
+  if (h && typeof h === 'object' && typeof h.latex === 'string')
+    return (
+      <div className="sloupec" style={{ gap: 2 }}>
+        <div className="muted" style={{ fontSize: 12 }}>
+          {String(h.nazev ?? '')}
+        </div>
+        <Vzorec latex={h.latex} />
+        {typeof h.vyraz === 'string' && <div className="mono dim" style={{ fontSize: 11 }}>{h.vyraz}</div>}
+      </div>
+    );
+  return <pre className="mono" style={{ margin: 0, fontSize: 11, whiteSpace: 'pre-wrap' }}>{JSON.stringify(h, null, 2)}</pre>;
+}
+
+function KartaNavrhu({ n, onVyrid }: { n: Navrh; onVyrid: (prijmout: boolean, upravena?: unknown) => void }) {
+  const [upravit, setUpravit] = useState(false);
+  return (
+    <div className="box-claude" style={{ padding: 10 }} data-testid="navrh">
+      <div className="radek" style={{ justifyContent: 'space-between', marginBottom: 4 }}>
+        <span className="stitek claude">
+          {n.autor} · {n.operace} · {n.cesta}
+        </span>
+        <span className={`stitek ${n.overeni?.stav === 'ok' ? 'ok' : n.overeni?.stav === 'chyba' ? 'err' : ''}`}>{n.overeni?.stav === 'ok' ? 'ověřeno' : n.overeni?.stav === 'chyba' ? 'chyba' : 'neověřeno'}</span>
+      </div>
+      {hodnotaNavrhu(n)}
+      <div style={{ fontSize: 12, marginTop: 6 }}>{n.zduvodneni}</div>
+      {n.overeni?.detail && <div className="mono muted" style={{ fontSize: 11 }}>{n.overeni.detail}</div>}
+      <div className="radek" style={{ marginTop: 8 }}>
+        <button className="btn mal pri" onClick={() => onVyrid(true)} data-testid="prijmout">
+          Přijmout
+        </button>
+        <button className="btn mal" onClick={() => setUpravit(true)}>
+          Upravit
+        </button>
+        <button className="btn mal" onClick={() => onVyrid(false)} data-testid="zamitnout">
+          Zamítnout
+        </button>
+      </div>
+      {upravit && (
+        <Dialog
+          titulek="Upravit návrh před přijetím"
+          pole={[{ id: 'h', popis: typeof n.hodnota === 'string' ? 'Text' : 'Hodnota (JSON)', vychozi: typeof n.hodnota === 'string' ? n.hodnota : JSON.stringify(n.hodnota, null, 2), viceRadku: true }]}
+          ok="Přijmout upravené"
+          onZrusit={() => setUpravit(false)}
+          onOk={(h) => {
+            setUpravit(false);
+            try {
+              onVyrid(true, typeof n.hodnota === 'string' ? h.h : JSON.parse(h.h));
+            } catch (e) {
+              alert(`Neplatný JSON: ${(e as Error).message}`);
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+export function EditorBloku({ id }: { id: string }) {
+  const st = useStav();
+  const [b, setB] = useState<BalikBloku>();
+  const [detail, setDetail] = useState<Detail>();
+  const [zmeneno, setZmeneno] = useState(false);
+  const [testy, setTesty] = useState<VysledekTestu[]>();
+  const [prace, setPrace] = useState('');
+  const [pozadavek, setPozadavek] = useState('');
+  const [akcePoz, setAkcePoz] = useState<'doplnit' | 'zkontrolovat' | 'navrhnout-dily' | 'jine'>('doplnit');
+  const [vydat, setVydat] = useState(false);
+  const [chyba, setChyba] = useState<string>();
+
+  const nacti = async () => {
+    try {
+      const [bal, d] = await Promise.all([api.nactiBalik(id, 'koncept'), api.detailBloku(id)]);
+      setB(bal);
+      setDetail(d);
+      setZmeneno(false);
+      st.ulozPredvolby({ posledniBlok: id }).catch(() => undefined);
+    } catch (e) {
+      setChyba((e as Error).message);
+    }
+  };
+  useEffect(() => {
+    nacti();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const upl = useMemo(() => (b ? uplnost(b) : undefined), [b]);
+  const hodnoty = useMemo(() => {
+    if (!b) return {};
+    try {
+      return vypoctiVzorce(b.blok, {});
+    } catch {
+      return {};
+    }
+  }, [b]);
+  const promenne = useMemo(() => {
+    if (!b) return [];
+    try {
+      return Object.keys(hodnotyParametru(b.blok, {}));
+    } catch {
+      return b.blok.parametry.map((p) => p.id);
+    }
+  }, [b]);
+
+  if (chyba) return <div className="box-err" style={{ margin: 20 }}>{chyba}</div>;
+  if (!b || !upl || !detail) return <div className="muted" style={{ padding: 20 }}>Načítám blok…</div>;
+
+  const uprav = (f: (x: BalikBloku) => void) => {
+    const n = structuredClone(b);
+    f(n);
+    setB(n);
+    setZmeneno(true);
+  };
+  const uloz = async (tichy = false) => {
+    setPrace('ukládám');
+    try {
+      const r = await api.ulozKoncept(b, 'úprava v editoru bloku');
+      setZmeneno(false);
+      await st.obnovBloky();
+      await st.obnovPrehled();
+      const chyby = r.hlaseni.filter((h) => h.uroven === 'chyba');
+      if (!tichy) st.hlaska(chyby.length ? `Uloženo s chybami: ${chyby.map((h) => h.zprava).join(' ')}` : 'Koncept uložen.', chyby.length ? 'chyba' : 'ok');
+      setDetail(await api.detailBloku(id));
+    } catch (e) {
+      st.hlaska((e as Error).message, 'chyba');
+    } finally {
+      setPrace('');
+    }
+  };
+  const spustTesty = async () => {
+    if (zmeneno) await uloz(true);
+    setPrace('testuji');
+    try {
+      setTesty(await api.testujBlok(id, 'koncept'));
+      setDetail(await api.detailBloku(id));
+      await st.obnovPrehled();
+    } catch (e) {
+      st.hlaska((e as Error).message, 'chyba');
+    } finally {
+      setPrace('');
+    }
+  };
+  const vyrid = async (n: Navrh, prijmout: boolean, upravena?: unknown) => {
+    try {
+      if (zmeneno) await uloz(true);
+      const nb = await api.vyridNavrh(id, n.id, prijmout, upravena);
+      setB(nb);
+      setDetail(await api.detailBloku(id));
+      await st.obnovBloky();
+      await st.obnovPrehled();
+      st.hlaska(prijmout ? 'Návrh přijat do konceptu.' : 'Návrh zamítnut.', 'ok');
+    } catch (e) {
+      st.hlaska((e as Error).message, 'chyba');
+    }
+  };
+
+  const cekajici = detail.navrhy.navrhy.filter((n) => n.stav === 'cekajici');
+  const navrhyPro = (prefix: string) => cekajici.filter((n) => n.cesta.startsWith(prefix));
+  const pozadavky = detail.navrhy.pozadavky.filter((p) => p.stav === 'otevreny');
+  const vysledkyTestu = testy ?? detail.overeniKoncept?.vysledky;
+  const porty = b.blok.porty.map((p) => p.id);
+
+  return (
+    <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+      {/* navigace sekcí */}
+      <aside style={{ width: 210, flexShrink: 0, background: 'var(--panel)', borderRight: '1px solid var(--line2)', display: 'flex', flexDirection: 'column' }}>
+        <div className="hlava">
+          <span className="lbl">Úplnost</span>
+          <span className="mono" data-testid="uplnost">
+            {upl.hotovo}/{upl.celkem}
+          </span>
+        </div>
+        {CASTI_BLOKU.map((c) => (
+          <a key={c} href={`#sekce-${c}`} className="tr klik" style={{ textDecoration: 'none' }} onClick={(e) => (e.preventDefault(), document.getElementById(`sekce-${c}`)?.scrollIntoView({ behavior: 'smooth' }))}>
+            <span style={{ color: upl.casti[c] ? 'var(--ok)' : 'var(--dim)' }}>{upl.casti[c] ? '●' : '○'}</span>
+            {NAZVY_CASTI[c]}
+            {navrhyPro(c === 'poznamky' ? '/poznamky' : c === 'testy' ? '/testy' : `/blok/${c === 'zapojeni' ? 'vnitrek' : c}`).length > 0 && <span className="stitek claude" style={{ marginLeft: 'auto' }}>návrh</span>}
+          </a>
+        ))}
+        <div style={{ marginTop: 'auto', padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <button className="btn pri" onClick={() => uloz()} disabled={!!prace} data-testid="ulozit-koncept">
+            {zmeneno ? 'Uložit koncept •' : 'Uložit koncept'}
+          </button>
+          <button className="btn" onClick={spustTesty} disabled={!!prace} data-testid="spustit-testy">
+            {prace === 'testuji' ? 'Testuji…' : 'Spustit testy'}
+          </button>
+          <button className="btn" onClick={() => setVydat(true)} disabled={!!prace}>
+            Vydat verzi…
+          </button>
+          <button className="btn" onClick={() => st.navigace({ typ: 'karta', id, verze: detail.verze.length ? detail.verze[detail.verze.length - 1] : 'koncept' })}>
+            Karta bloku
+          </button>
+        </div>
+      </aside>
+
+      {/* sekce */}
+      <div className="scroll" style={{ flex: 1 }}>
+        <div style={{ maxWidth: 900, margin: '0 auto', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="karta" style={{ padding: 12 }}>
+            <div className="lbl">
+              Blok · koncept{detail.verze.length ? ` · vydané verze ${detail.verze.map((v) => `v${v}`).join(', ')}` : ' · zatím bez vydané verze'}
+            </div>
+            <input className="field" style={{ fontSize: 18, fontWeight: 600, height: 34, width: '100%', fontFamily: 'var(--font-ui)', marginTop: 4 }} value={b.blok.nazev} onChange={(e) => uprav((x) => (x.blok.nazev = e.target.value))} aria-label="Název bloku" />
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 8, marginTop: 8 }}>
+              <Pole hodnota={b.blok.popis ?? ''} mono={false} placeholder="Popis" onZmena={(h) => uprav((x) => (x.blok.popis = h))} />
+              <Pole hodnota={b.blok.predmet ?? ''} placeholder="Předmět (EMB, EP…)" onZmena={(h) => uprav((x) => (x.blok.predmet = h || undefined))} />
+              <Pole hodnota={b.blok.kapitola ?? ''} mono={false} placeholder="Kapitola" onZmena={(h) => uprav((x) => (x.blok.kapitola = h || undefined))} />
+            </div>
+          </div>
+
+          <Sekce
+            id="zapojeni"
+            hotovo={upl.casti.zapojeni}
+            akce={
+              <button
+                className="btn mal"
+                onClick={async () => {
+                  if (zmeneno) await uloz(true);
+                  st.otevriVnitrekBloku(b);
+                }}
+                data-testid="upravit-zapojeni"
+              >
+                Upravit zapojení v editoru
+              </button>
+            }
+          >
+            <NahledZapojeni blok={b.blok} vyska={200} />
+          </Sekce>
+
+          <Sekce id="porty" hotovo={upl.casti.porty} akce={<button className="btn mal" onClick={() => uprav((x) => x.blok.porty.push({ id: `P${x.blok.porty.length + 1}`, smer: 'vstup', typ: 'analog' }))}>+ port</button>}>
+            <table style={{ width: '100%', fontSize: 12.5 }}>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Směr</th>
+                  <th>Typ</th>
+                  <th>Popis</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.blok.porty.map((p, i) => (
+                  <tr key={i}>
+                    <td>
+                      <Pole hodnota={p.id} sirka={70} onZmena={(h) => uprav((x) => (x.blok.porty[i].id = h))} />
+                    </td>
+                    <td>
+                      <select className="field" value={p.smer} onChange={(e) => uprav((x) => (x.blok.porty[i].smer = e.target.value as Port['smer']))}>
+                        {['vstup', 'vystup', 'obousmerny', 'napajeni', 'zem'].map((s) => (
+                          <option key={s}>{s}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select className="field" value={p.typ} onChange={(e) => uprav((x) => (x.blok.porty[i].typ = e.target.value as Port['typ']))}>
+                        <option>analog</option>
+                        <option>digital</option>
+                      </select>
+                    </td>
+                    <td>
+                      <Pole hodnota={p.popis ?? ''} mono={false} onZmena={(h) => uprav((x) => (x.blok.porty[i].popis = h || undefined))} />
+                    </td>
+                    <td>
+                      <button className="btn mal" onClick={() => uprav((x) => x.blok.porty.splice(i, 1))} aria-label="Odebrat port">
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="dim" style={{ fontSize: 11.5, marginTop: 6 }}>
+              Port musí mít v zapojení součástku „port“ se stejným jménem.
+            </div>
+          </Sekce>
+
+          <Sekce id="parametry" hotovo={upl.casti.parametry} akce={<button className="btn mal" onClick={() => uprav((x) => x.blok.parametry.push({ id: `P${x.blok.parametry.length + 1}`, jednotka: '', vychozi: '1' }))}>+ parametr</button>}>
+            <table style={{ width: '100%', fontSize: 12.5 }}>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Výchozí</th>
+                  <th>Jednotka</th>
+                  <th>Odvozený výraz</th>
+                  <th>Popis</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.blok.parametry.map((p, i) => (
+                  <tr key={i}>
+                    <td>
+                      <Pole hodnota={p.id} sirka={60} onZmena={(h) => uprav((x) => (x.blok.parametry[i].id = h))} />
+                    </td>
+                    <td>
+                      <Pole hodnota={p.vychozi} sirka={80} onZmena={(h) => uprav((x) => (x.blok.parametry[i].vychozi = h))} />
+                    </td>
+                    <td>
+                      <Pole hodnota={p.jednotka} sirka={50} onZmena={(h) => uprav((x) => (x.blok.parametry[i].jednotka = h))} />
+                    </td>
+                    <td>
+                      <Pole hodnota={p.vyraz ?? ''} sirka={110} placeholder="—" onZmena={(h) => uprav((x) => (x.blok.parametry[i].vyraz = h || undefined))} />
+                    </td>
+                    <td>
+                      <Pole hodnota={p.popis ?? ''} mono={false} onZmena={(h) => uprav((x) => (x.blok.parametry[i].popis = h || undefined))} />
+                    </td>
+                    <td>
+                      <button className="btn mal" onClick={() => uprav((x) => x.blok.parametry.splice(i, 1))} aria-label="Odebrat parametr">
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="dim" style={{ fontSize: 11.5, marginTop: 6 }}>
+              V zapojení se parametr použije jako hodnota <span className="mono">{'{R1}'}</span>.
+            </div>
+          </Sekce>
+
+          <Sekce id="vzorce" hotovo={upl.casti.vzorce} akce={<button className="btn mal" onClick={() => uprav((x) => x.blok.vzorce.push({ id: `v${x.blok.vzorce.length + 1}`, nazev: 'Nový vzorec', latex: 'x = 1', vyraz: '1' }))}>+ vzorec</button>}>
+            <div className="sloupec" style={{ gap: 10 }}>
+              {b.blok.vzorce.map((v, i) => {
+                const chybaVyrazu = zkontrolujVyraz(v.vyraz, promenne);
+                return (
+                  <div key={i} style={{ borderBottom: '1px solid var(--line)', paddingBottom: 10 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr 70px auto', gap: 6, alignItems: 'center' }}>
+                      <Pole hodnota={v.id} onZmena={(h) => uprav((x) => (x.blok.vzorce[i].id = h))} placeholder="id" />
+                      <Pole hodnota={v.nazev} mono={false} onZmena={(h) => uprav((x) => (x.blok.vzorce[i].nazev = h))} placeholder="název" />
+                      <Pole hodnota={v.jednotka ?? ''} onZmena={(h) => uprav((x) => (x.blok.vzorce[i].jednotka = h || undefined))} placeholder="jedn." />
+                      <button className="btn mal" onClick={() => uprav((x) => x.blok.vzorce.splice(i, 1))} aria-label="Odebrat vzorec">
+                        ×
+                      </button>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
+                      <div className="sloupec" style={{ gap: 2 }}>
+                        <span className="lbl">LaTeX</span>
+                        <Pole hodnota={v.latex} onZmena={(h) => uprav((x) => (x.blok.vzorce[i].latex = h))} />
+                        <div style={{ padding: '4px 0' }}>
+                          <Vzorec latex={v.latex} />
+                        </div>
+                      </div>
+                      <div className="sloupec" style={{ gap: 2 }}>
+                        <span className="lbl">Výpočet (math.js)</span>
+                        <input className={`field ${chybaVyrazu ? 'chyba' : ''}`} value={v.vyraz} onChange={(e) => uprav((x) => (x.blok.vzorce[i].vyraz = e.target.value))} aria-label="Výraz" />
+                        <span className={chybaVyrazu ? 'err' : 'mono muted'} style={{ fontSize: 11.5 }}>
+                          {chybaVyrazu ?? `= ${fh(hodnoty[v.id], v.jednotka)} (výchozí parametry)`}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              {navrhyPro('/blok/vzorce').map((n) => (
+                <KartaNavrhu key={n.id} n={n} onVyrid={(p, u) => vyrid(n, p, u)} />
+              ))}
+            </div>
+          </Sekce>
+
+          <Sekce
+            id="charakteristiky"
+            hotovo={upl.casti.charakteristiky}
+            akce={
+              <button className="btn mal" onClick={() => uprav((x) => x.blok.charakteristiky.push({ id: `ch${x.blok.charakteristiky.length + 1}`, nazev: 'Frekvenční charakteristika', druh: 'ac', vstup: porty[0], vystup: porty[1] ?? porty[0], zem: b.blok.porty.find((p) => p.smer === 'zem')?.id, od: '10', do: '1Meg', bodu: 100 }))}>
+                + charakteristika
+              </button>
+            }
+          >
+            <table style={{ width: '100%', fontSize: 12.5 }}>
+              <thead>
+                <tr>
+                  <th>Název</th>
+                  <th>Druh</th>
+                  <th>Vstup</th>
+                  <th>Výstup</th>
+                  <th>Od</th>
+                  <th>Do</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.blok.charakteristiky.map((c, i) => (
+                  <tr key={i}>
+                    <td>
+                      <Pole hodnota={c.nazev} mono={false} onZmena={(h) => uprav((x) => (x.blok.charakteristiky[i].nazev = h))} />
+                    </td>
+                    <td>
+                      <select className="field" value={c.druh} onChange={(e) => uprav((x) => (x.blok.charakteristiky[i].druh = e.target.value as Charakteristika['druh']))}>
+                        <option value="ac">AC</option>
+                        <option value="tran">přechodová</option>
+                        <option value="dc_zatez">zatěžovací</option>
+                        <option value="dc_prevod">převodní</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select className="field" value={c.vstup ?? ''} onChange={(e) => uprav((x) => (x.blok.charakteristiky[i].vstup = e.target.value))}>
+                        {porty.map((p) => (
+                          <option key={p}>{p}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select className="field" value={c.vystup} onChange={(e) => uprav((x) => (x.blok.charakteristiky[i].vystup = e.target.value))}>
+                        {porty.map((p) => (
+                          <option key={p}>{p}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <Pole hodnota={c.od} sirka={60} onZmena={(h) => uprav((x) => (x.blok.charakteristiky[i].od = h))} />
+                    </td>
+                    <td>
+                      <Pole hodnota={c.do} sirka={60} onZmena={(h) => uprav((x) => (x.blok.charakteristiky[i].do = h))} />
+                    </td>
+                    <td>
+                      <button className="btn mal" onClick={() => uprav((x) => x.blok.charakteristiky.splice(i, 1))} aria-label="Odebrat">
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Sekce>
+
+          <Sekce
+            id="testy"
+            hotovo={upl.casti.testy}
+            akce={
+              <button
+                className="btn mal"
+                onClick={() =>
+                  uprav((x) =>
+                    x.testy.push({ id: `t${x.testy.length + 1}`, vzorec: x.blok.vzorce[0]?.id ?? '', mereni: { typ: 'prenos_dc', vstup: porty[0], vystup: porty[1] ?? porty[0], zem: b.blok.porty.find((p) => p.smer === 'zem')?.id ?? 'GND' }, sady: [{}] }),
+                  )
+                }
+              >
+                + test
+              </button>
+            }
+          >
+            <div className="sloupec" style={{ gap: 8 }}>
+              {b.testy.map((t, i) => (
+                <TestRadek key={i} t={t} porty={porty} vzorce={b.blok.vzorce.map((v) => v.id)} vysledky={vysledkyTestu?.filter((v) => v.test === t.id)} onZmena={(nt) => uprav((x) => (x.testy[i] = nt))} onSmazat={() => uprav((x) => x.testy.splice(i, 1))} />
+              ))}
+              {navrhyPro('/testy').map((n) => (
+                <KartaNavrhu key={n.id} n={n} onVyrid={(p, u) => vyrid(n, p, u)} />
+              ))}
+              {vysledkyTestu && (
+                <div className={vysledkyTestu.every((v) => v.ok) ? 'ok' : 'err'} data-testid="vysledek-testu">
+                  {vysledkyTestu.filter((v) => v.ok).length} / {vysledkyTestu.length} testů prošlo
+                </div>
+              )}
+            </div>
+          </Sekce>
+
+          <Sekce id="poznamky" hotovo={upl.casti.poznamky}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <textarea className="field" rows={8} value={b.poznamky} onChange={(e) => uprav((x) => (x.poznamky = e.target.value))} aria-label="Poznámky (Markdown)" />
+              <div className="karta" style={{ padding: 8, background: 'var(--panel)' }}>
+                <Markdown text={b.poznamky || '_prázdné_'} />
+              </div>
+            </div>
+            {navrhyPro('/poznamky').map((n) => (
+              <div key={n.id} style={{ marginTop: 8 }}>
+                <KartaNavrhu n={n} onVyrid={(p, u) => vyrid(n, p, u)} />
+              </div>
+            ))}
+          </Sekce>
+
+          <Sekce id="provedeni" hotovo={upl.casti.provedeni}>
+            <table style={{ width: '100%', fontSize: 12.5 }}>
+              <thead>
+                <tr>
+                  <th>Součástka</th>
+                  <th>Díl z katalogu</th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.blok.vnitrek.soucastky
+                  .filter((s) => s.typ !== 'port' && s.typ !== 'zem')
+                  .map((s) => {
+                    const dil = b.blok.provedeni?.dily.find((d) => d.ref === s.ref)?.dil ?? '';
+                    return (
+                      <tr key={s.ref}>
+                        <td className="mono">
+                          {s.ref} <span className="dim">{s.typ}</span>
+                        </td>
+                        <td>
+                          <Pole
+                            hodnota={dil}
+                            placeholder="id dílu, např. r-0207-1pct"
+                            onZmena={(h) =>
+                              uprav((x) => {
+                                const p = (x.blok.provedeni = x.blok.provedeni ?? { dily: [] });
+                                p.dily = p.dily.filter((d) => d.ref !== s.ref);
+                                if (h) p.dily.push({ ref: s.ref, dil: h });
+                              })
+                            }
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+            <div style={{ marginTop: 8 }}>
+              <Pole hodnota={b.blok.provedeni?.poznamka ?? ''} mono={false} placeholder="Poznámka k provedení" onZmena={(h) => uprav((x) => ((x.blok.provedeni = x.blok.provedeni ?? { dily: [] }).poznamka = h || undefined))} />
+            </div>
+          </Sekce>
+        </div>
+      </div>
+
+      {/* spolupráce */}
+      <aside style={{ width: 340, flexShrink: 0, background: 'var(--panel)', borderLeft: '1px solid var(--line2)', display: 'flex', flexDirection: 'column', minHeight: 0 }} aria-label="Spolupráce s Claudem">
+        <div className="hlava">
+          <span className="lbl">Spolupráce · Claude</span>
+          <span className="stitek claude">{cekajici.length} návrhů</span>
+        </div>
+        <div className="scroll" style={{ flex: 1, padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="sloupec">
+            <span className="lbl">Požadavek pro Clauda</span>
+            <textarea className="field" rows={3} value={pozadavek} onChange={(e) => setPozadavek(e.target.value)} placeholder="Např. doplň vzorec pro výstupní odpor a ověř ho simulací." data-testid="pozadavek" />
+            <div className="radek">
+              <select className="field" value={akcePoz} onChange={(e) => setAkcePoz(e.target.value as typeof akcePoz)} aria-label="Druh požadavku">
+                <option value="doplnit">doplnit</option>
+                <option value="zkontrolovat">zkontrolovat</option>
+                <option value="navrhnout-dily">navrhnout díly</option>
+                <option value="jine">jiné</option>
+              </select>
+              <button
+                className="btn claude"
+                disabled={!pozadavek.trim()}
+                onClick={async () => {
+                  await api.pridejPozadavek(id, pozadavek.trim(), akcePoz);
+                  setPozadavek('');
+                  setDetail(await api.detailBloku(id));
+                  st.hlaska('Požadavek uložen. Claude ho uvidí přes MCP nástroj „pozadavky“.', 'ok');
+                }}
+              >
+                Odeslat
+              </button>
+            </div>
+            <div className="dim" style={{ fontSize: 11.5, lineHeight: 1.45 }}>
+              Claude Code pracuje se stejnou složkou. Připojení: <span className="mono">claude mcp add nics -- node dist/mcp/server.mjs --prostor &lt;složka&gt;</span>
+            </div>
+          </div>
+          {pozadavky.length > 0 && (
+            <div className="sloupec">
+              <span className="lbl">Otevřené požadavky</span>
+              {pozadavky.map((p) => (
+                <div key={p.id} className="karta" style={{ padding: 8, fontSize: 12.5 }}>
+                  {p.text}
+                  <div className="dim" style={{ fontSize: 11 }}>
+                    {p.akce} · {new Date(p.vytvoreno).toLocaleString('cs-CZ')}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="sloupec">
+            <span className="lbl">Čekající návrhy</span>
+            {cekajici.length === 0 && <div className="dim">Žádné.</div>}
+            {cekajici.map((n) => (
+              <KartaNavrhu key={n.id} n={n} onVyrid={(p, u) => vyrid(n, p, u)} />
+            ))}
+          </div>
+          <div className="sloupec">
+            <span className="lbl">Historie</span>
+            {[...detail.historie]
+              .reverse()
+              .slice(0, 20)
+              .map((h, i) => (
+                <div key={i} style={{ fontSize: 12 }}>
+                  <span className={h.autor === 'Claude' ? 'stitek claude' : 'stitek'}>{h.autor}</span> {h.akce} {h.cesta && <span className="mono dim">{h.cesta}</span>} {h.popis && <span className="muted">– {h.popis}</span>}
+                  <div className="dim" style={{ fontSize: 10.5 }}>
+                    {new Date(h.cas).toLocaleString('cs-CZ')}
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+      </aside>
+
+      {vydat && (
+        <Dialog
+          titulek="Vydat novou verzi"
+          pole={[{ id: 'zmeny', popis: 'Co se změnilo (povinné)', vychozi: '', viceRadku: true, napoveda: 'Před vydáním se spustí všechny testy. Vydaná verze je jen pro čtení, obvody si drží svou verzi.' }]}
+          ok="Vydat"
+          onZrusit={() => setVydat(false)}
+          onOk={async (h) => {
+            setVydat(false);
+            if (zmeneno) await uloz(true);
+            setPrace('testuji');
+            try {
+              const r = await api.vydejVerzi(id, h.zmeny.trim());
+              setTesty(r.vysledky);
+              if (r.chyba) st.hlaska(r.chyba, 'chyba');
+              else st.hlaska(`Vydána verze v${r.balik!.blok.verze}.`, 'ok');
+              await st.obnovBloky();
+              await st.obnovPrehled();
+              await nacti();
+            } finally {
+              setPrace('');
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const TYPY_MERENI: Record<Mereni['typ'], string> = {
+  prenos_dc: 'přenos DC',
+  r_vystup: 'výstupní odpor',
+  r_vstup: 'vstupní odpor',
+  prenos_ac: 'přenos AC',
+  faze_ac: 'fáze AC',
+  f_3db: 'mezní kmitočet',
+  napeti_op: 'napětí uzlu',
+};
+
+function TestRadek({ t, porty, vzorce, vysledky, onZmena, onSmazat }: { t: TestBloku; porty: string[]; vzorce: string[]; vysledky?: VysledekTestu[]; onZmena: (t: TestBloku) => void; onSmazat: () => void }) {
+  const [sady, setSady] = useState(JSON.stringify(t.sady));
+  const [chyba, setChyba] = useState(false);
+  useEffect(() => setSady(JSON.stringify(t.sady)), [t.sady]);
+  const m = t.mereni as Extract<Mereni, { vstup: string }>;
+  const ok = vysledky?.length ? vysledky.every((v) => v.ok) : undefined;
+  return (
+    <div style={{ borderBottom: '1px solid var(--line)', paddingBottom: 8 }}>
+      <div className="radek" style={{ flexWrap: 'wrap' }}>
+        <span className={ok === undefined ? 'dim' : ok ? 'ok' : 'err'}>{ok === undefined ? '○' : ok ? '✓' : '✗'}</span>
+        <Pole hodnota={t.id} sirka={70} onZmena={(h) => onZmena({ ...t, id: h })} />
+        <span className="dim">ověřuje</span>
+        <select className="field" value={t.vzorec} onChange={(e) => onZmena({ ...t, vzorec: e.target.value })} aria-label="Vzorec">
+          {vzorce.map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+        <span className="dim">měřením</span>
+        <select className="field" value={t.mereni.typ} onChange={(e) => onZmena({ ...t, mereni: { ...(t.mereni as object), typ: e.target.value } as Mereni })} aria-label="Měření">
+          {Object.entries(TYPY_MERENI).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        {'vstup' in t.mereni && (
+          <>
+            <select className="field" value={m.vstup} onChange={(e) => onZmena({ ...t, mereni: { ...m, vstup: e.target.value } })} aria-label="Vstup">
+              {porty.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+            →
+            <select className="field" value={m.vystup} onChange={(e) => onZmena({ ...t, mereni: { ...m, vystup: e.target.value } })} aria-label="Výstup">
+              {porty.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </>
+        )}
+        {(t.mereni.typ === 'prenos_ac' || t.mereni.typ === 'faze_ac') && <Pole hodnota={t.mereni.frekvence} sirka={80} placeholder="f" onZmena={(h) => onZmena({ ...t, mereni: { ...(t.mereni as Extract<Mereni, { frekvence: string }>), frekvence: h } })} />}
+        <button className="btn mal" onClick={onSmazat} style={{ marginLeft: 'auto' }} aria-label="Odebrat test">
+          ×
+        </button>
+      </div>
+      <div className="radek" style={{ marginTop: 4 }}>
+        <span className="lbl">Sady</span>
+        <input
+          className={`field ${chyba ? 'chyba' : ''}`}
+          style={{ flex: 1 }}
+          value={sady}
+          onChange={(e) => {
+            setSady(e.target.value);
+            try {
+              const v = JSON.parse(e.target.value);
+              if (!Array.isArray(v)) throw new Error();
+              setChyba(false);
+              onZmena({ ...t, sady: v });
+            } catch {
+              setChyba(true);
+            }
+          }}
+          aria-label="Sady parametrů (JSON)"
+        />
+        <span className="lbl">Tol.</span>
+        <Pole hodnota={String(t.tolerance ?? 1e-3)} sirka={60} onZmena={(h) => onZmena({ ...t, tolerance: Number(h) || undefined })} />
+      </div>
+      {vysledky?.map((v, i) => (
+        <div key={i} className="mono" style={{ fontSize: 11, color: v.ok ? 'var(--muted)' : 'var(--err)' }}>
+          {Object.entries(v.sada).map(([k, x]) => `${k}=${x}`).join(' ') || 'výchozí'}: vzorec {fh(v.ocekavano)} · ngspice {fh(v.zmereno)}
+          {v.chyba ? ` · ${v.chyba}` : ''}
+        </div>
+      ))}
+    </div>
+  );
+}

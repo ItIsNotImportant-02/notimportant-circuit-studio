@@ -49,7 +49,7 @@ export interface MoznostiSluzeb {
   souborPredvoleb: string;
   /** složka s ukázkovým pracovním prostorem (knihovna/ukazky) */
   ukazky: string;
-  simulator: Simulator & { info?: () => Promise<unknown>; ukonci?: () => void };
+  simulator: Simulator & { info?: () => Promise<unknown>; ukonci?: () => void; restartuj?: () => void };
 }
 
 export class Sluzby {
@@ -61,7 +61,7 @@ export class Sluzby {
 
   static sKlientem(m: Omit<MoznostiSluzeb, 'simulator'> & { worker: string; resourcesDir?: string; execPath?: string }): Sluzby {
     const klient = new SimulacniKlient({ worker: m.worker, resourcesDir: m.resourcesDir, execPath: m.execPath, casovyLimitMs: 60000 });
-    return new Sluzby({ ...m, simulator: { simuluj: (n) => klient.simuluj(n), info: () => klient.info(), ukonci: () => klient.ukonci() } });
+    return new Sluzby({ ...m, simulator: { simuluj: (n) => klient.simuluj(n), info: () => klient.info(), ukonci: () => klient.ukonci(), restartuj: () => klient.restartuj() } });
   }
 
   // ------------------------------------------------------------ předvolby a prostor
@@ -72,6 +72,7 @@ export class Sluzby {
     } catch {
       this.predvolby = { ...VYCHOZI_PREDVOLBY };
     }
+    if (this.predvolby.ngspiceCesta && !process.env.NICS_NGSPICE_LIB) process.env.NICS_NGSPICE_LIB = this.predvolby.ngspiceCesta;
     if (this.predvolby.pracovniProstor && !this.prostor) {
       try {
         await this.otevriProstor(this.predvolby.pracovniProstor);
@@ -90,6 +91,12 @@ export class Sluzby {
 
   async ulozPredvolby(zmena: Partial<Predvolby>): Promise<Predvolby> {
     this.predvolby = { ...this.predvolby, ...zmena };
+    if ('ngspiceCesta' in zmena) {
+      // vlastní cesta ke knihovně ngspice: simulační proces ji převezme při dalším startu
+      if (zmena.ngspiceCesta) process.env.NICS_NGSPICE_LIB = zmena.ngspiceCesta;
+      else delete process.env.NICS_NGSPICE_LIB;
+      this.m.simulator.restartuj?.();
+    }
     await fs.mkdir(path.dirname(this.m.souborPredvoleb), { recursive: true });
     await fs.writeFile(this.m.souborPredvoleb, JSON.stringify(this.predvolby, null, 2), 'utf8');
     return this.verejnePredvolby();

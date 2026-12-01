@@ -318,14 +318,16 @@ function blokDelicSeSledovacem(delic: Blok): BalikBloku {
 
 function obvodDvaDelice(delic: Blok): Obvod {
   const k = new Kresba(() => delic);
-  k.s('V1', 'zdroj_napeti', 0, 6, { dc: '10' });
-  k.b('D1', delic, 12, 0);
-  k.b('D2', delic, 32, 0);
-  k.s('GND1', 'zem', 12, 12);
-  // V1 piny: (0,3) a (0,9); D1: IN (6,0) OUT (18,0) GND (12,4); D2: IN (26,0) OUT (38,0) GND (32,4)
-  k.w(['V1', 0], { x: 0, y: 0 }, ['D1', 0]).w(['D1', 1], ['D2', 0]).w(['V1', 1], { x: 0, y: 12 }, { x: 32, y: 12 }, ['D2', 2]).w(['D1', 2], { x: 12, y: 12 });
-  k.nav('IN', ['V1', 0]).nav('A', { x: 22, y: 0 }).nav('OUT', ['D2', 1]);
-  const v = k.vysledek({ V1: ['IN', '0'], D1: ['IN', 'A', '0'], D2: ['A', 'OUT', '0'] });
+  k.s('V1', 'zdroj_napeti', 0, 8, { dc: '10' });
+  k.b('D1', delic, 16, 0);
+  k.b('D2', delic, 40, 0);
+  k.s('VM1', 'voltmetr', 56, 8);
+  k.s('GND1', 'zem', 28, 16);
+  // V1 piny: (0,5) a (0,11); D1: IN (7,0) OUT (25,0) GND (16,6); D2: IN (31,0) OUT (49,0) GND (40,6)
+  k.w(['V1', 0], { x: 0, y: 0 }, ['D1', 0]).w(['D1', 1], ['D2', 0]).w(['D2', 1], { x: 56, y: 0 }, ['VM1', 0]);
+  k.w(['V1', 1], { x: 0, y: 16 }, { x: 56, y: 16 }, ['VM1', 1]).w(['D1', 2], { x: 16, y: 16 }).w(['D2', 2], { x: 40, y: 16 });
+  k.nav('IN', { x: 2, y: 0 }).nav('A', { x: 28, y: 0 }).nav('OUT', { x: 52, y: 0 });
+  const v = k.vysledek({ V1: ['IN', '0'], D1: ['IN', 'A', '0'], D2: ['A', 'OUT', '0'], VM1: ['OUT', '0'] });
   v.bloky[0].parametry = { R1: '10k', R2: '10k' };
   return {
     schema: 'nics-obvod/1',
@@ -343,11 +345,11 @@ function obvodDvaDelice(delic: Blok): Obvod {
 function obvodSonda(komp: Blok): Obvod {
   const k = new Kresba(() => komp);
   k.s('G1', 'generator', 0, 6, { tvar: 'obdelnik', frekvence: '10k', amplituda: '0.5', offset: '0.5', hrana: '10n' });
-  k.b('S1', komp, 12, 0, {});
-  k.s('GND1', 'zem', 12, 12);
-  k.s('CH1', 'sonda_osc', 24, 6, { kanal: '1' });
-  k.w(['G1', 0], { x: 0, y: 0 }, ['S1', 0]).w(['S1', 1], { x: 24, y: 0 }, ['CH1', 0]).w(['G1', 1], { x: 0, y: 12 }, { x: 24, y: 12 }, ['CH1', 1]).w(['S1', 2], { x: 12, y: 12 });
-  k.nav('HROT', { x: 3, y: 0 }).nav('OSC', { x: 21, y: 0 });
+  k.b('S1', komp, 16, 0, {});
+  k.s('GND1', 'zem', 16, 12);
+  k.s('CH1', 'sonda_osc', 34, 6, { kanal: '1' });
+  k.w(['G1', 0], { x: 0, y: 0 }, ['S1', 0]).w(['S1', 1], { x: 34, y: 0 }, ['CH1', 0]).w(['G1', 1], { x: 0, y: 12 }, { x: 16, y: 12 }).w({ x: 16, y: 12 }, { x: 34, y: 12 }, ['CH1', 1]).w(['S1', 2], { x: 16, y: 12 });
+  k.nav('HROT', { x: 1, y: 0 }).nav('OSC', { x: 27, y: 0 });
   const v = k.vysledek({ S1: ['HROT', 'OSC', '0'] });
   return {
     schema: 'nics-obvod/1',

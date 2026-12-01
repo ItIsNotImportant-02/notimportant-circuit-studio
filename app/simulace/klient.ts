@@ -159,6 +159,11 @@ export class SimulacniKlient {
     }
   }
 
+  /** Ukončí proces; při další úloze se spustí znovu (např. po změně cesty k ngspice). */
+  restartuj(): void {
+    this.proces?.kill();
+  }
+
   ukonci(): void {
     this.ukonceno = true;
     this.zahodCekajici();

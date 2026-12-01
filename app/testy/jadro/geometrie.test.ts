@@ -69,7 +69,7 @@ describe('geometrie', () => {
     expect(sym.porty.find((p) => p.port.id === 'GND')!.strana).toBe('dole');
     const o = aktualizujPiny(
       {
-        soucastky: [{ ref: 'GND1', typ: 'zem', hodnoty: {}, piny: [], umisteni: { x: 0, y: 3 } }],
+        soucastky: [{ ref: 'GND1', typ: 'zem', hodnoty: {}, piny: [], umisteni: { x: 0, y: -1 + sym.vyska / 2 + 2 } }],
         bloky: [{ ref: 'D1', blok: { id: 'delic-napeti', verze: 1 }, parametry: {}, piny: [], umisteni: { x: 0, y: -1 } }],
         kresba: { vodice: [], navesti: [] },
       },

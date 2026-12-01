@@ -1,0 +1,596 @@
+/**
+ * Hlavní okno editoru: pás nástrojů, struktura obvodu, plátno, výsledky, vlastnosti a stavový řádek.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useStav } from '../stav';
+import { api } from '../api';
+import { Ikona, MiniZnacka } from '../symboly';
+import { SOUCASTKY, NAZVY_KATEGORII, definice, type Kategorie } from '../../jadro/soucastky';
+import { formatujHodnotu, zkusParsovat } from '../../jadro/jednotky';
+import { NAZVY_ANALYZ, NAZVY_UROVNI, type Uroven, type OdkazNaBlok } from '../../jadro/model';
+import { Platno, barvaNapeti } from './Platno';
+import { Vysledky } from './Vysledky';
+import { Vlastnosti } from './Vlastnosti';
+import { Dialog } from './Dialog';
+import { elektrikaZVysledku } from '../elektrika';
+import { aktualizujPiny } from '../../jadro/geometrie';
+
+function Tb({ ikona, popis, on, onClick, children, test, title, disabled }: { ikona?: string; popis: string; on?: boolean; onClick: () => void; children?: React.ReactNode; test?: string; title?: string; disabled?: boolean }) {
+  return (
+    <button className={`tb ${on ? 'on' : ''}`} onClick={onClick} data-testid={test} title={title ?? popis} aria-pressed={on} disabled={disabled}>
+      {children ?? (ikona && <Ikona jm={ikona} />)}
+      {popis}
+    </button>
+  );
+}
+
+const ZAKLADNI = [
+  ['rezistor', 'R'],
+  ['kondenzator', 'C'],
+  ['civka', 'L'],
+  ['zdroj_napeti', 'U'],
+  ['zdroj_proudu', 'I'],
+  ['zem', 'Zem'],
+] as const;
+
+function NabidkaBloku({ onZavrit }: { onZavrit: () => void }) {
+  const prehled = useStav((s) => s.prehled);
+  const bloky = useStav((s) => s.bloky);
+  const set = useStav((s) => s.set);
+  const navigace = useStav((s) => s.navigace);
+  const [hledat, setHledat] = useState('');
+  const [predmet, setPredmet] = useState('');
+  const predmety = [...new Set((prehled?.bloky ?? []).map((b) => b.predmet).filter(Boolean))] as string[];
+  const seznam = (prehled?.bloky ?? []).filter((b) => (!predmet || b.predmet === predmet) && (!hledat || `${b.nazev} ${b.id} ${b.predmet} ${b.popis}`.toLowerCase().includes(hledat.toLowerCase())));
+  const vloz = (id: string, verze: OdkazNaBlok['verze']) => {
+    set({ nastroj: { typ: 'blok', odkaz: { id, verze } } });
+    onZavrit();
+  };
+  return (
+    <div className="rozbal" role="dialog" aria-label="Vložit blok z knihovny" style={{ width: 380, top: 96, left: 380, padding: 0 }} onPointerDown={(e) => e.stopPropagation()}>
+      <div style={{ padding: 8, borderBottom: '1px solid var(--line)' }}>
+        <input autoFocus className="field" style={{ width: '100%', height: 28, fontFamily: 'var(--font-ui)', borderColor: 'var(--accent)' }} placeholder="Hledat blok (název, předmět, vzorec)" value={hledat} onChange={(e) => setHledat(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && onZavrit()} />
+        <div className="seg" style={{ marginTop: 8 }}>
+          <button className={!predmet ? 'on' : ''} onClick={() => setPredmet('')}>
+            Vše
+          </button>
+          {predmety.map((p) => (
+            <button key={p} className={predmet === p ? 'on' : ''} onClick={() => setPredmet(p)}>
+              {p}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="scroll" style={{ maxHeight: 380, padding: '6px 0' }}>
+        {seznam.length === 0 && <div className="dim" style={{ padding: '8px 12px' }}>Žádný blok neodpovídá.</div>}
+        {seznam.map((b) => {
+          const posledni = b.verze.length ? b.verze[b.verze.length - 1] : 'koncept';
+          const def = bloky.get(`${b.id}@${posledni}`);
+          return (
+            <button key={b.id} className="tr klik" style={{ padding: '8px 12px', alignItems: 'flex-start', gap: 10, height: 'auto' }} onClick={() => vloz(b.id, posledni)} data-testid={`vlozit-blok-${b.id}`}>
+              <svg width={40} height={34} viewBox="0 0 40 34" fill="none" aria-hidden="true">
+                <rect x={8} y={1} width={24} height={32} className="blk" strokeWidth={1.2} />
+                <path d="M0 9h8M32 17h8M20 5v24" className="ink" strokeWidth={1} opacity={0.5} />
+              </svg>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <b style={{ fontWeight: 600 }}>{b.nazev}</b>
+                  <span className="mono muted" style={{ fontSize: 11 }}>
+                    {posledni === 'koncept' ? 'koncept' : `v${posledni}`}
+                  </span>
+                </div>
+                <div className="mono muted" style={{ fontSize: 11 }}>
+                  {def?.vzorce[0]?.vyraz ?? b.popis ?? ''} · {def?.porty.length ?? '?'} porty
+                </div>
+                <div style={{ fontSize: 11, color: b.overeni && b.overeni.ok === b.overeni.celkem ? 'var(--ok)' : 'var(--warn)' }}>{b.overeni ? `ověřeno ${b.overeni.ok}/${b.overeni.celkem}` : 'neověřeno'}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', padding: 8, borderTop: '1px solid var(--line)' }}>
+        <button className="btn" onClick={() => navigace({ typ: 'domov' })}>
+          Spravovat knihovnu…
+        </button>
+        <button className="btn" onClick={() => (onZavrit(), window.dispatchEvent(new CustomEvent('nics:novy-blok')))}>
+          Nový blok…
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function NabidkaSoucastek({ onZavrit }: { onZavrit: () => void }) {
+  const set = useStav((s) => s.set);
+  const kategorie = Object.keys(NAZVY_KATEGORII) as Kategorie[];
+  return (
+    <div className="rozbal" style={{ top: 96, left: 160, display: 'grid', gridTemplateColumns: 'repeat(3, auto)', gap: 0, padding: 6 }} onPointerDown={(e) => e.stopPropagation()}>
+      {kategorie.map((k) => (
+        <div key={k} className="sloupec" style={{ gap: 0, padding: 4 }}>
+          <div className="lbl" style={{ padding: '4px 8px' }}>
+            {NAZVY_KATEGORII[k]}
+          </div>
+          {Object.values(SOUCASTKY)
+            .filter((d) => d.kategorie === k)
+            .map((d) => (
+              <button
+                key={d.typ}
+                className="tr klik"
+                style={{ height: 26 }}
+                onClick={() => {
+                  set({ nastroj: { typ: 'vlozit', soucastka: d.typ } });
+                  onZavrit();
+                }}
+                data-testid={`soucastka-${d.typ}`}
+              >
+                <MiniZnacka typ={d.typ} />
+                {d.nazev}
+              </button>
+            ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RychleVlozeni({ onZavrit }: { onZavrit: () => void }) {
+  const set = useStav((s) => s.set);
+  const prehled = useStav((s) => s.prehled);
+  const [t, setT] = useState('');
+  const polozky = useMemo(
+    () => [
+      ...Object.values(SOUCASTKY).map((d) => ({ nazev: d.nazev, klic: `${d.nazev} ${d.typ} ${d.predpona}`, akce: () => set({ nastroj: { typ: 'vlozit', soucastka: d.typ } }) })),
+      ...(prehled?.bloky ?? []).map((b) => ({ nazev: `Blok: ${b.nazev}`, klic: `${b.nazev} ${b.id} blok`, akce: () => set({ nastroj: { typ: 'blok', odkaz: { id: b.id, verze: b.verze.length ? b.verze[b.verze.length - 1] : 'koncept' } } }) })),
+    ],
+    [prehled, set],
+  );
+  const shoda = polozky.filter((p) => p.klic.toLowerCase().includes(t.toLowerCase())).slice(0, 12);
+  return (
+    <div className="modal-pozadi" onPointerDown={onZavrit}>
+      <div className="modal" style={{ width: 420, alignSelf: 'flex-start', marginTop: 120 }} onPointerDown={(e) => e.stopPropagation()}>
+        <input
+          autoFocus
+          className="field"
+          style={{ height: 34, margin: 10, fontFamily: 'var(--font-ui)', fontSize: 14 }}
+          placeholder="Vložit součástku nebo blok…"
+          value={t}
+          onChange={(e) => setT(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onZavrit();
+            if (e.key === 'Enter' && shoda[0]) {
+              shoda[0].akce();
+              onZavrit();
+            }
+          }}
+        />
+        <div style={{ paddingBottom: 6 }}>
+          {shoda.map((p, i) => (
+            <button key={p.klic} className={`tr klik ${i === 0 ? 'sel' : ''}`} onClick={() => (p.akce(), onZavrit())}>
+              {p.nazev}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Struktura({ el }: { el?: ReturnType<typeof elektrikaZVysledku> }) {
+  const obvod = useStav((s) => s.obvod)!;
+  const vyber = useStav((s) => s.vyber);
+  const set = useStav((s) => s.set);
+  const rozbalene = useStav((s) => s.rozbalene);
+  const defBloku = useStav((s) => s.defBloku);
+  const vysledek = useStav((s) => s.vysledek);
+  const analyza = useStav((s) => s.analyza);
+  const [otevreneStromy, setOtevrene] = useState<string[]>([]);
+  const napeti = el?.napeti ?? {};
+  const vmax = Math.max(1e-12, ...Object.values(napeti).filter(Number.isFinite).map(Math.abs));
+  const uzly = Object.keys(napeti).sort((a, b) => Number(a.startsWith('N_')) - Number(b.startsWith('N_')) || a.localeCompare(b));
+  const hodnota = (typ: string, h: Record<string, string>) => {
+    try {
+      const d = definice(typ);
+      const p = d.parametry.find((x) => x.id === d.hlavni);
+      const v = d.hlavni ? h[d.hlavni] : undefined;
+      if (!p || v === undefined) return '';
+      const x = p.text ? undefined : zkusParsovat(v);
+      return x === undefined ? v : formatujHodnotu(x, p.jednotka, { cislic: 3 });
+    } catch {
+      return '';
+    }
+  };
+  return (
+    <aside style={{ width: 240, flexShrink: 0, background: 'var(--panel)', borderRight: '1px solid var(--line2)', display: 'flex', flexDirection: 'column', minHeight: 0 }} aria-label="Struktura obvodu">
+      <div className="hlava">
+        <span className="lbl">Struktura obvodu</span>
+        <span className="mono dim" style={{ fontSize: 11 }}>
+          {obvod.soucastky.length + obvod.bloky.length} prvků
+        </span>
+      </div>
+      <div className="scroll" style={{ flex: 1 }}>
+        <div style={{ padding: '6px 0', display: 'flex', flexDirection: 'column' }}>
+          <div className="tr" style={{ fontWeight: 600 }}>
+            ▾ {obvod.nazev}
+          </div>
+          {obvod.bloky.map((b) => {
+            const d = defBloku(b);
+            const otevren = otevreneStromy.includes(b.ref);
+            return (
+              <div key={b.ref}>
+                <button className={`tr klik ${vyber.includes(`b:${b.ref}`) ? 'sel' : ''}`} style={{ paddingLeft: 14 }} onClick={() => set({ vyber: [`b:${b.ref}`] })} onDoubleClick={() => set({ rozbalene: rozbalene.includes(b.ref) ? rozbalene.filter((x) => x !== b.ref) : [...rozbalene, b.ref] })}>
+                  <span
+                    role="button"
+                    aria-label="Rozbalit strom"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOtevrene(otevren ? otevreneStromy.filter((x) => x !== b.ref) : [...otevreneStromy, b.ref]);
+                    }}
+                    style={{ width: 10 }}
+                  >
+                    {otevren ? '▾' : '▸'}
+                  </span>
+                  <span className="k" style={{ color: vyber.includes(`b:${b.ref}`) ? 'var(--accent)' : undefined }}>
+                    {b.ref}
+                  </span>
+                  {d?.nazev ?? b.blok.id}
+                  <span className="v">{b.blok.verze === 'koncept' ? 'k' : `v${b.blok.verze}`}</span>
+                </button>
+                {otevren &&
+                  d?.vnitrek.soucastky
+                    .filter((s) => s.typ !== 'port')
+                    .map((s) => (
+                      <div key={s.ref} className="tr" style={{ paddingLeft: 44, color: 'var(--muted)' }}>
+                        <span className="k">{s.ref}</span>
+                        {definice(s.typ).nazev.toLowerCase()}
+                        <span className="v">{hodnota(s.typ, Object.fromEntries(Object.entries(s.hodnoty).map(([k, v]) => [k, v.replace(/^\{(\w+)\}$/, (_m, p: string) => b.parametry[p] ?? d.parametry.find((x) => x.id === p)?.vychozi ?? v)])))}</span>
+                      </div>
+                    ))}
+              </div>
+            );
+          })}
+          {obvod.soucastky
+            .filter((s) => s.typ !== 'zem')
+            .map((s) => (
+              <button key={s.ref} className={`tr klik ${vyber.includes(`s:${s.ref}`) ? 'sel' : ''}`} style={{ paddingLeft: 24 }} onClick={() => set({ vyber: [`s:${s.ref}`] })}>
+                <span className="k">{s.ref}</span>
+                {definice(s.typ).nazev.toLowerCase()}
+                <span className="v">{hodnota(s.typ, s.hodnoty)}</span>
+              </button>
+            ))}
+        </div>
+        <div className="hlava" style={{ borderTop: '1px solid var(--line)' }}>
+          <span className="lbl">Uzly</span>
+        </div>
+        <div style={{ padding: '6px 0' }}>
+          {uzly.length === 0 && <div className="tr dim">spusť simulaci (F5)</div>}
+          {uzly.map((u) => (
+            <div key={u} className="tr" data-testid={`uzel-${u}`}>
+              <svg width={10} height={10} aria-hidden="true">
+                <rect width={10} height={10} style={{ fill: barvaNapeti(napeti[u], vmax) }} />
+              </svg>
+              <span className="mono" style={{ fontSize: 12 }}>
+                {u}
+              </span>
+              <span className="v">{formatujHodnotu(napeti[u], 'V', { cislic: 4 })}</span>
+            </div>
+          ))}
+        </div>
+        <div className="hlava" style={{ borderTop: '1px solid var(--line)' }}>
+          <span className="lbl">Analýzy</span>
+        </div>
+        <div style={{ padding: '6px 0' }}>
+          {obvod.analyzy.map((a, i) => (
+            <button key={i} className={`tr klik ${i === analyza ? 'sel' : ''}`} onClick={() => set({ analyza: i, vyber: [] })}>
+              <span style={{ color: vysledek?.analyzy.some((x) => x.typ === a.typ) ? 'var(--ok)' : 'var(--dim)' }}>{vysledek?.analyzy.some((x) => x.typ === a.typ) ? '●' : '○'}</span>
+              {NAZVY_ANALYZ[a.typ]}
+              <span className="v">{i === analyza && vysledek ? `${Math.round(vysledek.trvaniMs)} ms` : ''}</span>
+            </button>
+          ))}
+          <button className="tr klik dim" onClick={() => set({ vyber: [] })}>
+            ○ + přidat analýzu (ve vlastnostech obvodu)
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+export function Editor() {
+  const s = useStav();
+  const { obvod, nastroj, set, uroven, pohled, zivy, pocitam, vysledek, dokument, analyza, cas } = s;
+  const [nabidka, setNabidka] = useState<'' | 'bloky' | 'soucastky'>('');
+  const [rychle, setRychle] = useState(false);
+  const [zVyberu, setZVyberu] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [vyskaPanelu, setVyskaPanelu] = useState(230);
+  const el = useMemo(() => elektrikaZVysledku(vysledek, cas, obvod?.bloky ?? [], s.defBloku), [vysledek, cas, obvod?.bloky, s.defBloku]);
+
+  useEffect(() => {
+    const klavesa = (e: KeyboardEvent) => {
+      const st = useStav.getState();
+      if (st.obrazovka.typ !== 'editor') return;
+      const vPoli = !!(e.target as HTMLElement)?.closest('input,textarea,select');
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (e.key === 'F5') {
+        e.preventDefault();
+        st.simuluj();
+      } else if (e.key === 'F8') {
+        e.preventDefault();
+        st.set({ panelVysledku: !st.panelVysledku });
+      } else if (ctrl && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        st.uloz();
+      } else if (vPoli) return;
+      else if (ctrl && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        st.zpet();
+      } else if (ctrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+        e.preventDefault();
+        st.vpred();
+      } else if (ctrl && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setRychle(true);
+      } else if (ctrl && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        const o = st.obvod!;
+        st.set({ vyber: [...o.soucastky.map((x) => `s:${x.ref}`), ...o.bloky.map((x) => `b:${x.ref}`), ...(o.kresba?.vodice ?? []).map((w) => `w:${w.id}`), ...(o.kresba?.navesti ?? []).map((n) => `n:${n.id}`)] });
+      } else if (e.key === 'Delete' || (e.key === 'Backspace' && st.nastroj.typ === 'vyber')) {
+        smazVyber();
+      } else if (!ctrl && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'v') st.set({ nastroj: { typ: 'vyber' } });
+        else if (k === 'w') st.set({ nastroj: { typ: 'vodic' } });
+        else if (k === 'l') st.set({ nastroj: { typ: 'navesti' } });
+        else if (k === 't') st.set({ nastroj: { typ: 'text' } });
+        else if (k === 'p') st.set({ nastroj: { typ: 'sonda' } });
+      }
+    };
+    window.addEventListener('keydown', klavesa);
+    const zavri = () => setNabidka('');
+    window.addEventListener('pointerdown', zavri);
+    return () => {
+      window.removeEventListener('keydown', klavesa);
+      window.removeEventListener('pointerdown', zavri);
+    };
+  }, []);
+
+  function smazVyber() {
+    const st = useStav.getState();
+    const v = st.vyber;
+    if (!v.length) return;
+    st.zmen((o) => {
+      o.soucastky = o.soucastky.filter((x) => !v.includes(`s:${x.ref}`));
+      o.bloky = o.bloky.filter((x) => !v.includes(`b:${x.ref}`));
+      if (o.kresba) {
+        o.kresba.vodice = o.kresba.vodice.filter((w) => !v.includes(`w:${w.id}`));
+        o.kresba.navesti = o.kresba.navesti.filter((n) => !v.includes(`n:${n.id}`));
+        o.kresba.texty = (o.kresba.texty ?? []).filter((t) => !v.includes(`t:${t.id}`));
+      }
+      return o;
+    });
+    st.set({ vyber: [] });
+  }
+
+  if (!obvod) return null;
+  const chyb = vysledek?.hlaseni.filter((h) => h.uroven === 'chyba').length ?? 0;
+  const upozorneni = vysledek?.hlaseni.filter((h) => h.uroven === 'upozorneni').length ?? 0;
+  const ngspiceOk = !!(s.info?.ngspice && !(s.info.ngspice as { chyba?: string }).chyba);
+  const jeBlok = dokument.druh === 'blok';
+  const vyberSoucastek = s.vyber.filter((x) => x.startsWith('s:') || x.startsWith('b:')).map((x) => x.slice(2));
+
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      {/* pás nástrojů */}
+      <div style={{ display: 'flex', alignItems: 'stretch', background: 'var(--panel)', borderBottom: '1px solid var(--line2)', flexShrink: 0, flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden' }} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="grp" role="group" aria-label="Kreslení">
+          <div className="grp-row">
+            <Tb ikona="vyber" popis="Výběr" on={nastroj.typ === 'vyber'} onClick={() => set({ nastroj: { typ: 'vyber' } })} title="Výběr (V)" />
+            <Tb ikona="vodic" popis="Vodič" on={nastroj.typ === 'vodic'} onClick={() => set({ nastroj: { typ: 'vodic' } })} test="nastroj-vodic" title="Vodič (W): klikej body, ukonči na pinu nebo dvojklikem" />
+            <Tb ikona="navesti" popis="Návěští" on={nastroj.typ === 'navesti'} onClick={() => set({ nastroj: { typ: 'navesti' } })} title="Jméno uzlu (L)" />
+            <Tb ikona="text" popis="Text" on={nastroj.typ === 'text'} onClick={() => set({ nastroj: { typ: 'text' } })} title="Poznámka (T)" />
+            <Tb ikona="sonda" popis="Sonda" on={nastroj.typ === 'sonda'} onClick={() => set({ nastroj: { typ: 'sonda' } })} title="Sonda (P): klik na vodič = napětí, na součástku = U, I, P" />
+            <Tb ikona="otocit" popis="Otočit" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }))} disabled={!s.vyber.length && nastroj.typ !== 'vlozit' && nastroj.typ !== 'blok'} title="Otočit (R)" />
+          </div>
+          <div className="grp-t">Kreslení</div>
+        </div>
+        <div className="grp" role="group" aria-label="Součástky">
+          <div className="grp-row">
+            {ZAKLADNI.map(([typ, p]) => (
+              <Tb key={typ} popis={p} on={nastroj.typ === 'vlozit' && nastroj.soucastka === typ} onClick={() => set({ nastroj: { typ: 'vlozit', soucastka: typ } })} test={`vlozit-${typ}`} title={definice(typ).nazev}>
+                <MiniZnacka typ={typ} />
+              </Tb>
+            ))}
+            <Tb popis="Další ▾" on={nabidka === 'soucastky'} onClick={() => setNabidka(nabidka === 'soucastky' ? '' : 'soucastky')} test="dalsi-soucastky">
+              <svg width={16} height={12} viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+                <path d="M4 4l4 4 4-4" />
+              </svg>
+            </Tb>
+          </div>
+          <div className="grp-t">Součástky</div>
+        </div>
+        <div className="grp" role="group" aria-label="Bloky">
+          <div className="grp-row">
+            <Tb ikona="blok" popis="Vložit blok ▾" on={nabidka === 'bloky' || nastroj.typ === 'blok'} onClick={() => setNabidka(nabidka === 'bloky' ? '' : 'bloky')} test="vlozit-blok" />
+            <Tb ikona="zvyberu" popis="Z výběru" onClick={() => setZVyberu(true)} disabled={!vyberSoucastek.length || jeBlok} title="Vytvořit blok z vybraných součástek" />
+          </div>
+          <div className="grp-t">Bloky</div>
+        </div>
+        <div className="grp" role="group" aria-label="Přístroje">
+          <div className="grp-row">
+            <Tb ikona="voltmetr" popis="Voltm." on={nastroj.typ === 'vlozit' && nastroj.soucastka === 'voltmetr'} onClick={() => set({ nastroj: { typ: 'vlozit', soucastka: 'voltmetr' } })} />
+            <Tb ikona="ampermetr" popis="Ampérm." on={nastroj.typ === 'vlozit' && nastroj.soucastka === 'ampermetr'} onClick={() => set({ nastroj: { typ: 'vlozit', soucastka: 'ampermetr' } })} />
+            <Tb ikona="osciloskop" popis="Osc." on={nastroj.typ === 'vlozit' && nastroj.soucastka === 'sonda_osc'} onClick={() => set({ nastroj: { typ: 'vlozit', soucastka: 'sonda_osc' } })} />
+            <Tb ikona="generator" popis="Gen." on={nastroj.typ === 'vlozit' && nastroj.soucastka === 'generator'} onClick={() => set({ nastroj: { typ: 'vlozit', soucastka: 'generator' } })} />
+            <Tb ikona="zdroj_lab" popis="Zdroj" on={nastroj.typ === 'vlozit' && nastroj.soucastka === 'zdroj_lab'} onClick={() => set({ nastroj: { typ: 'vlozit', soucastka: 'zdroj_lab' } })} />
+            <Tb ikona="osciloskop" popis="Panely" onClick={() => s.navigace({ typ: 'pristroje' })} title="Přední panely přístrojů" test="panely-pristroju" />
+          </div>
+          <div className="grp-t">Přístroje</div>
+        </div>
+        <div className="grp" role="group" aria-label="Simulace">
+          <div className="grp-row" style={{ gap: 6 }}>
+            <select aria-label="Analýza" className="field" style={{ width: 128 }} value={analyza} onChange={(e) => set({ analyza: Number(e.target.value) })} disabled={jeBlok}>
+              {obvod.analyzy.map((a, i) => (
+                <option key={i} value={i}>
+                  {NAZVY_ANALYZ[a.typ]}
+                </option>
+              ))}
+              {obvod.analyzy.length > 1 && <option value={-1}>Všechny analýzy</option>}
+            </select>
+            <button className="btn pri" onClick={() => s.simuluj()} disabled={jeBlok} data-testid="spustit">
+              <Ikona jm="spustit" />
+              {pocitam ? 'Počítám…' : 'Spustit'}
+              <span className="mono" style={{ fontSize: 10, opacity: 0.8 }}>
+                F5
+              </span>
+            </button>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: 'var(--muted)' }}>
+              <input type="checkbox" checked={zivy} onChange={(e) => set({ zivy: e.target.checked })} style={{ accentColor: 'var(--accent)' }} />
+              živě
+            </label>
+          </div>
+          <div className="grp-t">Simulace</div>
+        </div>
+        <div className="grp" role="group" aria-label="Modely a zobrazení" style={{ borderRight: 0 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, justifyContent: 'center', flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="lbl" style={{ width: 54 }}>
+                Modely
+              </span>
+              <div className="seg" role="radiogroup" aria-label="Úroveň modelů">
+                {(['idealni', 'realna', 'dil'] as Uroven[]).map((u) => (
+                  <button
+                    key={u}
+                    className={uroven === u ? 'on' : ''}
+                    onClick={() => {
+                      set({ uroven: u });
+                      if (zivy) setTimeout(() => useStav.getState().simuluj({ tichy: true }), 0);
+                    }}
+                    data-testid={`uroven-${u}`}
+                  >
+                    {{ idealni: 'Ideální', realna: 'Reálné', dil: 'Díly' }[u]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span className="lbl" style={{ width: 54 }}>
+                Pohled
+              </span>
+              <div className="seg">
+                <button className={pohled === 'bloky' ? 'on' : ''} onClick={() => set({ pohled: 'bloky' })}>
+                  Bloky
+                </button>
+                <button className={pohled === 'soucastky' ? 'on' : ''} onClick={() => set({ pohled: 'soucastky' })} data-testid="pohled-soucastky">
+                  Součástky
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="grp-t">Modely · pohled</div>
+        </div>
+      </div>
+      {nabidka === 'bloky' && <NabidkaBloku onZavrit={() => setNabidka('')} />}
+      {nabidka === 'soucastky' && <NabidkaSoucastek onZavrit={() => setNabidka('')} />}
+      {rychle && <RychleVlozeni onZavrit={() => setRychle(false)} />}
+      {zVyberu && (
+        <Dialog
+          titulek="Nový blok z výběru"
+          pole={[
+            { id: 'nazev', popis: 'Název bloku', vychozi: 'Nový blok' },
+            { id: 'id', popis: 'Identifikátor (složka)', vychozi: 'novy-blok', napoveda: 'Malá písmena, číslice a pomlčky. Porty se vytvoří z vodičů, které vedou přes hranici výběru.' },
+          ]}
+          onZrusit={() => setZVyberu(false)}
+          onOk={async (h) => {
+            setZVyberu(false);
+            try {
+              const r = await api.blokZVyberu(obvod, vyberSoucastek, h.id.trim(), h.nazev.trim());
+              await s.obnovBloky();
+              await s.obnovPrehled();
+              s.zmen(() => {
+                const a = aktualizujPiny(r.obvod, (b) => useStav.getState().defBloku(b));
+                const { site: _x, ...bez } = a;
+                void _x;
+                return bez;
+              });
+              set({ vyber: [] });
+              s.hlaska(`Blok „${h.nazev}“ vytvořen jako koncept. Doplň vzorce a testy v editoru bloku.`, 'ok');
+            } catch (e) {
+              s.hlaska((e as Error).message, 'chyba');
+            }
+          }}
+        />
+      )}
+      <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+        <Struktura el={el} />
+        <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+            <Platno elektrika={el} />
+            <div className="mono" style={{ position: 'absolute', right: 10, bottom: 10, display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,auto))', border: '1px solid var(--ink)', background: 'var(--panel2)', fontSize: 10, color: 'var(--text)', pointerEvents: 'none' }} data-testid="razitko">
+              <div style={{ gridColumn: 'span 3', padding: '3px 8px', borderBottom: '1px solid var(--ink)', fontSize: 11.5, fontWeight: 600 }}>{obvod.nazev.toUpperCase()}</div>
+              <div style={{ padding: '3px 8px', borderRight: '1px solid var(--ink)' }}>{obvod.predmet ?? '—'}</div>
+              <div style={{ padding: '3px 8px', borderRight: '1px solid var(--ink)' }}>
+                {obvod.analyzy[Math.max(0, analyza)] ? `.${obvod.analyzy[Math.max(0, analyza)].typ.toUpperCase()}` : '.OP'} · {NAZVY_UROVNI[uroven].toUpperCase()}
+              </div>
+              <div style={{ padding: '3px 8px' }}>{new Date(obvod.upraveno ?? Date.now()).toLocaleDateString('cs-CZ')}</div>
+            </div>
+            {el && (
+              <div className="mono" style={{ position: 'absolute', left: 10, bottom: 10, display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px', border: '1px solid var(--line2)', background: 'var(--panel2)', fontSize: 10.5, color: 'var(--muted)', pointerEvents: 'none' }}>
+                <span>0 V</span>
+                <span style={{ width: 90, height: 6, background: 'linear-gradient(90deg,var(--wire0),var(--vpos))' }} />
+                <span>{formatujHodnotu(Math.max(...Object.values(el.napeti).filter(Number.isFinite).map(Math.abs), 0), 'V', { cislic: 3 })}</span>
+                <span style={{ color: 'var(--current)' }}>━ ━ proud</span>
+                {cas !== undefined && <span>t = {formatujHodnotu(cas, 's', { cislic: 4 })}</span>}
+              </div>
+            )}
+            <div style={{ position: 'absolute', right: 10, top: 10, display: 'flex', gap: 4 }}>
+              <button className="btn mal" onClick={() => set({ zoom: Math.min(5, s.zoom * 1.25) })} aria-label="Přiblížit">
+                +
+              </button>
+              <button className="btn mal" onClick={() => set({ zoom: Math.max(0.2, s.zoom / 1.25) })} aria-label="Oddálit">
+                −
+              </button>
+              <button className="btn mal" onClick={() => window.dispatchEvent(new Event('nics:prizpusob'))}>
+                Celé
+              </button>
+            </div>
+          </div>
+          {s.panelVysledku && !jeBlok && (
+            <div ref={panelRef} style={{ height: vyskaPanelu, flexShrink: 0, borderTop: '1px solid var(--line2)', position: 'relative' }}>
+              <div
+                style={{ position: 'absolute', top: -3, left: 0, right: 0, height: 6, cursor: 'row-resize', zIndex: 2 }}
+                onPointerDown={(e) => {
+                  const y0 = e.clientY;
+                  const h0 = vyskaPanelu;
+                  const pohyb = (ev: PointerEvent) => setVyskaPanelu(Math.max(100, Math.min(window.innerHeight - 250, h0 - (ev.clientY - y0))));
+                  const konec = () => {
+                    window.removeEventListener('pointermove', pohyb);
+                    window.removeEventListener('pointerup', konec);
+                  };
+                  window.addEventListener('pointermove', pohyb);
+                  window.addEventListener('pointerup', konec);
+                }}
+              />
+              <Vysledky />
+            </div>
+          )}
+        </main>
+        <Vlastnosti el={el} />
+      </div>
+      <footer className="mono" style={{ height: 22, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 14, padding: '0 10px', background: 'var(--chrome)', borderTop: '1px solid var(--line)', fontSize: 10.5, color: 'var(--muted)' }} data-testid="stavovy-radek">
+        <span>
+          <span style={{ color: ngspiceOk ? 'var(--ok)' : 'var(--err)' }}>●</span> ngspice{ngspiceOk ? ` ${(s.info!.ngspice as { verze?: string }).verze ?? ''}` : ' nedostupný'}
+        </span>
+        <span>
+          {obvod.analyzy[Math.max(0, analyza)] ? NAZVY_ANALYZ[obvod.analyzy[Math.max(0, analyza)].typ] : ''} · {Object.keys(vysledek?.mapa?.uzly ?? {}).length} uzlů · {obvod.soucastky.length + obvod.bloky.length} prvků
+        </span>
+        <span>
+          {chyb} chyb · <span style={{ color: upozorneni ? 'var(--warn)' : undefined }}>{upozorneni} upozornění</span>
+        </span>
+        {pocitam && <span>počítám…</span>}
+        <span style={{ marginLeft: 'auto' }}>{nastroj.typ === 'vlozit' ? `vkládání: ${definice(nastroj.soucastka).nazev} (R otočí, Esc konec)` : nastroj.typ === 'vodic' ? 'vodič: klikej body, ukonči na pinu nebo dvojklikem, Esc zruší' : nastroj.typ === 'blok' ? 'vložení bloku: klikni na plátno' : ''}</span>
+        <span>zoom {Math.round(s.zoom * 100)} %</span>
+        <span>motiv: {s.predvolby?.motiv}</span>
+      </footer>
+    </div>
+  );
+}

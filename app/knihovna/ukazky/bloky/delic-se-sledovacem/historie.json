@@ -1,25 +1,25 @@
 [
   {
-    "cas": "2026-12-01T22:45:22.029Z",
+    "cas": "2026-12-01T23:11:40.387Z",
     "autor": "Jakub",
     "akce": "uprava",
     "popis": "vytvořen blok"
   },
   {
-    "cas": "2026-12-01T22:45:22.032Z",
+    "cas": "2026-12-01T23:11:40.390Z",
     "autor": "Jakub",
     "akce": "uprava",
     "popis": "ukázkový blok"
   },
   {
-    "cas": "2026-12-01T22:45:22.044Z",
+    "cas": "2026-12-01T23:11:40.407Z",
     "autor": "Claude",
     "akce": "navrh",
     "cesta": "/blok/vzorce/-",
     "popis": "Sledovač má díky zpětné vazbě téměř nulový výstupní odpor – to je důvod, proč se dělič nezatěžuje."
   },
   {
-    "cas": "2026-12-01T22:45:22.049Z",
+    "cas": "2026-12-01T23:11:40.412Z",
     "autor": "Claude",
     "akce": "navrh",
     "cesta": "/poznamky",

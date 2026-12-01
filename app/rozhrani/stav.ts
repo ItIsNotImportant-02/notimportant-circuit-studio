@@ -1,0 +1,280 @@
+/**
+ * Stav rozhraní (zustand): obrazovka, předvolby, otevřený obvod s historií úprav, výběr, výsledky.
+ */
+import { create } from 'zustand';
+import { api } from './api';
+import { aktualizujPiny, type OdvozeneSite } from '../jadro/geometrie';
+import type { Analyza, BalikBloku, Blok, InstanceBloku, Obvod, OdkazNaBlok, Uroven, Rozmitani } from '../jadro/model';
+import type { Predvolby } from '../sluzby/sluzby';
+import type { VysledekObvodu } from '../jadro/simulace';
+import type { PolozkaBloku, PolozkaObvodu } from '../jadro/prostor';
+
+export type Obrazovka =
+  | { typ: 'domov' }
+  | { typ: 'editor' }
+  | { typ: 'karta'; id: string; verze: OdkazNaBlok['verze'] }
+  | { typ: 'editorBloku'; id: string }
+  | { typ: 'katalog' }
+  | { typ: 'pristroje' }
+  | { typ: 'predvolby' };
+
+export type Nastroj = { typ: 'vyber' } | { typ: 'vodic' } | { typ: 'navesti' } | { typ: 'text' } | { typ: 'sonda' } | { typ: 'vlozit'; soucastka: string } | { typ: 'blok'; odkaz: OdkazNaBlok };
+
+export interface Prehled {
+  obvody: PolozkaObvodu[];
+  bloky: PolozkaBloku[];
+  prostor?: string;
+  posledniObvod?: string;
+  posledniBlok?: string;
+}
+
+export interface Hlaska {
+  id: number;
+  text: string;
+  druh: 'info' | 'ok' | 'chyba';
+}
+
+/** Co se v editoru upravuje: obvod, nebo vnitřek bloku (koncept). */
+export type Dokument = { druh: 'obvod' } | { druh: 'blok'; balik: BalikBloku };
+
+type BezSiti = Obvod;
+
+interface Stav {
+  obrazovka: Obrazovka;
+  predvolby?: Predvolby;
+  info?: Awaited<ReturnType<typeof api.info>>;
+  prehled?: Prehled;
+  bloky: Map<string, Blok>;
+  hlasky: Hlaska[];
+
+  // editor
+  dokument: Dokument;
+  obvod?: Obvod;
+  site?: OdvozeneSite;
+  minule: Obvod[];
+  budouci: Obvod[];
+  neulozeno: boolean;
+  vyber: string[];
+  nastroj: Nastroj;
+  uroven: Uroven;
+  pohled: 'bloky' | 'soucastky';
+  rozbalene: string[];
+  analyza: number;
+  zivy: boolean;
+  vysledek?: VysledekObvodu;
+  rozmitani?: { r: Rozmitani; vysledky: Array<{ hodnota: string; vysledek: VysledekObvodu }> };
+  pocitam: boolean;
+  cas?: number;
+  panelVysledku: boolean;
+  zalozka: 'op' | 'grafy' | 'prubehy' | 'netlist' | 'zpravy';
+  zoom: number;
+  posun: { x: number; y: number };
+
+  navigace(o: Obrazovka): void;
+  hlaska(text: string, druh?: Hlaska['druh']): void;
+  start(): Promise<void>;
+  obnovPrehled(): Promise<void>;
+  obnovBloky(): Promise<void>;
+  ulozPredvolby(z: Partial<Predvolby>): Promise<void>;
+  otevriObvod(id: string): Promise<void>;
+  novyObvod(id: string, nazev: string, predmet?: string): Promise<void>;
+  otevriVnitrekBloku(balik: BalikBloku): void;
+  zmen(f: (o: Obvod) => Obvod, bezHistorie?: boolean): void;
+  zpet(): void;
+  vpred(): void;
+  uloz(): Promise<void>;
+  simuluj(moznosti?: { analyzy?: Analyza[]; tichy?: boolean }): Promise<void>;
+  rozmitej(r: Rozmitani): Promise<void>;
+  defBloku(b: Pick<InstanceBloku, 'blok'>): Blok | undefined;
+  set: (c: Partial<Stav>) => void;
+}
+
+let citacHlasek = 0;
+let casovacZiveho: ReturnType<typeof setTimeout> | undefined;
+let cisloBehu = 0;
+
+const klic = (o: OdkazNaBlok) => `${o.id}@${o.verze}`;
+
+function bezSiti(o: Obvod & { site?: unknown }): BezSiti {
+  const { site: _s, ...zbytek } = o;
+  void _s;
+  return zbytek;
+}
+
+export const useStav = create<Stav>((set, get) => ({
+  obrazovka: { typ: 'domov' },
+  bloky: new Map(),
+  hlasky: [],
+  dokument: { druh: 'obvod' },
+  minule: [],
+  budouci: [],
+  neulozeno: false,
+  vyber: [],
+  nastroj: { typ: 'vyber' },
+  uroven: 'idealni',
+  pohled: 'bloky',
+  rozbalene: [],
+  analyza: 0,
+  zivy: true,
+  pocitam: false,
+  panelVysledku: true,
+  zalozka: 'op',
+  zoom: 1,
+  posun: { x: 0, y: 0 },
+  set: (c) => set(c),
+
+  navigace(o) {
+    set({ obrazovka: o });
+  },
+
+  hlaska(text, druh = 'info') {
+    const id = ++citacHlasek;
+    set({ hlasky: [...get().hlasky, { id, text, druh }] });
+    setTimeout(() => set({ hlasky: get().hlasky.filter((h) => h.id !== id) }), druh === 'chyba' ? 9000 : 3500);
+  },
+
+  async start() {
+    const predvolby = await api.nactiPredvolby();
+    set({ predvolby });
+    api.info().then((info) => set({ info })).catch(() => undefined);
+    if (predvolby.pracovniProstor) {
+      try {
+        await get().obnovPrehled();
+        await get().obnovBloky();
+      } catch {
+        set({ prehled: undefined });
+      }
+    }
+  },
+
+  async obnovPrehled() {
+    set({ prehled: await api.prehled() });
+  },
+
+  async obnovBloky() {
+    const defs = await api.definiceBloku();
+    set({ bloky: new Map(defs.map((b) => [klic(b as OdkazNaBlok), b])) });
+  },
+
+  defBloku(b) {
+    return get().bloky.get(klic(b.blok));
+  },
+
+  async ulozPredvolby(z) {
+    set({ predvolby: await api.ulozPredvolby(z) });
+  },
+
+  async otevriObvod(id) {
+    const o = await api.nactiObvod(id);
+    const a = aktualizujPiny(o, (b) => get().defBloku(b));
+    set({ obvod: bezSiti(a), site: a.site, dokument: { druh: 'obvod' }, minule: [], budouci: [], neulozeno: false, vyber: [], vysledek: undefined, rozmitani: undefined, uroven: o.simulace.uroven, analyza: 0, cas: undefined, obrazovka: { typ: 'editor' }, rozbalene: o.bloky.filter((b) => b.rozbaleno).map((b) => b.ref) });
+    get().ulozPredvolby({ posledniObvod: id }).catch(() => undefined);
+    if (get().zivy) get().simuluj({ tichy: true });
+  },
+
+  async novyObvod(id, nazev, predmet) {
+    const o: Obvod = { schema: 'nics-obvod/1', id, nazev, predmet, soucastky: [], bloky: [], kresba: { vodice: [], navesti: [] }, analyzy: [{ typ: 'op' }], simulace: { uroven: 'idealni' }, pristroje: [] };
+    await api.ulozObvod(o);
+    await get().obnovPrehled();
+    await get().otevriObvod(id);
+  },
+
+  otevriVnitrekBloku(balik) {
+    const v = balik.blok.vnitrek;
+    const o: Obvod = { schema: 'nics-obvod/1', id: `blok-${balik.blok.id}`, nazev: `${balik.blok.nazev} – vnitřek`, soucastky: v.soucastky, bloky: v.bloky, kresba: v.kresba ?? { vodice: [], navesti: [] }, analyzy: [{ typ: 'op' }], simulace: { uroven: 'idealni' } };
+    const a = aktualizujPiny(o, (b) => get().defBloku(b));
+    set({ obvod: bezSiti(a), site: a.site, dokument: { druh: 'blok', balik }, minule: [], budouci: [], neulozeno: false, vyber: [], vysledek: undefined, obrazovka: { typ: 'editor' } });
+  },
+
+  zmen(f, bezHistorie) {
+    const o = get().obvod;
+    if (!o) return;
+    const n = f(structuredClone(o));
+    const a = aktualizujPiny(n, (b) => get().defBloku(b));
+    set({ obvod: bezSiti(a), site: a.site, minule: bezHistorie ? get().minule : [...get().minule.slice(-199), o], budouci: bezHistorie ? get().budouci : [], neulozeno: true });
+    naplanujZivy(get);
+  },
+
+  zpet() {
+    const { minule, obvod, budouci } = get();
+    if (!minule.length || !obvod) return;
+    const p = minule[minule.length - 1];
+    const a = aktualizujPiny(p, (b) => get().defBloku(b));
+    set({ obvod: bezSiti(a), site: a.site, minule: minule.slice(0, -1), budouci: [obvod, ...budouci], neulozeno: true, vyber: [] });
+    naplanujZivy(get);
+  },
+
+  vpred() {
+    const { minule, obvod, budouci } = get();
+    if (!budouci.length || !obvod) return;
+    const a = aktualizujPiny(budouci[0], (b) => get().defBloku(b));
+    set({ obvod: bezSiti(a), site: a.site, minule: [...minule, obvod], budouci: budouci.slice(1), neulozeno: true, vyber: [] });
+    naplanujZivy(get);
+  },
+
+  async uloz() {
+    const { obvod, dokument } = get();
+    if (!obvod) return;
+    try {
+      if (dokument.druh === 'blok') {
+        const b = structuredClone(dokument.balik);
+        b.blok.vnitrek = { soucastky: obvod.soucastky, bloky: obvod.bloky, kresba: obvod.kresba };
+        const r = await api.ulozKoncept(b, 'úprava zapojení');
+        set({ dokument: { druh: 'blok', balik: b }, neulozeno: false });
+        const chyby = r.hlaseni.filter((h) => h.uroven === 'chyba');
+        get().hlaska(chyby.length ? `Koncept uložen, ale má chyby: ${chyby.map((h) => h.zprava).join(' ')}` : 'Zapojení bloku uloženo do konceptu.', chyby.length ? 'chyba' : 'ok');
+        await get().obnovBloky();
+      } else {
+        const ulozeny = await api.ulozObvod({ ...obvod, simulace: { ...obvod.simulace, uroven: get().uroven }, bloky: obvod.bloky.map((b) => ({ ...b, rozbaleno: get().rozbalene.includes(b.ref) || undefined })) });
+        set({ obvod: { ...obvod, upraveno: ulozeny.upraveno }, neulozeno: false });
+        get().hlaska('Obvod uložen.', 'ok');
+      }
+      await get().obnovPrehled();
+    } catch (e) {
+      get().hlaska(`Uložení se nepovedlo: ${(e as Error).message}`, 'chyba');
+    }
+  },
+
+  async simuluj(m = {}) {
+    const { obvod, uroven, dokument, analyza } = get();
+    if (!obvod || dokument.druh === 'blok') return;
+    const beh = ++cisloBehu;
+    set({ pocitam: true });
+    try {
+      const analyzy = m.analyzy ?? (obvod.analyzy.length ? (analyza < 0 ? obvod.analyzy : [obvod.analyzy[Math.min(analyza, obvod.analyzy.length - 1)]]) : [{ typ: 'op' as const }]);
+      // pracovní bod vždy (napětí na plátně), pokud ho uživatel nevybral sám
+      const sOp = analyzy.some((a) => a.typ === 'op') ? analyzy : [{ typ: 'op' as const }, ...analyzy];
+      const v = await api.simuluj(obvod, { analyzy: sOp, uroven });
+      if (beh !== cisloBehu) return;
+      const tran = v.analyzy.find((a) => a.typ === 'tran');
+      set({ vysledek: v, cas: tran ? undefined : get().cas });
+      if (!v.ok && !m.tichy) get().hlaska(v.hlaseni.find((h) => h.uroven === 'chyba')?.zprava ?? 'Simulace selhala.', 'chyba');
+      if (!v.ok && v.hlaseni.length) set({ zalozka: 'zpravy' });
+    } catch (e) {
+      if (beh === cisloBehu && !m.tichy) get().hlaska((e as Error).message, 'chyba');
+    } finally {
+      if (beh === cisloBehu) set({ pocitam: false });
+    }
+  },
+
+  async rozmitej(r) {
+    const { obvod, uroven, analyza } = get();
+    if (!obvod) return;
+    set({ pocitam: true });
+    try {
+      const an = obvod.analyzy.length ? [obvod.analyzy[Math.max(0, Math.min(analyza, obvod.analyzy.length - 1))]] : undefined;
+      const vysledky = await api.rozmitej({ ...obvod, simulace: { ...obvod.simulace, uroven } }, r, an);
+      set({ rozmitani: { r, vysledky }, zalozka: 'grafy' });
+    } catch (e) {
+      get().hlaska((e as Error).message, 'chyba');
+    } finally {
+      set({ pocitam: false });
+    }
+  },
+}));
+
+function naplanujZivy(get: () => Stav) {
+  if (!get().zivy || get().dokument.druh === 'blok') return;
+  if (casovacZiveho) clearTimeout(casovacZiveho);
+  casovacZiveho = setTimeout(() => get().simuluj({ tichy: true }), 120);
+}

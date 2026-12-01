@@ -34,6 +34,10 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/ibm-plex-sans": "^5.3.0",
+    "@fontsource/ibm-plex-sans-condensed": "^5.3.0",
+    "@fontsource/ibm-plex-serif": "^5.3.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "katex": "^0.19.1",
     "koffi": "^3.4.0",

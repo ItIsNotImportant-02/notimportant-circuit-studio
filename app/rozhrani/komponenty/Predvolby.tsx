@@ -1,0 +1,200 @@
+/**
+ * Předvolby: motivy vzhledu (4 vestavěné + vlastní JSON), písmo, hustota, animace proudu,
+ * podklad plátna, autor, ngspice, TME.
+ */
+import { useState } from 'react';
+import { useStav } from '../stav';
+import type { Predvolby } from '../../sluzby/sluzby';
+
+const MOTIVY = [
+  { id: 'papir', nazev: 'Laboratorní papír', popis: 'Světlý · milimetrový papír a inkoust' },
+  { id: 'osciloskop', nazev: 'Osciloskop', popis: 'Tmavý · barvy stop jako na obrazovce' },
+  { id: 'blueprint', nazev: 'Blueprint', popis: 'Modrý technický výkres' },
+  { id: 'grafit', nazev: 'Grafit', popis: 'Neutrální tmavý · jantarový akcent' },
+];
+
+const TOKENY = ['bg', 'chrome', 'panel', 'panel2', 'line', 'line2', 'text', 'muted', 'dim', 'accent', 'accent-ink', 'accent-soft', 'canvas', 'grid', 'grid-major', 'ink', 'wire0', 'vpos', 'vneg', 'current', 'ok', 'warn', 'warn-bg', 'err', 'sym', 'claude', 'claude-soft', 'font-ui', 'font-mono'];
+
+function NahledMotivu({ id }: { id: string }) {
+  return (
+    <svg viewBox="0 0 200 110" width="100%" height={110} className={`t-${id}`} aria-hidden="true" style={{ display: 'block' }}>
+      <rect width={200} height={110} style={{ fill: 'var(--canvas)' }} />
+      {Array.from({ length: 20 }, (_, i) => (
+        <path key={i} d={`M${i * 10} 0v110`} style={{ stroke: i % 10 ? 'var(--grid)' : 'var(--grid-major)' }} />
+      ))}
+      {Array.from({ length: 11 }, (_, i) => (
+        <path key={`y${i}`} d={`M0 ${i * 10}h200`} style={{ stroke: i % 10 ? 'var(--grid)' : 'var(--grid-major)' }} />
+      ))}
+      <rect width={200} height={14} style={{ fill: 'var(--chrome)' }} />
+      <path d="M30 80V40h50" style={{ stroke: 'var(--vpos)' }} strokeWidth={2.5} fill="none" />
+      <path d="M120 40h50v40" style={{ stroke: 'color-mix(in srgb, var(--vpos) 45%, var(--wire0))' }} strokeWidth={2.5} fill="none" />
+      <path d="M30 80v15h140v-15" style={{ stroke: 'var(--wire0)' }} strokeWidth={2.5} fill="none" />
+      <rect x={80} y={30} width={40} height={20} style={{ fill: 'var(--sym)', stroke: 'var(--ink)' }} strokeWidth={1.6} />
+      <circle cx={30} cy={80} r={10} style={{ fill: 'var(--sym)', stroke: 'var(--ink)' }} strokeWidth={1.6} />
+      <path d="M40 40h30" style={{ stroke: 'var(--current)' }} strokeWidth={3} strokeDasharray="1.5 8" strokeLinecap="round" />
+      <rect x={6} y={3} width={40} height={8} rx={1} style={{ fill: 'var(--accent)' }} />
+    </svg>
+  );
+}
+
+export function PredvolbyObrazovka() {
+  const st = useStav();
+  const p = st.predvolby!;
+  const [vlastni, setVlastni] = useState('');
+  const [chyba, setChyba] = useState<string>();
+  const zmen = (z: Partial<Predvolby>) => st.ulozPredvolby(z).catch((e) => st.hlaska((e as Error).message, 'chyba'));
+  const seg = <K extends keyof Predvolby>(k: K, volby: Array<[Predvolby[K], string]>) => (
+    <div className="seg">
+      {volby.map(([h, n]) => (
+        <button key={String(h)} className={p[k] === h ? 'on' : ''} onClick={() => zmen({ [k]: h } as Partial<Predvolby>)}>
+          {n}
+        </button>
+      ))}
+    </div>
+  );
+  const Radek = ({ nazev, popis, children }: { nazev: string; popis?: string; children: React.ReactNode }) => (
+    <div className="radek" style={{ justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--line)' }}>
+      <div>
+        <div style={{ fontWeight: 600 }}>{nazev}</div>
+        {popis && <div className="muted" style={{ fontSize: 12 }}>{popis}</div>}
+      </div>
+      {children}
+    </div>
+  );
+  return (
+    <div className="scroll" style={{ flex: 1 }}>
+      <div style={{ maxWidth: 980, margin: '0 auto', padding: '18px 24px' }}>
+        <div className="radek" style={{ justifyContent: 'space-between' }}>
+          <h1 style={{ fontSize: 20, margin: 0 }}>Předvolby</h1>
+          <span className="mono dim">Ctrl ,</span>
+        </div>
+        <h2 className="lbl" style={{ marginTop: 18 }}>
+          Vzhled a motivy
+        </h2>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Motiv mění barvy, písmo i vzhled plátna. Vlastní motiv je JSON se stejnými tokeny (barvami), změna se projeví hned.
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 12 }}>
+          {MOTIVY.map((m) => (
+            <button key={m.id} className="karta" style={{ padding: 0, overflow: 'hidden', cursor: 'pointer', textAlign: 'left', borderColor: p.motiv === m.id ? 'var(--accent)' : undefined, boxShadow: p.motiv === m.id ? '0 0 0 2px var(--accent)' : undefined, color: 'var(--text)' }} onClick={() => zmen({ motiv: m.id })} data-testid={`motiv-${m.id}`} aria-pressed={p.motiv === m.id}>
+              <NahledMotivu id={m.id} />
+              <div style={{ padding: '8px 10px' }}>
+                <b style={{ fontWeight: 600 }}>{m.nazev}</b>
+                <div className="muted" style={{ fontSize: 11.5 }}>
+                  {m.popis}
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+        {p.vlastniMotivy.length > 0 && (
+          <div className="radek" style={{ marginTop: 10, flexWrap: 'wrap' }}>
+            <span className="lbl">Vlastní</span>
+            {p.vlastniMotivy.map((m) => (
+              <span key={m.id} className="radek" style={{ gap: 2 }}>
+                <button className={`btn ${p.motiv === m.id ? 'pri' : ''}`} onClick={() => zmen({ motiv: m.id })}>
+                  {m.nazev}
+                </button>
+                <button className="btn mal" aria-label={`Smazat ${m.nazev}`} onClick={() => zmen({ vlastniMotivy: p.vlastniMotivy.filter((x) => x.id !== m.id), motiv: p.motiv === m.id ? 'papir' : p.motiv })}>
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <details style={{ marginTop: 10 }}>
+          <summary style={{ cursor: 'pointer' }}>Vlastní motiv (JSON)</summary>
+          <p className="muted" style={{ fontSize: 12 }}>
+            Tokeny: <span className="mono">{TOKENY.join(', ')}</span>. Chybějící se vezmou z Laboratorního papíru.
+          </p>
+          <textarea className="field" rows={6} style={{ width: '100%' }} value={vlastni} onChange={(e) => setVlastni(e.target.value)} placeholder={'{ "nazev": "Můj motiv", "tokeny": { "bg": "#ffffff", "accent": "#aa0000" } }'} aria-label="Vlastní motiv JSON" />
+          {chyba && <div className="err">{chyba}</div>}
+          <button
+            className="btn"
+            style={{ marginTop: 6 }}
+            onClick={() => {
+              try {
+                const j = JSON.parse(vlastni) as { nazev?: string; tokeny?: Record<string, string> };
+                if (!j.tokeny || typeof j.tokeny !== 'object') throw new Error('Chybí objekt „tokeny“.');
+                const nezname = Object.keys(j.tokeny).filter((k) => !TOKENY.includes(k.replace(/^--/, '')));
+                if (nezname.length) throw new Error(`Neznámé tokeny: ${nezname.join(', ')}`);
+                const id = `vlastni-${Date.now().toString(36)}`;
+                zmen({ vlastniMotivy: [...p.vlastniMotivy, { id, nazev: j.nazev ?? 'Vlastní motiv', tokeny: j.tokeny }], motiv: id });
+                setChyba(undefined);
+                setVlastni('');
+              } catch (e) {
+                setChyba((e as Error).message);
+              }
+            }}
+          >
+            Načíst motiv
+          </button>
+        </details>
+
+        <h2 className="lbl" style={{ marginTop: 22 }}>
+          Úpravy nad motivem
+        </h2>
+        <Radek nazev="Velikost písma" popis="Hodnoty a jednotky jsou vždy neproporcionálním písmem.">
+          {seg('pismo', [
+            [12, 'Malé'],
+            [13, 'Střední'],
+            [14.5, 'Velké'],
+          ])}
+        </Radek>
+        <Radek nazev="Hustota rozhraní" popis="Kompaktní = víc místa pro plátno.">
+          {seg('hustota', [
+            ['kompaktni', 'Kompaktní'],
+            ['normalni', 'Normální'],
+          ])}
+        </Radek>
+        <Radek nazev="Animace proudu" popis="Tečky na vodičích, rychlost ∝ velikost proudu.">
+          {seg('animaceProudu', [
+            [true, 'Zapnuto'],
+            [false, 'Vypnuto'],
+          ])}
+        </Radek>
+        <Radek nazev="Plátno" popis="Podklad pod schématem.">
+          {seg('podklad', [
+            ['milimetrovy', 'Milimetrový papír'],
+            ['tecky', 'Tečky'],
+            ['prazdny', 'Čisté'],
+          ])}
+        </Radek>
+
+        <h2 className="lbl" style={{ marginTop: 22 }}>
+          Knihovna, simulace a obchody
+        </h2>
+        <Radek nazev="Pracovní prostor" popis="Složka s obvody, bloky a katalogem.">
+          <div className="radek">
+            <span className="mono" style={{ fontSize: 12 }}>
+              {p.pracovniProstor ?? '—'}
+            </span>
+            <button className="btn" onClick={() => st.ulozPredvolby({ pracovniProstor: undefined }).then(() => st.set({ prehled: undefined, obvod: undefined, obrazovka: { typ: 'domov' } }))}>
+              Změnit…
+            </button>
+          </div>
+        </Radek>
+        <Radek nazev="Autor" popis="Zapisuje se do historie bloků (vedle návrhů od Clauda).">
+          <input className="field" defaultValue={p.autor} onBlur={(e) => e.target.value.trim() && zmen({ autor: e.target.value.trim() })} aria-label="Autor" />
+        </Radek>
+        <Radek nazev="Knihovna ngspice" popis={`Prázdné = přibalená nebo systémová. Načteno: ${(st.info?.ngspice as { cesta?: string } | undefined)?.cesta ?? '?'}`}>
+          <input className="field" style={{ width: 320 }} defaultValue={p.ngspiceCesta ?? ''} placeholder="např. C:\\ngspice\\bin\\ngspice.dll" onBlur={(e) => zmen({ ngspiceCesta: e.target.value.trim() || undefined })} aria-label="Cesta k ngspice" />
+        </Radek>
+        <Radek nazev="TME API" popis="Token a tajemství z účtu TME (Můj účet → API). Ukládá se jen lokálně. Neověřeno proti skutečnému API.">
+          <div className="radek">
+            <input className="field" placeholder="token" defaultValue={(p as Predvolby & { maTmeToken?: boolean }).maTmeToken ? '••••••' : ''} onBlur={(e) => e.target.value && e.target.value !== '••••••' && zmen({ tmeToken: e.target.value })} aria-label="TME token" />
+            <input className="field" placeholder="tajemství" type="password" onBlur={(e) => e.target.value && zmen({ tmeTajemstvi: e.target.value })} aria-label="TME tajemství" />
+          </div>
+        </Radek>
+        <div className="radek" style={{ marginTop: 16, justifyContent: 'flex-end' }}>
+          <button className="btn" onClick={() => zmen({ motiv: 'papir', pismo: 13, hustota: 'normalni', animaceProudu: true, podklad: 'milimetrovy' })}>
+            Obnovit výchozí vzhled
+          </button>
+          <button className="btn pri" onClick={() => st.navigace(st.obvod ? { typ: 'editor' } : { typ: 'domov' })}>
+            Hotovo
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

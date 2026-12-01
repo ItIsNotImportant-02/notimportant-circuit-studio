@@ -181,8 +181,8 @@ export function symbolBloku(blok: Pick<Blok, 'porty' | 'symbol'>): { sirka: numb
   }
   const svisle = Math.max(strany.vlevo.length, strany.vpravo.length);
   const vodorovne = Math.max(strany.nahore.length, strany.dole.length);
-  const vyska = blok.symbol?.vyska ?? Math.max(4, 2 * svisle + 2);
-  const sirka = blok.symbol?.sirka ?? Math.max(8, 2 * vodorovne + 4);
+  const vyska = blok.symbol?.vyska ?? Math.max(8, 2 * svisle + 4);
+  const sirka = blok.symbol?.sirka ?? Math.max(14, 2 * vodorovne + 6);
   // vyska a sirka sudé, aby piny ležely na mřížce
   const v = vyska % 2 ? vyska + 1 : vyska;
   const s = sirka % 2 ? sirka + 1 : sirka;
