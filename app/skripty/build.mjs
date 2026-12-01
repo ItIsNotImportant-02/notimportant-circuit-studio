@@ -10,6 +10,7 @@ await Promise.all([
   build({ ...spolecne, format: 'cjs', entryPoints: ['electron/preload.ts'], outfile: 'dist/electron/preload.cjs' }),
   build({ ...esm, entryPoints: ['mcp/server.ts'], outfile: 'dist/mcp/server.mjs' }),
   build({ ...esm, entryPoints: ['cli/cli.ts'], outfile: 'dist/cli/cli.mjs' }),
+  build({ ...esm, entryPoints: ['simulace/ngspice.ts'], outfile: 'dist/simulace/ngspice-kandidati.mjs' }),
   build({ ...esm, entryPoints: ['sluzby/dev-server.ts'], outfile: 'dist/dev/server.mjs' }),
 ]);
 console.log('sestaveno: dist/');

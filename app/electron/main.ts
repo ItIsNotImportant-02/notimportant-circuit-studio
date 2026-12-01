@@ -45,6 +45,9 @@ function menu() {
   );
 }
 
+// Pro testy a přenosné spuštění: vlastní složka dat a prostor.
+if (process.env.NICS_DATA) app.setPath('userData', process.env.NICS_DATA);
+
 app.whenReady().then(async () => {
   sluzby = Sluzby.sKlientem({
     souborPredvoleb: path.join(app.getPath('userData'), 'predvolby.json'),
@@ -54,6 +57,7 @@ app.whenReady().then(async () => {
     execPath: process.execPath,
   });
   await sluzby.nactiPredvolby();
+  if (process.env.NICS_PROSTOR) await sluzby.vytvorProstor(process.env.NICS_PROSTOR, process.env.NICS_UKAZKY !== '0');
   ipcMain.handle('nics:api', async (_e, metoda: string, argumenty: unknown[]) => {
     if (!jeMetodaApi(metoda)) throw new Error(`Neznámá metoda ${metoda}.`);
     const f = sluzby[metoda] as (...a: unknown[]) => unknown;

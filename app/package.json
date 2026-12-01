@@ -17,7 +17,10 @@
     "e2e": "node skripty/build.mjs && vite build && playwright test",
     "mcp": "node dist/mcp/server.mjs",
     "knihovna:test": "node dist/cli/cli.mjs test-knihovny",
-    "dist:win": "npm run build && electron-builder --win"
+    "dist:win": "npm run build && electron-builder --win",
+    "e2e:electron": "node skripty/build.mjs && vite build && xvfb-run -a playwright test electron",
+    "dist:linux": "npm run build && electron-builder --linux",
+    "ngspice:over": "node skripty/build.mjs && node skripty/over-ngspice.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
@@ -47,5 +50,6 @@
     "uplot": "^1.6.32",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
-  }
+  },
+  "author": "Jakub Maliska"
 }

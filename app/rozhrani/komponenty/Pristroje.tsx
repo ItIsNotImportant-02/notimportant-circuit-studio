@@ -69,7 +69,7 @@ function Osciloskop() {
             <path key={`y${i}`} d={`M0 ${(i * H) / 8}H${W}`} stroke="#1D2A21" strokeWidth={i === 4 ? 1.5 : 1} />
           ))}
           {obraz.stopy.map((s) => (
-            <polyline key={s.kanal} fill="none" stroke={['#F5D90A', '#22D3EE', '#FF5FD2', '#4ADE80'][s.kanal]} strokeWidth={1.6} points={s.body.map(([x, y]) => `${((x + 5) * W) / 10},${((4 - y) * H) / 8}`).join(' ')} />
+            <polyline key={s.kanal} data-stopa={s.kanal + 1} fill="none" stroke={['#F5D90A', '#22D3EE', '#FF5FD2', '#4ADE80'][s.kanal]} strokeWidth={1.6} points={s.body.map(([x, y]) => `${((x + 5) * W) / 10},${((4 - y) * H) / 8}`).join(' ')} />
           ))}
           <text x={6} y={14} fill="#9FB3A5" fontFamily="var(--font-mono)" fontSize={11}>
             {obraz.spusteno ? 'TRIG’D' : 'AUTO'} · {formatujHodnotu(n.casNaDilek, 's/d', { cislic: 3 })}

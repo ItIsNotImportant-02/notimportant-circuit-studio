@@ -1,0 +1,39 @@
+# Balení pro Windows (NSIS instalátor + přenosná verze).
+# NEOVĚŘENO na Windows – sestaveno a laděno jen na Linuxu. Před `npm run dist:win`
+# je potřeba vložit ngspice.dll (viz resources/ngspice/README.md).
+appId: cz.notimportant.circuitstudio
+productName: NotImportant Circuit Studio
+copyright: Jakub Maliska
+directories:
+  output: release
+  buildResources: resources/build
+files:
+  - dist/**/*
+  - "!dist/**/*.map"
+  - package.json
+  - node_modules/koffi/**/*
+# koffi je nativní modul a simulační proces běží jako Node (ELECTRON_RUN_AS_NODE) –
+# bez asaru odpadají problémy s rozbalováním .node souborů.
+asar: false
+extraResources:
+  - from: knihovna/ukazky
+    to: ukazky
+  - from: resources/ngspice
+    to: ngspice
+    filter: ["**/*", "!README.md"]
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  artifactName: NotImportant-Circuit-Studio-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: NotImportant Circuit Studio
+linux:
+  target: [AppImage]
+  category: Education
