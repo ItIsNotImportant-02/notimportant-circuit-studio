@@ -198,7 +198,7 @@ export class Ngspice {
     const radky = netlist.split(/\r?\n/);
     const rc = this.f.circ([...radky, null]) as number;
     const poNacteni = [...this.vystup];
-    const chybaNacteni = rc !== 0 || poNacteni.some((x) => /^stderr\s+(error|.*\berror\b)/i.test(x) || /circuit not parsed/i.test(x));
+    const chybaNacteni = rc !== 0 || poNacteni.some((x) => /^stderr\s+(error|.*\berror\b)/i.test(x) || /circuit not parsed|not a valid .* line|ignored!/i.test(x));
     if (chybaNacteni) {
       return { analyzy: [], vystup: this.vystup, chyba: true, trvaniMs: performance.now() - start };
     }

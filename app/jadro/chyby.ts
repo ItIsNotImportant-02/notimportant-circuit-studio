@@ -69,6 +69,13 @@ const PRAVIDLA: Pravidlo[] = [
     reseni: 'Pokud jsi netlist neupravoval ručně, jde o chybu programu – nahlas ji prosím i s netlistem.',
   },
   {
+    vzor: /'([^']*)' is not a valid (\w+) instance line/i,
+    kod: 'syntaxe',
+    uroven: 'chyba',
+    zprava: (m) => `ngspice nerozumí řádku „${m[1]}“ (${m[2]}).`,
+    reseni: 'Pokud jsi netlist neupravoval ručně, jde o chybu programu – nahlas ji prosím i s netlistem.',
+  },
+  {
     vzor: /undefined parameter\s*\[?(\S+?)\]?\s|parameter\s+(\S+)\s+not defined/i,
     kod: 'neznamy-parametr',
     uroven: 'chyba',
@@ -99,7 +106,7 @@ export function prelozVystup(radky: string[]): Hlaseni[] {
   for (const r of radky) {
     const text = r.replace(/^(stdout|stderr)\s?/, '');
     if (IGNOROVAT.some((v) => v.test(text))) continue;
-    const jeChyba = /error|fail|singular|too small|abort|unknown|not found|can't find|no such|undefined/i.test(text);
+    const jeChyba = /error|fail|singular|too small|abort|unknown|not found|can't find|no such|undefined|not a valid/i.test(text);
     const jeUpozorneni = /^warning/i.test(text.trim());
     if (!jeChyba && !jeUpozorneni) continue;
     for (const p of PRAVIDLA) {
