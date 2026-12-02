@@ -10,7 +10,8 @@ import { aplikujUpravy } from '../../jadro/upravy';
 import { aktualizujPiny, symbolBloku, polohyPinuBloku } from '../../jadro/geometrie';
 import { blokZOhraniceni, pruchodyHranici, obnovSymbolRamecku, normalizujRamecek } from '../../jadro/ohraniceni';
 import { simulujObvod } from '../../jadro/simulace';
-import { najdiAnalyzu, napetiPracovnihoBodu } from '../../jadro/vysledky';
+import { najdiAnalyzu, napetiPracovnihoBodu, proudyPracovnihoBodu } from '../../jadro/vysledky';
+import { proudyVodicu } from '../../rozhrani/proudy';
 import { novyObvod, type Blok, type Obvod, type Soucastka } from '../../jadro/model';
 import { sim } from '../sim';
 
@@ -236,5 +237,34 @@ describe('blok z ohraničení (chyby 26 a 27)', () => {
     expect(uzelVBode(a, a.site, { x: 15, y: 0 })).toBe('A');
     expect(uzelVBode(a, a.site, { x: 0, y: 9 })).toBe('0');
     expect(uzelVBode(a, a.site, { x: 30, y: 30 })).toBeUndefined();
+  });
+});
+
+describe('tečky proudu na zpětné cestě přes zem (chyba 29)', () => {
+  it('dělič s voltmetrem na R2: proud teče po každém úseku zemní větve, k voltmetru nulový', async () => {
+    const o = delic();
+    const a = aktualizujPiny(o, () => undefined);
+    const v = await simulujObvod(a, sim, {}, { analyzy: [{ typ: 'op' }] });
+    expect(v.ok).toBe(true);
+    const proudy = proudyPracovnihoBodu(najdiAnalyzu(v, 'op')!, v.mapa!);
+    const useky = proudyVodicu(a, proudy);
+    const naVodici = (id: string) => {
+      const w = a.kresba!.vodice.find((x) => x.id === id)!;
+      return useky.filter((u) =>
+        w.body.slice(1).some((q, i) => {
+          const p = w.body[i];
+          const lezi = (b: { x: number; y: number }) => (p.x === q.x ? b.x === p.x && b.y >= Math.min(p.y, q.y) && b.y <= Math.max(p.y, q.y) : b.y === p.y && b.x >= Math.min(p.x, q.x) && b.x <= Math.max(p.x, q.x));
+          return lezi(u.a) && lezi(u.b);
+        }),
+      );
+    };
+    // celá smyčka: zdroj → R1 → R2 → zem → zpět do zdroje, všude 0,5 mA
+    for (const id of ['w1', 'w2', 'w3', 'w4']) {
+      const u = naVodici(id);
+      expect(u.length, `úseky vodiče ${id}`).toBeGreaterThan(0);
+      for (const x of u) expect(Math.abs(x.i), `vodič ${id} (${x.a.x},${x.a.y})–(${x.b.x},${x.b.y})`).toBeCloseTo(0.5e-3, 7);
+    }
+    // přívody voltmetru proud nevedou
+    for (const id of ['w5', 'w6']) for (const x of naVodici(id).filter((u) => u.a.x >= 11 || u.b.x >= 11)) expect(Math.abs(x.i)).toBeLessThan(1e-12);
   });
 });

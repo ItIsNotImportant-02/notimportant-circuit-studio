@@ -1,7 +1,9 @@
 /**
  * Rozložení proudů do vodičů pro animaci: ze známých proudů součástek (dvoupólů) se
  * dopočítá proud v každém úseku vodiče (Kirchhoffův zákon na stromu vodičů).
- * Ostrov vodičů s více neznámými proudy (zem, návěští, vícepólové prvky) se neanimuje.
+ * Přístroje, které proud nevedou (voltmetr, sonda, port), mají proud nulový. Zem je jeden uzel:
+ * když jsou v ostrově jen zemní neznámé (značky země, návěští GND), zbytek proudu teče do země.
+ * Ostrov s více jinými neznámými (vícepólové prvky, návěští spojující ostrovy) se neanimuje.
  */
 import type { Bod, Obvod } from '../jadro/model';
 import { polohyPinuSoucastky } from '../jadro/geometrie';
@@ -16,6 +18,9 @@ export interface ProudUseku {
 
 const k = (b: Bod) => `${b.x},${b.y}`;
 
+/** Součástky, které proud (téměř) nevedou: když simulace jejich proud nedá, je nulový. */
+const NEVODIVE = new Set(['voltmetr', 'sonda_osc', 'port']);
+
 function naUsecce(p: Bod, a: Bod, b: Bod): boolean {
   if (a.x === b.x) return p.x === a.x && p.y >= Math.min(a.y, b.y) && p.y <= Math.max(a.y, b.y);
   if (a.y === b.y) return p.y === a.y && p.x >= Math.min(a.x, b.x) && p.x <= Math.max(a.x, b.x);
@@ -27,6 +32,8 @@ export function proudyVodicu(o: Pick<Obvod, 'soucastky' | 'bloky' | 'kresba'>, p
   // body: konce úseků, piny součástek, návěští, další piny (bloky)
   const injekce = new Map<string, number>();
   const nezname = new Set<string>();
+  /** neznámé, které jsou zemí (všechny jsou jeden uzel) */
+  const zemni = new Set<string>();
   const vsechnyBody: Bod[] = [];
   for (const s of o.soucastky) {
     const pp = polohyPinuSoucastky(s);
@@ -41,6 +48,11 @@ export function proudyVodicu(o: Pick<Obvod, 'soucastky' | 'bloky' | 'kresba'>, p
       if (pp.length === 2 && i !== undefined && Number.isFinite(i)) {
         // proud I vtéká do pinu 0 součástky → z vodiče odtéká I; z pinu 1 do vodiče přitéká I
         injekce.set(k(p), (injekce.get(k(p)) ?? 0) + (idx === 0 ? -i : i));
+      } else if (NEVODIVE.has(s.typ)) {
+        // nic neodebírá
+      } else if (s.typ === 'zem') {
+        nezname.add(k(p));
+        zemni.add(k(p));
       } else nezname.add(k(p));
     });
   }
@@ -49,7 +61,10 @@ export function proudyVodicu(o: Pick<Obvod, 'soucastky' | 'bloky' | 'kresba'>, p
   for (const n of o.kresba?.navesti ?? []) pocty.set(n.nazev, (pocty.get(n.nazev) ?? 0) + 1);
   for (const n of o.kresba?.navesti ?? []) {
     vsechnyBody.push(n.bod);
-    if ((pocty.get(n.nazev) ?? 0) > 1 || /^(0|gnd|zem)$/i.test(n.nazev)) nezname.add(k(n.bod));
+    if (/^(0|gnd|zem)$/i.test(n.nazev)) {
+      nezname.add(k(n.bod));
+      zemni.add(k(n.bod));
+    } else if ((pocty.get(n.nazev) ?? 0) > 1) nezname.add(k(n.bod));
   }
   for (const p of piny) {
     vsechnyBody.push(p.bod);
@@ -99,7 +114,9 @@ export function proudyVodicu(o: Pick<Obvod, 'soucastky' | 'bloky' | 'kresba'>, p
         fronta.push(s.kam);
       }
     }
-    const nez = poradi.filter((u) => nezname.has(u));
+    let nez = poradi.filter((u) => nezname.has(u));
+    // jen zemní neznámé: zem je jeden uzel, celý zbytek proudu ostrova teče do první z nich
+    if (nez.length > 1 && nez.every((u) => zemni.has(u))) nez = [nez[0]];
     if (nez.length > 1) continue;
     const zbytek = new Map<string, number>();
     for (const u of poradi) zbytek.set(u, injekce.get(u) ?? 0);
