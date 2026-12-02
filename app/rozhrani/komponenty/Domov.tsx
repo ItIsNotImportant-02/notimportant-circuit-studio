@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { useStav } from '../stav';
 import { api } from '../api';
-import { Dialog } from './Dialog';
+import { DialogProstoru, VYSVETLENI_PROSTORU } from './SouborDialogy';
 import { idZNazvu } from '../../jadro/bloky';
 
 function Uplnost({ hotovo, celkem }: { hotovo: number; celkem: number }) {
@@ -20,64 +20,9 @@ function Uplnost({ hotovo, celkem }: { hotovo: number; celkem: number }) {
   );
 }
 
-function NastaveniProstoru() {
-  const st = useStav();
-  const [cesta, setCesta] = useState(st.predvolby?.pracovniProstor ?? '');
-  const [prace, setPrace] = useState(false);
-  const [chyba, setChyba] = useState<string>();
-  const proved = async (novy: boolean) => {
-    setPrace(true);
-    setChyba(undefined);
-    try {
-      if (novy) await api.vytvorProstor(cesta, true);
-      else await api.otevriProstor(cesta);
-      await st.start();
-    } catch (e) {
-      setChyba((e as Error).message);
-    } finally {
-      setPrace(false);
-    }
-  };
-  return (
-    <div style={{ maxWidth: 640, margin: '60px auto', padding: 20 }} className="karta">
-      <h1 style={{ fontSize: 20, margin: '0 0 6px' }}>Pracovní prostor</h1>
-      <p className="muted" style={{ marginTop: 0, lineHeight: 1.5 }}>
-        Složka, kde budou tvoje obvody, bloky, katalog dílů a modely. Je to obyčejná složka s JSON soubory – jde verzovat gitem a otevřít v Claude Code. Doporučení: <span className="mono">E:\ČVUT\Obvody</span> nebo <span className="mono">Dokumenty\Obvody</span>.
-      </p>
-      <div className="radek">
-        <input className="field" style={{ flex: 1, height: 30 }} value={cesta} onChange={(e) => setCesta(e.target.value)} placeholder="Cesta ke složce" aria-label="Cesta k pracovnímu prostoru" data-testid="cesta-prostoru" />
-        {api.prostredi === 'electron' && (
-          <button
-            className="btn"
-            onClick={async () => {
-              const c = await api.vyberSlozku('Vyber složku pracovního prostoru');
-              if (c) setCesta(c);
-            }}
-          >
-            Vybrat…
-          </button>
-        )}
-      </div>
-      <div className="radek" style={{ marginTop: 12 }}>
-        <button className="btn pri" disabled={!cesta || prace} onClick={() => proved(true)} data-testid="vytvorit-prostor">
-          Vytvořit s ukázkami z výuky
-        </button>
-        <button className="btn" disabled={!cesta || prace} onClick={() => proved(false)}>
-          Otevřít existující
-        </button>
-      </div>
-      {chyba && (
-        <div className="box-err" style={{ marginTop: 12 }}>
-          {chyba}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function Domov() {
   const st = useStav();
-  const [novy, setNovy] = useState<'' | 'obvod' | 'blok'>('');
+  const setNovy = (d: '' | 'obvod' | 'blok') => st.set({ souborDialog: d === 'obvod' ? 'novyObvod' : d === 'blok' ? 'novyBlok' : '' });
   const [filtr, setFiltr] = useState('');
   useEffect(() => {
     const h = () => setNovy('blok');
@@ -89,7 +34,7 @@ export function Domov() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const p = st.prehled;
-  if (!st.predvolby?.pracovniProstor || !p) return <NastaveniProstoru />;
+  if (!st.predvolby?.pracovniProstor || !p) return <DialogProstoru />;
   const posledni = p.obvody.find((o) => o.id === p.posledniObvod) ?? p.obvody[0];
   const posledniBlok = p.bloky.find((b) => b.id === p.posledniBlok);
   const bloky = p.bloky.filter((b) => !filtr || b.predmet === filtr);
@@ -101,8 +46,13 @@ export function Domov() {
         <div className="radek" style={{ justifyContent: 'space-between' }}>
           <div>
             <div className="lbl">Pracovní prostor</div>
-            <div className="mono" style={{ fontSize: 12 }}>
-              {p.prostor}
+            <div className="radek">
+              <span className="mono" style={{ fontSize: 12 }}>
+                {p.prostor}
+              </span>
+              <button className="btn mal" onClick={() => st.set({ souborDialog: 'prostor' })} data-testid="zmenit-prostor">
+                Jiný…
+              </button>
             </div>
           </div>
           <div className="radek">
@@ -119,6 +69,10 @@ export function Domov() {
               Nový obvod
             </button>
           </div>
+        </div>
+
+        <div className="vysvetleni" data-testid="vysvetleni-prostoru">
+          {VYSVETLENI_PROSTORU} Soubor → Nový / Otevřít / Uložit pracuje vždy v tomto prostoru.
         </div>
 
         {(posledni || posledniBlok) && (
@@ -275,48 +229,6 @@ export function Domov() {
           </svg>
         </section>
       </div>
-      {novy === 'obvod' && (
-        <Dialog
-          titulek="Nový obvod"
-          pole={[
-            { id: 'nazev', popis: 'Název', vychozi: 'Nový obvod' },
-            { id: 'predmet', popis: 'Předmět', vychozi: 'EMB', volby: [{ hodnota: 'EMB', popis: 'EMB – Elektrická měření' }, { hodnota: 'EP', popis: 'EP – Elektronické prvky' }, { hodnota: '', popis: '— jiný —' }] },
-          ]}
-          ok="Vytvořit"
-          onZrusit={() => setNovy('')}
-          onOk={async (h) => {
-            setNovy('');
-            const zaklad = idZNazvu(h.nazev) || 'obvod';
-            let id = zaklad;
-            for (let i = 2; p.obvody.some((o) => o.id === id); i++) id = `${zaklad}-${i}`;
-            try {
-              await st.novyObvod(id, h.nazev, h.predmet || undefined);
-            } catch (e) {
-              st.hlaska((e as Error).message, 'chyba');
-            }
-          }}
-        />
-      )}
-      {novy === 'blok' && (
-        <Dialog
-          titulek="Nový blok"
-          pole={[{ id: 'nazev', popis: 'Název bloku', vychozi: 'Nový blok' }]}
-          ok="Vytvořit"
-          onZrusit={() => setNovy('')}
-          onOk={async (h) => {
-            setNovy('');
-            const id = idZNazvu(h.nazev) || 'blok';
-            try {
-              await api.novyBlok(id, h.nazev);
-              await st.obnovPrehled();
-              await st.obnovBloky();
-              st.navigace({ typ: 'editorBloku', id });
-            } catch (e) {
-              st.hlaska((e as Error).message, 'chyba');
-            }
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -2,11 +2,63 @@
  * Schematické značky podle IEC (ČSN EN 60617). Souřadnice v pixelech, 1 dílek mřížky = G px.
  * Značka se kreslí neotočená; otočení a posun dělá plátno (transform).
  */
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode, type SVGProps } from 'react';
 
 export const G = 10;
 
 const s = { strokeWidth: 1.6, fill: 'none' } as const;
+
+/** Orientace kreslené značky (otočení po směru hodinových ručiček, zrcadlení podle svislé osy). */
+export interface Orientace {
+  rot?: number;
+  zrcadlo?: boolean;
+}
+const OrientaceZnacky = createContext<Orientace>({});
+
+/**
+ * Kam se po otočení/zrcadlení značky dostane vodorovný směr (1, 0) – podle toho se volí
+ * zarovnání textu, aby text dál vedl „od značky ven“ a nepřekrýval ji.
+ */
+export function smerPoOrientaci(dx: number, dy: number, o: Orientace): { x: number; y: number } {
+  const x0 = o.zrcadlo ? -dx : dx;
+  const r = (((o.rot ?? 0) % 360) + 360) % 360;
+  const c = Math.round(Math.cos((r * Math.PI) / 180));
+  const sn = Math.round(Math.sin((r * Math.PI) / 180));
+  return { x: x0 * c - dy * sn + 0, y: x0 * sn + dy * c + 0 }; // +0: bez záporné nuly
+}
+
+/**
+ * Text uvnitř značky, který zůstane čitelný: posune se s ní, ale neotočí ani nezrcadlí.
+ * Zarovnání (start/end) se přepočítá podle toho, kam po otočení míří.
+ */
+function Txt({ x = 0, y = 0, textAnchor = 'start', fontSize = 11, children, ...zbytek }: Omit<SVGProps<SVGTextElement>, 'x' | 'y' | 'fontSize'> & { x?: number; y?: number; fontSize?: number }) {
+  const o = useContext(OrientaceZnacky);
+  const vyska = fontSize * 0.35; // přibližně polovina výšky písmen nad účařím
+  const py = y - vyska;
+  let kotva = textAnchor;
+  let posun = { x: 0, y: 0 };
+  if (o.rot || o.zrcadlo) {
+    if (textAnchor !== 'middle') {
+      const d = smerPoOrientaci(textAnchor === 'end' ? -1 : 1, 0, o);
+      if (Math.abs(d.x) > 0.5) kotva = d.x > 0 ? 'start' : 'end';
+      else {
+        // text by vedl svisle: vycentrovat a odsunout o polovinu délky směrem od značky
+        kotva = 'middle';
+        const delka = String(Array.isArray(children) ? children.join('') : (children ?? '')).length * fontSize * 0.32 + 3;
+        posun = { x: 0, y: d.y * delka };
+      }
+    }
+  }
+  // zpětná transformace: uvnitř skupiny značky (rotate · scale) vrátí text do vodorovné polohy
+  const zpet = o.rot || o.zrcadlo ? `scale(${o.zrcadlo ? -1 : 1},1) rotate(${-(o.rot ?? 0)})` : '';
+  return (
+    <g transform={`translate(${x},${py}) ${zpet}`}>
+      <text x={posun.x} y={posun.y + vyska} textAnchor={kotva} fontSize={fontSize} {...zbytek}>
+        {children}
+      </text>
+    </g>
+  );
+}
 
 function Hradlo({ znak, neg, vstupu }: { znak: string; neg?: boolean; vstupu: number }) {
   return (
@@ -15,14 +67,25 @@ function Hradlo({ znak, neg, vstupu }: { znak: string; neg?: boolean; vstupu: nu
       <path d={neg ? 'M24 0h6' : 'M20 0h10'} className="ink" {...s} />
       <rect x={-20} y={-16} width={40} height={32} className="sym" strokeWidth={1.6} />
       {neg && <circle cx={22} cy={0} r={2.5} className="sym" strokeWidth={1.4} />}
-      <text x={0} y={5} textAnchor="middle" className="t" fontSize={13} fontFamily="var(--font-mono)">
+      <Txt x={0} y={5} textAnchor="middle" className="t" fontSize={13} fontFamily="var(--font-mono)">
         {znak}
-      </text>
+      </Txt>
     </g>
   );
 }
 
-export function Znacka({ typ, hodnoty }: { typ: string; hodnoty: Record<string, string> }): ReactNode {
+export function Znacka({ typ, hodnoty, orientace }: { typ: string; hodnoty: Record<string, string>; orientace?: Orientace }): ReactNode {
+  if (orientace && (orientace.rot || orientace.zrcadlo)) {
+    return (
+      <OrientaceZnacky.Provider value={orientace}>
+        <ZnackaBezOrientace typ={typ} hodnoty={hodnoty} />
+      </OrientaceZnacky.Provider>
+    );
+  }
+  return <ZnackaBezOrientace typ={typ} hodnoty={hodnoty} />;
+}
+
+function ZnackaBezOrientace({ typ, hodnoty }: { typ: string; hodnoty: Record<string, string> }): ReactNode {
   switch (typ) {
     case 'rezistor':
       return (
@@ -90,8 +153,8 @@ export function Znacka({ typ, hodnoty }: { typ: string; hodnoty: Record<string, 
           <path d="M20 -30v16M20 14v16M-30 -10h10M-30 10h10" className="ink" {...s} />
           <path d="M20 -14l10 14-10 14-10-14z" className="sym" strokeWidth={1.6} />
           {typ === 'zdroj_e' ? <path d="M20 -8v16" className="ink" {...s} /> : <path d="M12 0h16" className="ink" {...s} />}
-          <text x={-18} y={-13} className="m" fontSize={9} fontFamily="var(--font-mono)">+</text>
-          <text x={-18} y={20} className="m" fontSize={9} fontFamily="var(--font-mono)">−</text>
+          <Txt x={-18} y={-13} className="m" fontSize={9} fontFamily="var(--font-mono)">+</Txt>
+          <Txt x={-18} y={20} className="m" fontSize={9} fontFamily="var(--font-mono)">−</Txt>
           <path d="M-20 -10v20" className="ink" strokeWidth={0.8} strokeDasharray="2 2" />
         </g>
       );
@@ -102,9 +165,9 @@ export function Znacka({ typ, hodnoty }: { typ: string; hodnoty: Record<string, 
       return (
         <g>
           <path d="M0 0l-6 -6h-22v12h22z" className="sym" strokeWidth={1.4} transform={smer === 'vystup' ? 'scale(-1,1)' : undefined} />
-          <text x={smer === 'vystup' ? 10 : -10} y={-9} textAnchor={smer === 'vystup' ? 'start' : 'end'} className="t" fontSize={11} fontWeight={600} fontFamily="var(--font-mono)">
+          <Txt x={smer === 'vystup' ? 10 : -10} y={-9} textAnchor={smer === 'vystup' ? 'start' : 'end'} className="t" fontSize={11} fontWeight={600} fontFamily="var(--font-mono)">
             {hodnoty.nazev ?? '?'}
-          </text>
+          </Txt>
         </g>
       );
     }
@@ -142,9 +205,9 @@ export function Znacka({ typ, hodnoty }: { typ: string; hodnoty: Record<string, 
         <g>
           <path d="M-40 20h12M-40 -20h12M30 0h10M0 -30v15M0 30v-15" className="ink" {...s} />
           <path d="M-28 -30v60L30 0z" className="sym" strokeWidth={1.6} />
-          <text x={-24} y={24} className="t" fontSize={13} fontFamily="var(--font-mono)">+</text>
-          <text x={-24} y={-14} className="t" fontSize={13} fontFamily="var(--font-mono)">−</text>
-          <text x={-6} y={5} className="m" fontSize={10} fontFamily="var(--font-mono)">▷∞</text>
+          <Txt x={-24} y={24} className="t" fontSize={13} fontFamily="var(--font-mono)">+</Txt>
+          <Txt x={-24} y={-14} className="t" fontSize={13} fontFamily="var(--font-mono)">−</Txt>
+          <Txt x={-6} y={5} className="m" fontSize={10} fontFamily="var(--font-mono)">▷∞</Txt>
         </g>
       );
     case 'hradlo_not':
@@ -175,10 +238,10 @@ export function Znacka({ typ, hodnoty }: { typ: string; hodnoty: Record<string, 
         <g>
           <path d="M-40 -10h12M-40 10h12M28 -10h12M28 10h12" className="ink" {...s} />
           <rect x={-28} y={-22} width={56} height={44} className="sym" strokeWidth={1.6} />
-          <text x={-24} y={-6} className="t" fontSize={10} fontFamily="var(--font-mono)">D</text>
+          <Txt x={-24} y={-6} className="t" fontSize={10} fontFamily="var(--font-mono)">D</Txt>
           <path d="M-28 6l6 4-6 4" className="ink" strokeWidth={1.2} fill="none" />
-          <text x={14} y={-6} className="t" fontSize={10} fontFamily="var(--font-mono)">Q</text>
-          <text x={14} y={14} className="t" fontSize={10} fontFamily="var(--font-mono)">Q̄</text>
+          <Txt x={14} y={-6} className="t" fontSize={10} fontFamily="var(--font-mono)">Q</Txt>
+          <Txt x={14} y={14} className="t" fontSize={10} fontFamily="var(--font-mono)">Q̄</Txt>
         </g>
       );
     case 'voltmetr':
@@ -190,9 +253,9 @@ export function Znacka({ typ, hodnoty }: { typ: string; hodnoty: Record<string, 
         <g>
           <path d={svisle ? 'M0 -30v16M0 14v16' : 'M-30 0h16M14 0h16'} className="ink" {...s} />
           <circle r={14} className="sym" strokeWidth={1.8} />
-          <text y={typ === 'sonda_osc' ? 4 : 6} textAnchor="middle" className="t" fontSize={typ === 'sonda_osc' ? 10 : 16} fontWeight={600}>
+          <Txt y={typ === 'sonda_osc' ? 4 : 6} textAnchor="middle" className="t" fontSize={typ === 'sonda_osc' ? 10 : 16} fontWeight={600}>
             {pismeno}
-          </text>
+          </Txt>
         </g>
       );
     }
@@ -202,7 +265,7 @@ export function Znacka({ typ, hodnoty }: { typ: string; hodnoty: Record<string, 
           <path d="M0 -30v16M0 14v16" className="ink" {...s} />
           <rect x={-16} y={-14} width={32} height={28} className="sym" strokeWidth={1.8} />
           <path d={tvarGeneratoru(hodnoty.tvar)} className="ink" strokeWidth={1.3} fill="none" />
-          <text x={-14} y={-18} className="m" fontSize={8} fontFamily="var(--font-mono)">+</text>
+          <Txt x={-14} y={-18} className="m" fontSize={8} fontFamily="var(--font-mono)">+</Txt>
         </g>
       );
     case 'zdroj_lab':
@@ -210,9 +273,9 @@ export function Znacka({ typ, hodnoty }: { typ: string; hodnoty: Record<string, 
         <g>
           <path d="M0 -30v16M0 14v16" className="ink" {...s} />
           <rect x={-18} y={-14} width={36} height={28} className="sym" strokeWidth={1.8} />
-          <text y={-2} textAnchor="middle" className="t" fontSize={8.5} fontFamily="var(--font-mono)">CV/CC</text>
-          <text y={9} textAnchor="middle" className="m" fontSize={8} fontFamily="var(--font-mono)">LAB</text>
-          <text x={-14} y={-18} className="m" fontSize={8} fontFamily="var(--font-mono)">+</text>
+          <Txt y={-2} textAnchor="middle" className="t" fontSize={8.5} fontFamily="var(--font-mono)">CV/CC</Txt>
+          <Txt y={9} textAnchor="middle" className="m" fontSize={8} fontFamily="var(--font-mono)">LAB</Txt>
+          <Txt x={-14} y={-18} className="m" fontSize={8} fontFamily="var(--font-mono)">+</Txt>
         </g>
       );
     default:

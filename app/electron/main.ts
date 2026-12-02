@@ -7,11 +7,56 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { Sluzby } from '../sluzby/sluzby';
 import { jeMetodaApi } from '../sluzby/api';
+import { spustZivyMcp } from '../mcp/zivy';
 
 const DIST = path.join(__dirname, '..');
 const resources = app.isPackaged ? process.resourcesPath : path.join(DIST, '..', 'resources');
 
 let sluzby: Sluzby;
+
+// ------------------------------------------------------------ živé MCP (Claude ovládá aplikaci)
+const cekajici = new Map<number, { ok: (v: unknown) => void; chyba: (e: Error) => void; casovac: NodeJS.Timeout }>();
+let dalsiDotaz = 1;
+const mcpInfo: { bezi: boolean; port?: number; chyba?: string; posledniPozadavek?: number } = { bezi: false };
+let zastavMcp: (() => Promise<void>) | undefined;
+
+/** Pošle akci do rozhraní (renderer) a počká na odpověď. */
+function most(akce: string, argumenty: Record<string, unknown>): Promise<unknown> {
+  return new Promise((ok, chyba) => {
+    if (!okno || okno.isDestroyed()) return chyba(new Error('Okno aplikace není otevřené.'));
+    const id = dalsiDotaz++;
+    const casovac = setTimeout(() => {
+      cekajici.delete(id);
+      chyba(new Error(`Aplikace neodpověděla na „${akce}“ do 120 s.`));
+    }, 120_000);
+    cekajici.set(id, { ok, chyba, casovac });
+    okno.webContents.send('nics:most', { id, akce, argumenty });
+  });
+}
+
+async function nastavZiveMcp() {
+  await zastavMcp?.();
+  zastavMcp = undefined;
+  Object.assign(mcpInfo, { bezi: false, port: undefined, chyba: undefined });
+  const p = sluzby.predvolby;
+  if (p.mcpZivy === false || process.env.NICS_MCP === '0') return;
+  try {
+    const r = await spustZivyMcp({
+      sluzby,
+      most,
+      port: Number(process.env.NICS_MCP_PORT ?? p.mcpPort ?? 5181),
+      snimek: async () => (okno && !okno.isDestroyed() ? (await okno.webContents.capturePage()).toPNG().toString('base64') : undefined),
+      priPozadavku: () => {
+        mcpInfo.posledniPozadavek = Date.now();
+        okno?.webContents.send('nics:mcpAktivita');
+      },
+    });
+    Object.assign(mcpInfo, { bezi: true, port: r.port });
+    zastavMcp = r.zastav;
+  } catch (e) {
+    mcpInfo.chyba = (e as Error).message;
+  }
+}
 let okno: BrowserWindow | undefined;
 
 function vytvorOkno() {
@@ -25,6 +70,42 @@ function vytvorOkno() {
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   okno.loadFile(path.join(DIST, 'rozhrani', 'index.html'));
+  // neuložené změny: rozhraní zavření zablokuje (beforeunload), Electron sám nic neukáže – zeptat se
+  okno.webContents.on('will-prevent-unload', (e) => {
+    if (process.env.NICS_ZAVRIT_BEZ_DOTAZU === '1') {
+      e.preventDefault();
+      return;
+    }
+    const volba = dialog.showMessageBoxSync(okno!, {
+      type: 'question',
+      buttons: ['Zavřít bez uložení', 'Zrušit'],
+      defaultId: 1,
+      cancelId: 1,
+      title: 'Neuložené změny',
+      message: 'Obvod má neuložené změny.',
+      detail: 'Když program zavřeš, změny od posledního uložení se ztratí. Uložit můžeš Ctrl+S.',
+    });
+    if (volba === 0) e.preventDefault();
+  });
+  // bez nativní nabídky: nástroje pro vývojáře (F12, Ctrl+Shift+I) a zvětšení (Ctrl +/−/0)
+  okno.webContents.on('before-input-event', (e, vstup) => {
+    if (vstup.type !== 'keyDown' || !okno) return;
+    const wc = okno.webContents;
+    const ctrl = vstup.control || vstup.meta;
+    if (vstup.key === 'F12' || (ctrl && vstup.shift && vstup.key.toLowerCase() === 'i')) {
+      wc.toggleDevTools();
+      e.preventDefault();
+    } else if (ctrl && (vstup.key === '+' || vstup.key === '=')) {
+      wc.setZoomLevel(wc.getZoomLevel() + 0.5);
+      e.preventDefault();
+    } else if (ctrl && vstup.key === '-') {
+      wc.setZoomLevel(wc.getZoomLevel() - 0.5);
+      e.preventDefault();
+    } else if (ctrl && vstup.key === '0') {
+      wc.setZoomLevel(0);
+      e.preventDefault();
+    }
+  });
   okno.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -32,6 +113,12 @@ function vytvorOkno() {
 }
 
 function menu() {
+  // Windows/Linux: nabídku kreslí samo rozhraní (vlastní lišta v okně). Nativní nabídka by
+  // byla druhá stejná lišta nad ní, proto ji vypneme; klávesové zkratky obsluhuje rozhraní.
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(null);
+    return;
+  }
   const posli = (akce: string) => () => okno?.webContents.send('nics:menu', akce);
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -73,6 +160,20 @@ app.whenReady().then(async () => {
     await fs.writeFile(r.filePath, obsah, 'utf8');
     return r.filePath;
   });
+  ipcMain.on('nics:most-odpoved', (_e, id: number, odp: { ok: boolean; vysledek?: unknown; chyba?: string }) => {
+    const c = cekajici.get(id);
+    if (!c) return;
+    cekajici.delete(id);
+    clearTimeout(c.casovac);
+    if (odp.ok) c.ok(odp.vysledek);
+    else c.chyba(new Error(odp.chyba ?? 'Chyba v aplikaci.'));
+  });
+  ipcMain.handle('nics:mcpInfo', () => ({ ...mcpInfo }));
+  ipcMain.handle('nics:mcpRestart', async () => {
+    await nastavZiveMcp();
+    return { ...mcpInfo };
+  });
+  await nastavZiveMcp();
   menu();
   vytvorOkno();
   app.on('activate', () => {

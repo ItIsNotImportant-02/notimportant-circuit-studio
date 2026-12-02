@@ -266,7 +266,7 @@ export function EditorBloku({ id }: { id: string }) {
             <NahledZapojeni blok={b.blok} vyska={200} />
           </Sekce>
 
-          <Sekce id="porty" hotovo={upl.casti.porty} akce={<button className="btn mal" onClick={() => uprav((x) => x.blok.porty.push({ id: `P${x.blok.porty.length + 1}`, smer: 'vstup', typ: 'analog' }))}>+ port</button>}>
+          <Sekce id="porty" hotovo={upl.casti.porty}>
             <table style={{ width: '100%', fontSize: 12.5 }}>
               <thead>
                 <tr>
@@ -281,10 +281,31 @@ export function EditorBloku({ id }: { id: string }) {
                 {b.blok.porty.map((p, i) => (
                   <tr key={i}>
                     <td>
-                      <Pole hodnota={p.id} sirka={70} onZmena={(h) => uprav((x) => (x.blok.porty[i].id = h))} />
+                      <Pole
+                        hodnota={p.id}
+                        sirka={70}
+                        onZmena={(h) =>
+                          uprav((x) => {
+                            // přejmenování portu = přejmenování součástky „port“ ve schématu
+                            const nove = h.trim().replace(/[^A-Za-z0-9_]/g, '_');
+                            if (!nove || x.blok.porty.some((q, j) => j !== i && q.id === nove)) return;
+                            for (const s of x.blok.vnitrek.soucastky) if (s.typ === 'port' && (s.hodnoty.nazev ?? s.ref) === x.blok.porty[i].id) s.hodnoty.nazev = nove;
+                            x.blok.porty[i].id = nove;
+                          })
+                        }
+                      />
                     </td>
                     <td>
-                      <select className="field" value={p.smer} onChange={(e) => uprav((x) => (x.blok.porty[i].smer = e.target.value as Port['smer']))}>
+                      <select
+                        className="field"
+                        value={p.smer}
+                        onChange={(e) =>
+                          uprav((x) => {
+                            x.blok.porty[i].smer = e.target.value as Port['smer'];
+                            for (const s of x.blok.vnitrek.soucastky) if (s.typ === 'port' && (s.hodnoty.nazev ?? s.ref) === x.blok.porty[i].id) s.hodnoty.smer = e.target.value;
+                          })
+                        }
+                      >
                         {['vstup', 'vystup', 'obousmerny', 'napajeni', 'zem'].map((s) => (
                           <option key={s}>{s}</option>
                         ))}
@@ -300,7 +321,18 @@ export function EditorBloku({ id }: { id: string }) {
                       <Pole hodnota={p.popis ?? ''} mono={false} onZmena={(h) => uprav((x) => (x.blok.porty[i].popis = h || undefined))} />
                     </td>
                     <td>
-                      <button className="btn mal" onClick={() => uprav((x) => x.blok.porty.splice(i, 1))} aria-label="Odebrat port">
+                      <button
+                        className="btn mal"
+                        title="Odebere port i jeho značku ze schématu"
+                        onClick={() =>
+                          uprav((x) => {
+                            const id = x.blok.porty[i].id;
+                            x.blok.vnitrek.soucastky = x.blok.vnitrek.soucastky.filter((s) => !(s.typ === 'port' && (s.hodnoty.nazev ?? s.ref) === id));
+                            x.blok.porty.splice(i, 1);
+                          })
+                        }
+                        aria-label="Odebrat port"
+                      >
                         ×
                       </button>
                     </td>
@@ -309,7 +341,7 @@ export function EditorBloku({ id }: { id: string }) {
               </tbody>
             </table>
             <div className="dim" style={{ fontSize: 11.5, marginTop: 6 }}>
-              Port musí mít v zapojení součástku „port“ se stejným jménem.
+              Porty se berou ze zapojení: každá značka „Port“ ve schématu je jeden port bloku. Nový port přidáš nástrojem Port v editoru zapojení, smazáním značky port zmizí. Jméno a směr můžeš měnit tady i ve schématu (dvojklik na port).
             </div>
           </Sekce>
 

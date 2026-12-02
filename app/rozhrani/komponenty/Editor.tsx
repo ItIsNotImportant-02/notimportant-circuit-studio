@@ -317,7 +317,7 @@ export function Editor() {
       } else if (e.key === 'F8') {
         e.preventDefault();
         st.set({ panelVysledku: !st.panelVysledku });
-      } else if (ctrl && e.key.toLowerCase() === 's') {
+      } else if (ctrl && !e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
         st.uloz();
       } else if (vPoli) return;
@@ -386,7 +386,7 @@ export function Editor() {
           <div className="grp-row">
             <Tb ikona="vyber" popis="Výběr" on={nastroj.typ === 'vyber'} onClick={() => set({ nastroj: { typ: 'vyber' } })} title="Výběr (V)" />
             <Tb ikona="vodic" popis="Vodič" on={nastroj.typ === 'vodic'} onClick={() => set({ nastroj: { typ: 'vodic' } })} test="nastroj-vodic" title="Vodič (W): klikej body, ukonči na pinu nebo dvojklikem" />
-            <Tb ikona="navesti" popis="Návěští" on={nastroj.typ === 'navesti'} onClick={() => set({ nastroj: { typ: 'navesti' } })} title="Jméno uzlu (L)" />
+            <Tb ikona="navesti" popis="Návěští" on={nastroj.typ === 'navesti'} onClick={() => set({ nastroj: { typ: 'navesti' } })} title="Návěští = jméno uzlu (L). Stejné jméno spojí místa i bez vodiče." />
             <Tb ikona="text" popis="Text" on={nastroj.typ === 'text'} onClick={() => set({ nastroj: { typ: 'text' } })} title="Poznámka (T)" />
             <Tb ikona="sonda" popis="Sonda" on={nastroj.typ === 'sonda'} onClick={() => set({ nastroj: { typ: 'sonda' } })} title="Sonda (P): klik na vodič = napětí, na součástku = U, I, P" />
             <Tb ikona="otocit" popis="Otočit" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }))} disabled={!s.vyber.length && nastroj.typ !== 'vlozit' && nastroj.typ !== 'blok'} title="Otočit (R)" />

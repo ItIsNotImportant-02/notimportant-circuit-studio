@@ -2,6 +2,8 @@ import { test, expect, _electron as electron } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 /**
  * Kouřový test desktopové aplikace: spustí Electron (hlavní proces + worker se simulací),
@@ -30,6 +32,71 @@ test('Electron: otevře obvod a nasimuluje ho přes IPC', async () => {
     await expect(okno.getByTestId('uzel-A')).toContainText(/4(,0+)?\s*V/, { timeout: 20_000 });
     expect(chyby).toEqual([]);
   } finally {
+    await aplikace.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('Electron: jedna nabídka (bez nativní lišty) a Claude ovládá aplikaci přes živé MCP', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nics-electron-'));
+  const port = 5287;
+  const exe = process.env.NICS_ELECTRON_EXE;
+  const aplikace = await electron.launch({
+    ...(exe ? { executablePath: exe, args: ['--no-sandbox'] } : { args: ['.', '--no-sandbox'] }),
+    env: { ...process.env, NICS_DATA: path.join(tmp, 'data'), NICS_PROSTOR: path.join(tmp, 'prostor'), NICS_MCP_PORT: String(port), NICS_ZAVRIT_BEZ_DOTAZU: '1' },
+  });
+  const klient = new Client({ name: 'test', version: '1.0.0' });
+  try {
+    const okno = await aplikace.firstWindow();
+    await expect(okno.getByTestId('obvod-dva-delice')).toBeVisible({ timeout: 20_000 });
+    // chyba 6: na Windows/Linuxu žádná nativní nabídka nad vlastní lištou
+    if (process.platform !== 'darwin') expect(await aplikace.evaluate(({ Menu }) => Menu.getApplicationMenu() === null)).toBe(true);
+
+    await klient.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`)));
+    const nastroje = (await klient.listTools()).tools.map((t) => t.name);
+    expect(nastroje).toEqual(expect.arrayContaining(['aplikace_stav', 'aplikace_obvod', 'aplikace_uprav', 'aplikace_simuluj', 'aplikace_snimek', 'seznam_bloku']));
+    const volej = async (jm: string, a: Record<string, unknown> = {}) => {
+      const r = (await klient.callTool({ name: jm, arguments: a })) as { content: Array<{ type: string; text?: string; data?: string }>; isError?: boolean };
+      if (r.isError) throw new Error(r.content.map((c) => c.text).join(' '));
+      return r.content[0];
+    };
+    const json = async (jm: string, a: Record<string, unknown> = {}) => JSON.parse((await volej(jm, a)).text!);
+
+    // Claude otevře obvod – uživatel ho vidí v okně
+    await json('aplikace_otevri', { obvod: 'dva-delice' });
+    await expect(okno.getByTestId('platno')).toBeVisible();
+    expect((await json('aplikace_stav')).dokument.id).toBe('dva-delice');
+
+    // přidá rezistor (bez uložení), objeví se na plátně a v historii Zpět
+    const po = await json('aplikace_uprav', { upravy: [{ op: 'pridej_soucastku', typ: 'rezistor', ref: 'RC1', x: 70, y: 0, hodnoty: { hodnota: '1k' } }] });
+    expect(po.obvod.soucastky.some((s: { ref: string }) => s.ref === 'RC1')).toBe(true);
+    await expect(okno.locator('[data-ref="RC1"]')).toBeAttached();
+    expect((await json('aplikace_stav')).neulozeno).toBe(true);
+    await expect(okno.getByTestId('claude-aktivni')).toBeVisible();
+
+    // nepřipojený rezistor: simulace vrátí srozumitelnou chybu kontroly zapojení
+    const spatne = await json('aplikace_simuluj');
+    expect(spatne.ok).toBe(false);
+    expect(JSON.stringify(spatne.hlaseni)).toContain('RC1');
+
+    // snímek okna
+    const snimek = await volej('aplikace_snimek');
+    expect(snimek.type).toBe('image');
+    expect(snimek.data!.length).toBeGreaterThan(1000);
+
+    // Zpět vrátí Claudovu úpravu
+    await json('aplikace_zpet');
+    await expect(okno.locator('[data-ref="RC1"]')).toHaveCount(0);
+
+    // simulace v aplikaci: stejné výsledky jako tlačítko Spustit
+    const v = await json('aplikace_simuluj');
+    expect(v.napetiUzlu.A).toBeCloseTo(4, 3);
+    await expect(okno.getByTestId('uzel-A')).toContainText(/4(,0+)?\s*V/);
+
+    // chybná úprava nic nezmění a vrátí srozumitelnou chybu
+    await expect(volej('aplikace_uprav', { upravy: [{ op: 'nastav', ref: 'NENI', parametr: 'hodnota', hodnota: '1' }] })).rejects.toThrow(/neexistuje/);
+  } finally {
+    await klient.close().catch(() => undefined);
     await aplikace.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }

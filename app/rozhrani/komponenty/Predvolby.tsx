@@ -2,7 +2,8 @@
  * Předvolby: motivy vzhledu (4 vestavěné + vlastní JSON), písmo, hustota, animace proudu,
  * podklad plátna, autor, ngspice, TME.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { InfoMcp } from '../api';
 import { useStav } from '../stav';
 import type { Predvolby } from '../../sluzby/sluzby';
 
@@ -180,6 +181,7 @@ export function PredvolbyObrazovka() {
         <Radek nazev="Knihovna ngspice" popis={`Prázdné = přibalená nebo systémová. Načteno: ${(st.info?.ngspice as { cesta?: string } | undefined)?.cesta ?? '?'}`}>
           <input className="field" style={{ width: 320 }} defaultValue={p.ngspiceCesta ?? ''} placeholder="např. C:\\ngspice\\bin\\ngspice.dll" onBlur={(e) => zmen({ ngspiceCesta: e.target.value.trim() || undefined })} aria-label="Cesta k ngspice" />
         </Radek>
+        <ClaudeMcp p={p} zmen={zmen} />
         <Radek nazev="TME API" popis="Token a tajemství z účtu TME (Můj účet → API). Ukládá se jen lokálně. Neověřeno proti skutečnému API.">
           <div className="radek">
             <input className="field" placeholder="token" defaultValue={(p as Predvolby & { maTmeToken?: boolean }).maTmeToken ? '••••••' : ''} onBlur={(e) => e.target.value && e.target.value !== '••••••' && zmen({ tmeToken: e.target.value })} aria-label="TME token" />
@@ -196,5 +198,72 @@ export function PredvolbyObrazovka() {
         </div>
       </div>
     </div>
+  );
+}
+
+function Radek({ nazev, popis, children }: { nazev: string; popis?: string; children: React.ReactNode }) {
+  return (
+    <div className="radek" style={{ justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--line)', gap: 16 }}>
+      <div style={{ maxWidth: 520 }}>
+        <div style={{ fontWeight: 600 }}>{nazev}</div>
+        {popis && <div className="muted" style={{ fontSize: 12 }}>{popis}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Živé ovládání aplikace Claudem: zapnutí, port, stav a příkaz pro Claude Code. */
+function ClaudeMcp({ p, zmen }: { p: Predvolby; zmen: (z: Partial<Predvolby>) => void | Promise<void> }) {
+  const [info, setInfo] = useState<InfoMcp>();
+  const nics = window.nics;
+  useEffect(() => {
+    nics?.mcpInfo?.().then(setInfo, () => undefined);
+  }, [nics]);
+  if (!nics?.mcpInfo) {
+    return (
+      <Radek nazev="Claude (živé ovládání)" popis="Jen v desktopové aplikaci.">
+        <span className="dim">—</span>
+      </Radek>
+    );
+  }
+  const port = info?.port ?? p.mcpPort ?? 5181;
+  const prikaz = `claude mcp add --transport http nics-zivy http://127.0.0.1:${port}/mcp`;
+  const restart = async (z: Partial<Predvolby>) => {
+    await zmen(z);
+    setInfo(await nics.mcpRestart?.());
+  };
+  return (
+    <Radek
+      nazev="Claude (živé ovládání)"
+      popis="Claude přes MCP vidí, co máš otevřené (i neuložené), kreslí do schématu, mění hodnoty, spouští simulace a dělá snímky okna. Jeho úpravy jdou vrátit Ctrl+Z. Server poslouchá jen na tomto počítači (127.0.0.1)."
+    >
+      <div className="sloupec" style={{ gap: 6, alignItems: 'flex-end' }} data-testid="mcp-zivy">
+        <div className="radek">
+          <div className="seg">
+            <button className={p.mcpZivy !== false ? 'on' : ''} onClick={() => restart({ mcpZivy: true })}>
+              Zapnuto
+            </button>
+            <button className={p.mcpZivy === false ? 'on' : ''} onClick={() => restart({ mcpZivy: false })}>
+              Vypnuto
+            </button>
+          </div>
+          <input className="field mono" style={{ width: 70 }} defaultValue={String(p.mcpPort ?? 5181)} aria-label="Port MCP" onBlur={(e) => Number(e.target.value) > 0 && Number(e.target.value) !== p.mcpPort && restart({ mcpPort: Number(e.target.value) })} />
+        </div>
+        <span className="mono" style={{ fontSize: 11.5 }}>
+          {info?.bezi ? `běží · http://127.0.0.1:${port}/mcp` : info?.chyba ? `nespuštěno: ${info.chyba}` : 'vypnuto'}
+        </span>
+        {info?.bezi && (
+          <div className="radek">
+            <code className="mono" style={{ fontSize: 11, background: 'var(--panel2)', padding: '2px 6px', userSelect: 'all' }}>
+              {prikaz}
+            </code>
+            <button className="btn mal" onClick={() => navigator.clipboard?.writeText(prikaz)}>
+              Kopírovat
+            </button>
+          </div>
+        )}
+      </div>
+    </Radek>
   );
 }

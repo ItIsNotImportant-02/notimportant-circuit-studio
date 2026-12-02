@@ -1,0 +1,128 @@
+/**
+ * MCP server uvnitř běžící aplikace: Claude vidí a ovládá to, co má Jakub právě otevřené
+ * (neuložené změny, výběr, výsledky), kreslí do schématu, spouští simulace a dělá snímky okna.
+ *
+ * Běží na http://127.0.0.1:<port>/mcp (Streamable HTTP, bez stavu). Jen na tomto počítači:
+ * naslouchá na 127.0.0.1 a odmítá požadavky z prohlížeče (hlavička Origin).
+ * Připojení v Claude Code:  claude mcp add --transport http nics-zivy http://127.0.0.1:5181/mcp
+ */
+import http from 'node:http';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { z } from 'zod';
+import type { Sluzby } from '../sluzby/sluzby';
+import { vytvorServer, INSTRUKCE_SOUBORY } from './nastroje';
+
+export const VYCHOZI_PORT_MCP = 5181;
+
+/** Zavolá akci v rozhraní (renderer) a počká na odpověď. */
+export type Most = (akce: string, argumenty: Record<string, unknown>) => Promise<unknown>;
+
+export interface MoznostiZivehoMcp {
+  sluzby: Sluzby;
+  most: Most;
+  /** snímek okna jako PNG (base64), pokud je okno otevřené */
+  snimek?: () => Promise<string | undefined>;
+  port?: number;
+  /** volá se při každém požadavku Clauda (pro indikaci v aplikaci) */
+  priPozadavku?: () => void;
+}
+
+const INSTRUKCE_ZIVE = `${INSTRUKCE_SOUBORY}
+Živé ovládání: nástroje aplikace_* pracují s tím, co má uživatel právě otevřené v okně programu (i neuložené).
+Nejdřív zavolej aplikace_stav, pak aplikace_obvod. Souřadnice jsou v dílcích mřížky (osa y dolů), vývody
+součástek leží na mřížce; uzly vzniknou z vodičů a návěští (stejné jméno = stejný uzel, GND = zem).
+Po úpravě zkontroluj v aplikace_obvod pole "uzly" u součástek a spusť aplikace_simuluj.
+Každá aplikace_uprav je jeden krok v historii Zpět. Nic neukládej bez požádání (aplikace_uloz).`;
+
+const text = (x: unknown) => ({ content: [{ type: 'text' as const, text: typeof x === 'string' ? x : JSON.stringify(x, null, 2) }] });
+
+const bod = z.object({ x: z.number(), y: z.number() });
+const uprava = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('pridej_soucastku'), typ: z.string().describe('typ součástky, např. rezistor, kondenzator, zdroj_napeti, zem, port, oz…'), ref: z.string().optional(), x: z.number(), y: z.number(), rot: z.number().optional(), zrcadlo: z.boolean().optional(), hodnoty: z.record(z.string(), z.string()).optional() }),
+  z.object({ op: z.literal('nastav'), ref: z.string(), parametr: z.string(), hodnota: z.string() }),
+  z.object({ op: z.literal('prejmenuj'), ref: z.string(), novy: z.string() }),
+  z.object({ op: z.literal('presun'), ref: z.string(), x: z.number(), y: z.number(), rot: z.number().optional(), zrcadlo: z.boolean().optional() }),
+  z.object({ op: z.literal('smaz'), ref: z.string() }),
+  z.object({ op: z.literal('pridej_vodic'), body: z.array(bod).min(2).describe('lomená čára jen vodorovně/svisle') }),
+  z.object({ op: z.literal('smaz_vodic'), id: z.string() }),
+  z.object({ op: z.literal('pridej_navesti'), nazev: z.string(), x: z.number(), y: z.number() }),
+  z.object({ op: z.literal('smaz_navesti'), id: z.string() }),
+  z.object({ op: z.literal('vloz_blok'), id: z.string(), verze: z.union([z.number().int().positive(), z.literal('koncept')]).optional(), ref: z.string().optional(), x: z.number(), y: z.number(), rot: z.number().optional(), parametry: z.record(z.string(), z.string()).optional() }),
+  z.object({ op: z.literal('nastav_analyzy'), analyzy: z.array(z.record(z.string(), z.unknown())) }),
+  z.object({ op: z.literal('nastav_obvod'), nazev: z.string().optional(), popis: z.string().optional(), predmet: z.string().optional() }),
+]);
+
+export async function vytvorZivyServer(m: MoznostiZivehoMcp): Promise<McpServer> {
+  const server = new McpServer({ name: 'nics-zivy', version: '0.1.0' }, { instructions: INSTRUKCE_ZIVE });
+  await vytvorServer(m.sluzby, server);
+  const akce = async (a: string, arg: Record<string, unknown> = {}) => text(await m.most(a, arg));
+
+  server.registerTool('aplikace_stav', { description: 'Co je v aplikaci právě otevřené: obrazovka, obvod/blok, neuložené změny, výběr, nástroj, úroveň modelů, poslední hlášky, seznam obvodů a bloků v prostoru.', inputSchema: {} }, () => akce('stav'));
+  server.registerTool('aplikace_obvod', { description: 'Otevřený obvod tak, jak je teď v editoru (i neuložený): součástky s hodnotami, polohou a uzly na vývodech, bloky, vodiče, návěští, analýzy a souhrn posledního výsledku simulace.', inputSchema: {} }, () => akce('obvod'));
+  server.registerTool(
+    'aplikace_uprav',
+    { description: 'Upraví otevřené schéma (jeden krok Zpět): přidá/přesune/smaže součástky a bloky, nastaví hodnoty, kreslí vodiče a návěští, mění analýzy. Úpravy se provedou všechny, nebo žádná. Vrací nový stav obvodu s uzly.', inputSchema: { upravy: z.array(uprava).min(1) } },
+    ({ upravy }) => akce('uprav', { upravy }),
+  );
+  server.registerTool('aplikace_simuluj', { description: 'Spustí simulaci otevřeného obvodu v aplikaci (jako F5) a vrátí hlášení, napětí uzlů, proudy a přehled analýz. Výsledek uvidí i uživatel.', inputSchema: {} }, () => akce('simuluj'));
+  server.registerTool(
+    'aplikace_otevri',
+    { description: 'Otevře v aplikaci obvod (id), editor bloku (id) nebo obrazovku (domov, katalog, pristroje, predvolby, editor).', inputSchema: { obvod: z.string().optional(), blok: z.string().optional(), obrazovka: z.enum(['domov', 'editor', 'katalog', 'pristroje', 'predvolby']).optional() } },
+    (a) => akce('otevri', a),
+  );
+  server.registerTool('aplikace_uloz', { description: 'Uloží otevřený obvod (nebo zapojení bloku do konceptu) jako Ctrl+S. Jen když o to uživatel požádá.', inputSchema: {} }, () => akce('uloz'));
+  server.registerTool('aplikace_zpet', { description: 'Vrátí poslední úpravu (Ctrl+Z).', inputSchema: {} }, () => akce('zpet'));
+  server.registerTool('aplikace_vpred', { description: 'Znovu provede vrácenou úpravu (Ctrl+Y).', inputSchema: {} }, () => akce('vpred'));
+  server.registerTool('aplikace_vyber', { description: 'Označí prvky ve schématu (uživatel je uvidí zvýrazněné). id: s:REF součástka, b:REF blok, w:ID vodič, n:ID návěští.', inputSchema: { ids: z.array(z.string()) } }, (a) => akce('vyber', a));
+  server.registerTool('aplikace_hlaska', { description: 'Ukáže uživateli krátkou zprávu v aplikaci.', inputSchema: { text: z.string(), druh: z.enum(['info', 'ok', 'chyba']).optional() } }, (a) => akce('hlaska', a));
+  server.registerTool('aplikace_snimek', { description: 'Snímek okna aplikace (PNG) – co uživatel právě vidí.', inputSchema: {} }, async () => {
+    const png = await m.snimek?.();
+    if (!png) return text('Okno aplikace není k dispozici.');
+    return { content: [{ type: 'image' as const, data: png, mimeType: 'image/png' }] };
+  });
+  return server;
+}
+
+/** Spustí HTTP server s MCP. Vrátí funkci pro zastavení. */
+export async function spustZivyMcp(m: MoznostiZivehoMcp): Promise<{ port: number; zastav: () => Promise<void> }> {
+  const port = m.port ?? VYCHOZI_PORT_MCP;
+  const srv = http.createServer(async (req, res) => {
+    try {
+      // ochrana proti stránkám v prohlížeči (DNS rebinding, CSRF): klient MCP Origin neposílá
+      if (req.headers.origin) {
+        res.writeHead(403).end('Origin není povolen.');
+        return;
+      }
+      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+      if (url.pathname !== '/mcp') {
+        res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('NotImportant Circuit Studio – MCP je na /mcp');
+        return;
+      }
+      if (req.method !== 'POST') {
+        res.writeHead(405, { allow: 'POST' }).end();
+        return;
+      }
+      m.priPozadavku?.();
+      const server = await vytvorZivyServer(m);
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+      res.on('close', () => {
+        void transport.close();
+        void server.close();
+      });
+      await server.connect(transport);
+      await transport.handleRequest(req, res);
+    } catch (e) {
+      if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' }).end(String((e as Error).message ?? e));
+    }
+  });
+  await new Promise<void>((ok, chyba) => {
+    srv.once('error', chyba);
+    srv.listen(port, '127.0.0.1', () => ok());
+  });
+  const adresa = srv.address();
+  return {
+    port: typeof adresa === 'object' && adresa ? adresa.port : port,
+    zastav: () => new Promise<void>((ok) => srv.close(() => ok())),
+  };
+}

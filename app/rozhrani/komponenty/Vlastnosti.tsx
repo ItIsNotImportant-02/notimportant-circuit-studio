@@ -92,12 +92,20 @@ function SoucastkaPanel({ refId, el }: { refId: string; el?: Elektrika }) {
     return <div className="err">Neznámý typ {s.typ}</div>;
   }
   const u = s.uroven ?? uroven;
-  const nastav = (id: string, h: string, bezHistorie = false) =>
+  const nastav = (id: string, h: string, bezHistorie = false) => {
+    let novyRef: string | undefined;
     zmen((o) => {
       const x = o.soucastky.find((y) => y.ref === refId)!;
       x.hodnoty[id] = h;
+      // port má jen jedno jméno: označení se drží stejné jako jméno portu (pokud je volné)
+      if (x.typ === 'port' && id === 'nazev') {
+        const n = h.trim();
+        if (n && n !== x.ref && !o.soucastky.some((y) => y.ref === n) && !o.bloky.some((y) => y.ref === n)) x.ref = novyRef = n;
+      }
       return o;
     }, bezHistorie);
+    if (novyRef) set({ vyber: [`s:${novyRef}`] });
+  };
   const U = (i: number) => (s.piny[i] === '0' ? 0 : el?.napeti[s.piny[i]]);
   const napeti = s.piny.length >= 2 && U(0) !== undefined && U(1) !== undefined ? U(0)! - U(1)! : undefined;
   const proud = el?.proudy[s.ref];
@@ -135,7 +143,7 @@ function SoucastkaPanel({ refId, el }: { refId: string; el?: Elektrika }) {
       <div className="scroll" style={{ flex: 1, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div className="sloupec">
           <div className="lbl">Parametry</div>
-          <div className="radek">
+          {s.typ !== 'port' && s.typ !== 'zem' && (<div className="radek">
             <label className="mono" style={{ width: 70, fontSize: 12 }}>
               Označení
             </label>
@@ -149,7 +157,7 @@ function SoucastkaPanel({ refId, el }: { refId: string; el?: Elektrika }) {
                 set({ vyber: [`s:${n}`] });
               }}
             />
-          </div>
+          </div>)}
           {parametry.map((p) => (
             <div key={p.id} className="radek" title={p.popis}>
               <label className="mono" style={{ width: 70, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

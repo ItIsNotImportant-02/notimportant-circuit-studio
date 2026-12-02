@@ -136,7 +136,7 @@ export function Schema({ obvod, site, elektrika, vyber = [], rozbalene = [], def
             {vybran && <rect x={o.x1 * G} y={o.y1 * G} width={(o.x2 - o.x1) * G} height={(o.y2 - o.y1) * G} fill="none" style={{ stroke: 'var(--accent)' }} strokeDasharray="4 3" strokeWidth={1.2} rx={2} />}
             <rect x={o.x1 * G} y={o.y1 * G} width={(o.x2 - o.x1) * G} height={(o.y2 - o.y1) * G} fill="transparent" className="zasah" />
             <g transform={`translate(${u.x * G},${u.y * G}) rotate(${rotace(u.rot)}) scale(${u.zrcadlo ? -1 : 1},1)`}>
-              <Znacka typ={s.typ} hodnoty={s.hodnoty} />
+              <Znacka typ={s.typ} hodnoty={s.hodnoty} orientace={{ rot: rotace(u.rot), zrcadlo: u.zrcadlo }} />
             </g>
             {s.typ !== 'zem' && s.typ !== 'port' && (
               <text x={tx} y={ty} textAnchor={vodorovnaZnacka ? 'middle' : 'start'} fontFamily="var(--font-mono)" fontSize={11}>
@@ -185,12 +185,14 @@ export function Schema({ obvod, site, elektrika, vyber = [], rozbalene = [], def
         const sirka = n.nazev.length * 7 + 10;
         return (
           <g key={n.id} data-navesti={n.id} className="prvek">
-            <path d={`M${n.bod.x * G} ${n.bod.y * G}l5 -8h${sirka}v-14h${-sirka}l-5 8z`} transform={`translate(0,7)`} style={{ fill: 'var(--panel2)', stroke: vybran ? 'var(--accent)' : barvaNapeti(v, vmax) }} strokeWidth={vybran ? 2 : 1.2} className="zasah" />
-            <text x={n.bod.x * G + 9} y={n.bod.y * G - 3} className="t" fontFamily="var(--font-mono)" fontSize={11} fontWeight={600}>
+            {/* špička vlaječky leží přesně v bodě uzlu, tečka ukazuje místo připojení */}
+            <path d={`M${n.bod.x * G} ${n.bod.y * G}l6 -5h${sirka}v-14h${-sirka}v5z`} style={{ fill: 'var(--panel2)', stroke: vybran ? 'var(--accent)' : barvaNapeti(v, vmax) }} strokeWidth={vybran ? 2 : 1.2} strokeLinejoin="round" className="zasah" />
+            <circle cx={n.bod.x * G} cy={n.bod.y * G} r={2.6} style={{ fill: barvaNapeti(v, vmax) }} />
+            <text x={n.bod.x * G + 10} y={n.bod.y * G - 8.5} className="t" fontFamily="var(--font-mono)" fontSize={11} fontWeight={600}>
               {n.nazev}
             </text>
             {!vnoreny && v !== undefined && Number.isFinite(v) && (
-              <text x={n.bod.x * G + sirka + 10} y={n.bod.y * G - 3} className="m" fontFamily="var(--font-mono)" fontSize={10.5}>
+              <text x={n.bod.x * G + sirka + 12} y={n.bod.y * G - 8.5} className="m" fontFamily="var(--font-mono)" fontSize={10.5}>
                 {formatujHodnotu(v, 'V', { cislic: 4 })}
               </text>
             )}
@@ -379,6 +381,9 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
   const [vodic, setVodic] = useState<Bod[]>();
   const [rotDuchu, setRotDuchu] = useState<Otoceni>(0);
   const [dotaz, setDotaz] = useState<{ titulek: string; bod: Bod; druh: 'navesti' | 'text' }>();
+  /** dvojklik: přejmenování / úprava hlavní hodnoty prvku (s:ref, n:id, t:id) */
+  const [prejmenovat, setPrejmenovat] = useState<string>();
+  const stiskVodice = useRef<Bod | undefined>(undefined);
   const [sonda, setSonda] = useState<{ bod: Bod; text: string[] }>();
 
   const vsechnyRozbalene = pohled === 'soucastky' ? obvod.bloky.map((b) => b.ref) : rozbalene;
@@ -436,6 +441,9 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
       } else if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey) {
         if (nastroj.typ === 'vlozit' || nastroj.typ === 'blok') setRotDuchu((r) => (((r + 90) % 360) as Otoceni));
         else otocVyber(1);
+      } else if (e.key === 'Enter' && vodic) {
+        if (vodic.length >= 2) dokonciVodic(vodic);
+        setVodic(undefined);
       } else if ((e.key === 'Backspace' || e.key === 'Delete') && vodic) {
         setVodic(vodic.length > 1 ? vodic.slice(0, -1) : undefined);
       }
@@ -471,9 +479,49 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
     return false;
   }
 
+  /** Vývod součástky nebo bloku blízko přesné polohy kurzoru (do 0,4 dílku). */
+  function pinUBodu(p: Bod): Bod | undefined {
+    const blizko = (q: Bod) => Math.abs(q.x - p.x) < 0.4 && Math.abs(q.y - p.y) < 0.4;
+    for (const s of obvod.soucastky) for (const q of polohyPinuSoucastky(s)) if (blizko(q)) return q;
+    for (const b of obvod.bloky) {
+      const d = defBloku(b);
+      if (d) for (const q of polohyPinuBloku(b, d)) if (blizko(q)) return q;
+    }
+    return undefined;
+  }
+
+  /**
+   * Kreslení vodiče: první klik začne, další kliky dělají rohy. Konec: klik na vývod nebo jiný
+   * vodič (vznikne spoj), dvojklik nebo druhý klik na stejné místo (konec ve volném bodě), Enter.
+   */
+  function klikVodice(bod: Bod, dvoj: boolean) {
+    if (!vodic) {
+      setVodic([bod]);
+      return;
+    }
+    const posl = vodic[vodic.length - 1];
+    const stejne = posl.x === bod.x && posl.y === bod.y;
+    const nove = [...vodic.slice(0, -1), ...pravouhlaTrasa(posl, bod)];
+    if (dvoj || (stejne && vodic.length >= 2) || (!stejne && jeKoncovyBod(bod))) {
+      dokonciVodic(nove);
+      setVodic(undefined);
+    } else setVodic(zjednodus(nove));
+  }
+
   function dokonciVodic(body: Bod[]) {
     const b = zjednodus(body);
     if (b.length < 2) return;
+    // úsek celý ležící na už nakresleném vodiči nic nového nespojí – nekreslit ho dvakrát
+    const naVodici = (a: Bod, c: Bod) =>
+      (obvod.kresba?.vodice ?? []).some((w) =>
+        w.body.slice(1).some((q, i) => {
+          const p = w.body[i];
+          if (p.x === q.x && a.x === p.x && c.x === p.x) return Math.min(a.y, c.y) >= Math.min(p.y, q.y) && Math.max(a.y, c.y) <= Math.max(p.y, q.y);
+          if (p.y === q.y && a.y === p.y && c.y === p.y) return Math.min(a.x, c.x) >= Math.min(p.x, q.x) && Math.max(a.x, c.x) <= Math.max(p.x, q.x);
+          return false;
+        }),
+      );
+    if (b.slice(1).every((q, i) => naVodici(b[i], q))) return;
     zmen((o) => {
       const id = `w${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
       o.kresba = o.kresba ?? { vodice: [], navesti: [] };
@@ -489,7 +537,7 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
       zmen((o) => {
         refNovy = dalsiRef(typ, [...o.soucastky.map((s) => s.ref), ...o.bloky.map((b) => b.ref)]);
         const hodnoty = vychoziHodnoty(typ);
-        if (typ === 'port') hodnoty.nazev = `P${o.soucastky.filter((s) => s.typ === 'port').length + 1}`;
+        if (typ === 'port') hodnoty.nazev = refNovy; // jméno = označení, obojí jedinečné
         o.soucastky.push({ ref: refNovy, typ, hodnoty, piny: [], umisteni: { x: bod.x, y: bod.y, rot: rotDuchu } });
         return o;
       });
@@ -546,18 +594,19 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
       vloz(bod);
       return;
     }
-    if (nastroj.typ === 'vodic') {
-      if (!vodic) {
-        setVodic([bod]);
+    if (nastroj.typ === 'vodic' || vodic) {
+      klikVodice(bod, e.detail >= 2);
+      stiskVodice.current = bod;
+      return;
+    }
+    // ve výběru: stisk přímo na vývodu začne kreslit vodič (tažením nebo dalšími kliky)
+    if (nastroj.typ === 'vyber' && !e.shiftKey) {
+      const pin = pinUBodu(naMrizku(e.clientX, e.clientY, true));
+      if (pin) {
+        setVodic([pin]);
+        stiskVodice.current = pin;
         return;
       }
-      const posl = vodic[vodic.length - 1];
-      const nove = [...vodic.slice(0, -1), ...pravouhlaTrasa(posl, bod)];
-      if (e.detail >= 2 || (jeKoncovyBod(bod) && vodic.length >= 1 && !(posl.x === bod.x && posl.y === bod.y))) {
-        dokonciVodic(nove);
-        setVodic(undefined);
-      } else setVodic(zjednodus(nove));
-      return;
     }
     if (nastroj.typ === 'navesti' || nastroj.typ === 'text') {
       setDotaz({ titulek: nastroj.typ === 'navesti' ? 'Jméno uzlu (návěští)' : 'Text poznámky', bod, druh: nastroj.typ });
@@ -604,6 +653,13 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
   };
 
   const mysNahoru = (e: React.PointerEvent) => {
+    // tažení při kreslení vodiče: puštění jinde než stisk = další klik (roh nebo konec)
+    const stisk = stiskVodice.current;
+    stiskVodice.current = undefined;
+    if (vodic && stisk && e.button === 0) {
+      const bod = naMrizku(e.clientX, e.clientY);
+      if (bod.x !== stisk.x || bod.y !== stisk.y) klikVodice(bod, false);
+    }
     if (tah?.typ === 'presun' && tah.posunuto) {
       // zápis do historie: vrátit původní a provést změnu přes zmen()
       const konecny = useStav.getState().obvod!;
@@ -638,7 +694,12 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
   };
 
   const dvojklik = (e: React.MouseEvent) => {
-    const id = vybraneId(e.target as Element);
+    // cíl podle polohy: při zachycení ukazatele (tažení) je e.target celé plátno
+    const id = vybraneId(document.elementFromPoint(e.clientX, e.clientY) ?? (e.target as Element));
+    if (id?.startsWith('s:') || id?.startsWith('n:') || id?.startsWith('t:')) {
+      setPrejmenovat(id);
+      return;
+    }
     if (id?.startsWith('b:')) {
       const r = id.slice(2);
       set({ rozbalene: rozbalene.includes(r) ? rozbalene.filter((x) => x !== r) : [...rozbalene, r] });
@@ -666,7 +727,7 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
           {nastroj.typ === 'vodic' && kurzor && <circle cx={kurzor.x * G} cy={kurzor.y * G} r={4} fill="none" style={{ stroke: 'var(--accent)' }} />}
           {duch && nastroj.typ === 'vlozit' && (
             <g opacity={0.55} transform={`translate(${kurzor.x * G},${kurzor.y * G}) rotate(${rotDuchu})`} pointerEvents="none">
-              <Znacka typ={nastroj.soucastka} hodnoty={vychoziHodnoty(nastroj.soucastka)} />
+              <Znacka typ={nastroj.soucastka} hodnoty={vychoziHodnoty(nastroj.soucastka)} orientace={{ rot: rotDuchu }} />
             </g>
           )}
           {duch && nastroj.typ === 'blok' && defDucha && (
@@ -690,7 +751,7 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
       {dotaz && (
         <Dialog
           titulek={dotaz.titulek}
-          pole={[{ id: 'text', popis: dotaz.druh === 'navesti' ? 'Jméno' : 'Text', vychozi: '' }]}
+          pole={[{ id: 'text', popis: dotaz.druh === 'navesti' ? 'Jméno' : 'Text', vychozi: '', napoveda: dotaz.druh === 'navesti' ? 'Návěští pojmenuje uzel, na kterém leží (špička musí být na vodiči nebo vývodu). Všechna místa se stejným jménem jsou spojená, i bez nakresleného vodiče. GND nebo 0 = zem.' : undefined }]}
           onZrusit={() => setDotaz(undefined)}
           onOk={(h) => {
             const t = h.text.trim();
@@ -707,6 +768,84 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
           }}
         />
       )}
+      {(vodic || nastroj.typ === 'vodic') && (
+        <div className="mono" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 4, padding: '3px 8px', fontSize: 11, color: 'var(--muted)', pointerEvents: 'none' }} data-testid="napoveda-vodice">
+          {vodic ? 'klik = roh · klik na vývod nebo vodič = spoj · dvojklik / Enter = konec tady · Esc = zrušit' : 'klikni na začátek vodiče (vývod, vodič nebo volné místo)'}
+        </div>
+      )}
+      {prejmenovat && <DialogPrejmenovani id={prejmenovat} obvod={obvod} onKonec={() => setPrejmenovat(undefined)} />}
     </div>
+  );
+}
+
+/** Dvojklik na prvek schématu: přejmenování (port, návěští, text) nebo označení a hodnota součástky. */
+function DialogPrejmenovani({ id, obvod, onKonec }: { id: string; obvod: Obvod; onKonec: () => void }) {
+  const zmen = useStav((s) => s.zmen);
+  const set = useStav((s) => s.set);
+  const druh = id.slice(0, 2);
+  const klic = id.slice(2);
+  if (druh === 'n:' || druh === 't:') {
+    const navesti = druh === 'n:';
+    const prvek = navesti ? obvod.kresba?.navesti.find((n) => n.id === klic) : obvod.kresba?.texty?.find((t) => t.id === klic);
+    if (!prvek) return null;
+    const puvodni = navesti ? (prvek as { nazev: string }).nazev : (prvek as { text: string }).text;
+    return (
+      <Dialog
+        titulek={navesti ? 'Přejmenovat návěští' : 'Upravit text'}
+        pole={[{ id: 't', popis: navesti ? 'Jméno uzlu' : 'Text', vychozi: puvodni }]}
+        onZrusit={onKonec}
+        onOk={(h) => {
+          const t = h.t.trim();
+          if (t && t !== puvodni)
+            zmen((o) => {
+              if (navesti) o.kresba!.navesti.find((n) => n.id === klic)!.nazev = t;
+              else o.kresba!.texty!.find((x) => x.id === klic)!.text = t;
+              return o;
+            });
+          onKonec();
+        }}
+      />
+    );
+  }
+  const s = obvod.soucastky.find((x) => x.ref === klic);
+  if (!s) return null;
+  const d = definice(s.typ);
+  if (s.typ === 'zem') return null;
+  const jePort = s.typ === 'port';
+  const hlavni = d.hlavni ? d.parametry.find((p) => p.id === d.hlavni) : undefined;
+  const pole = jePort
+    ? [
+        { id: 'nazev', popis: 'Jméno portu', vychozi: s.hodnoty.nazev ?? s.ref },
+        { id: 'smer', popis: 'Směr', vychozi: s.hodnoty.smer ?? 'vstup', volby: ['vstup', 'vystup', 'obousmerny', 'napajeni', 'zem'].map((v) => ({ hodnota: v, popis: v })) },
+      ]
+    : [{ id: 'ref', popis: 'Označení', vychozi: s.ref }, ...(hlavni ? [{ id: 'hodnota', popis: hlavni.nazev, vychozi: s.hodnoty[hlavni.id] ?? hlavni.vychozi }] : [])];
+  const obsazene = (n: string) => n !== s.ref && (obvod.soucastky.some((y) => y.ref === n) || obvod.bloky.some((y) => y.ref === n));
+  return (
+    <Dialog
+      titulek={jePort ? 'Port' : `${d.nazev} ${s.ref}`}
+      pole={pole}
+      onZrusit={onKonec}
+      onOk={(h) => {
+        let novyRef = s.ref;
+        zmen((o) => {
+          const x = o.soucastky.find((y) => y.ref === s.ref)!;
+          if (jePort) {
+            const n = h.nazev.trim();
+            if (n) {
+              x.hodnoty.nazev = n;
+              if (!obsazene(n)) x.ref = novyRef = n;
+            }
+            x.hodnoty.smer = h.smer;
+          } else {
+            const n = h.ref.trim();
+            if (n && !obsazene(n)) x.ref = novyRef = n;
+            if (hlavni && h.hodnota.trim()) x.hodnoty[hlavni.id] = h.hodnota.trim();
+          }
+          return o;
+        });
+        set({ vyber: [`s:${novyRef}`] });
+        onKonec();
+      }}
+    />
   );
 }

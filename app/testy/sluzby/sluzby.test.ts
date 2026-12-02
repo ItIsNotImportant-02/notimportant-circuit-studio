@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { Sluzby } from '../../sluzby/sluzby';
-import { vytvorServer } from '../../mcp/server';
+import { vytvorServer } from '../../mcp/nastroje';
 import { najdiAnalyzu, napetiPracovnihoBodu, napetiUzlu, modul, mezniKmitocet } from '../../jadro/vysledky';
 import { sim } from '../sim';
 

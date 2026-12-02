@@ -8,7 +8,7 @@ import path from 'node:path';
 import { PracovniProstor, type Knihovna } from '../jadro/prostor';
 import { DiskoveSoubory } from './soubory-node';
 import { simulujObvod, rozmitej, porovnejUrovne, monteCarlo, kontrolaMeznichHodnot, type Simulator, type KontextKnihovny, type VysledekObvodu } from '../jadro/simulace';
-import { testujBlok, vypoctiVzorce, zmerBlok, testovaciObvod, kontrolaBloku, rozdilBloku, blokZVyberu, uplnost, hodnotyParametru, type VysledekTestu, type Navrh, type Pozadavek } from '../jadro/bloky';
+import { testujBlok, vypoctiVzorce, zmerBlok, testovaciObvod, kontrolaBloku, synchronizujPorty, rozdilBloku, blokZVyberu, uplnost, hodnotyParametru, type VysledekTestu, type Navrh, type Pozadavek } from '../jadro/bloky';
 import { vytvorKatalog, filtrujKatalog, nabidkaZOdkazuGME, type Dil, type FiltrKatalogu } from '../jadro/katalog';
 import { zplostiObvod, seznamSoucastek, bomCSV, kicadNetlist, chybejiciProKiCad, celkovaCena } from '../jadro/export';
 import { generujNetlist } from '../jadro/netlist';
@@ -32,6 +32,9 @@ export interface Predvolby {
   pismo: number;
   podklad: 'milimetrovy' | 'tecky' | 'prazdny';
   autor: string;
+  /** živé ovládání aplikace Claudem přes MCP (http://127.0.0.1:port/mcp) */
+  mcpZivy: boolean;
+  mcpPort: number;
 }
 
 export const VYCHOZI_PREDVOLBY: Predvolby = {
@@ -42,6 +45,8 @@ export const VYCHOZI_PREDVOLBY: Predvolby = {
   pismo: 13,
   podklad: 'milimetrovy',
   autor: 'Jakub',
+  mcpZivy: true,
+  mcpPort: 5181,
 };
 
 export interface MoznostiSluzeb {
@@ -213,6 +218,8 @@ export class Sluzby {
 
   async nactiBalik(id: string, verze: OdkazNaBlok['verze']): Promise<BalikBloku> {
     const b = await this.p().nactiBalik(id, verze);
+    // koncept: rozhraní vždy podle zapojení (porty nakreslené ve schématu)
+    if (verze === 'koncept') b.blok.porty = synchronizujPorty(b.blok).porty;
     if (this.predvolby.posledniBlok !== id) await this.ulozPredvolby({ posledniBlok: id });
     return b;
   }
@@ -236,11 +243,12 @@ export class Sluzby {
     return b;
   }
 
-  async ulozKoncept(b: BalikBloku, popis?: string): Promise<{ hlaseni: ReturnType<typeof kontrolaBloku>; uplnost: ReturnType<typeof uplnost> }> {
+  async ulozKoncept(b: BalikBloku, popis?: string): Promise<{ hlaseni: ReturnType<typeof kontrolaBloku>; uplnost: ReturnType<typeof uplnost>; porty: BalikBloku['blok']['porty'] }> {
+    b = { ...b, blok: { ...b.blok, porty: synchronizujPorty(b.blok).porty } };
     await this.p().ulozKoncept(b, popis);
     this.zneplatni();
     const kn = await this.knihovna();
-    return { hlaseni: kontrolaBloku(b.blok, kn.blok), uplnost: uplnost(b) };
+    return { hlaseni: kontrolaBloku(b.blok, kn.blok), uplnost: uplnost(b), porty: b.blok.porty };
   }
 
   async testujBlok(id: string, verze: OdkazNaBlok['verze']): Promise<VysledekTestu[]> {

@@ -2,7 +2,7 @@
  * Bloky: výpočet vzorců, úplnost, testy proti simulaci, návrhy od Clauda, verze a rozdíly.
  */
 import { create, all } from 'mathjs';
-import type { BalikBloku, Blok, Hlaseni, InstanceBloku, Mereni, Obvod, OdkazNaBlok, Soucastka, TestBloku } from './model';
+import type { BalikBloku, Blok, Hlaseni, InstanceBloku, Mereni, Obvod, OdkazNaBlok, Port, SmerPortu, Soucastka, TestBloku } from './model';
 import { parsujHodnotu, zkusParsovat } from './jednotky';
 import { simulujObvod, type KontextKnihovny, type Simulator } from './simulace';
 import { modul, fazeStupne, mezniKmitocet, najdiAnalyzu, napetiUzlu } from './vysledky';
@@ -257,9 +257,45 @@ export async function testujBlok(balik: BalikBloku, sim: Simulator, k: KontextKn
   return out;
 }
 
+/**
+ * Rozhraní bloku (porty) odvozené ze zapojení: každá součástka „port“ ve schématu je jeden port,
+ * jeho jméno a směr se berou ze součástky. Zapojení je jediný zdroj pravdy, rozhraní se jen dopočítá.
+ *
+ * - Port, který ve schématu zůstal, si drží pořadí, typ a popis.
+ * - Přejmenovaný port (staré jméno ve schématu chybí, objevilo se nové) převezme místo
+ *   starého, aby obvody používající blok měly vývody ve stejném pořadí.
+ * - Port bez součástky ve schématu zmizí.
+ * Blok bez jediné součástky „port“ (starší formát) se nemění.
+ */
+export function synchronizujPorty(blok: Blok): { porty: Port[]; zmeneno: boolean } {
+  const ve = blok.vnitrek.soucastky.filter((s) => s.typ === 'port');
+  if (!ve.length) return { porty: blok.porty, zmeneno: false };
+  const jmeno = (s: Soucastka) => (s.hodnoty.nazev ?? s.ref).trim().replace(/[^A-Za-z0-9_]/g, '_') || s.ref;
+  // směr ze součástky, jen když je výslovně nastavený; jinak zůstane původní (zem pro GND)
+  const smerSouc = (s: Soucastka): SmerPortu | undefined => (['vstup', 'vystup', 'obousmerny', 'napajeni', 'zem'].includes(s.hodnoty.smer) ? (s.hodnoty.smer as SmerPortu) : undefined);
+  const zeSchematu: Array<{ id: string; smer?: SmerPortu }> = [];
+  for (const s of ve) {
+    const id = jmeno(s);
+    if (!zeSchematu.some((x) => x.id === id)) zeSchematu.push({ id, smer: smerSouc(s) });
+  }
+  const nova = zeSchematu.filter((x) => !blok.porty.some((p) => p.id === x.id));
+  const porty: Port[] = [];
+  for (const p of blok.porty) {
+    const zustal = zeSchematu.find((x) => x.id === p.id);
+    if (zustal) porty.push({ ...p, smer: zustal.smer ?? p.smer });
+    else {
+      const prejmenovany = nova.shift();
+      if (prejmenovany) porty.push({ ...p, id: prejmenovany.id, smer: prejmenovany.smer ?? p.smer });
+    }
+  }
+  for (const x of nova) porty.push({ id: x.id, smer: x.smer ?? (/^(GND|0|ZEM)$/i.test(x.id) ? 'zem' : 'vstup'), typ: 'analog' });
+  const zmeneno = JSON.stringify(porty) !== JSON.stringify(blok.porty);
+  return { porty, zmeneno };
+}
+
 /** ERC uvnitř bloku (porty se považují za připojené zvenku). */
 export function kontrolaBloku(blok: Blok, bloky?: (o: OdkazNaBlok) => Blok | undefined): Hlaseni[] {
-  const h = kontrolaERC(blok.vnitrek, { bloky, vBloku: { porty: blok.porty.map((p) => p.id) } });
+  const h = kontrolaERC(blok.vnitrek, { bloky, vBloku: { porty: synchronizujPorty(blok).porty.map((p) => p.id) } });
   const ids = new Set<string>();
   for (const p of blok.porty) {
     if (ids.has(p.id)) h.push({ uroven: 'chyba', kod: 'duplicitni-port', zprava: `Port ${p.id} je v bloku dvakrát.` });

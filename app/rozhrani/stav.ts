@@ -67,6 +67,8 @@ interface Stav {
   cas?: number;
   panelVysledku: boolean;
   zalozka: 'op' | 'grafy' | 'prubehy' | 'netlist' | 'zpravy';
+  /** otevřený dialog z nabídky Soubor */
+  souborDialog: '' | 'novyObvod' | 'novyBlok' | 'otevrit' | 'ulozitJako' | 'prostor';
   zoom: number;
   posun: { x: number; y: number };
 
@@ -119,6 +121,7 @@ export const useStav = create<Stav>((set, get) => ({
   pocitam: false,
   panelVysledku: true,
   zalozka: 'op',
+  souborDialog: '',
   zoom: 1,
   posun: { x: 0, y: 0 },
   set: (c) => set(c),
@@ -220,6 +223,7 @@ export const useStav = create<Stav>((set, get) => ({
         const b = structuredClone(dokument.balik);
         b.blok.vnitrek = { soucastky: obvod.soucastky, bloky: obvod.bloky, kresba: obvod.kresba };
         const r = await api.ulozKoncept(b, 'úprava zapojení');
+        b.blok.porty = r.porty;
         set({ dokument: { druh: 'blok', balik: b }, neulozeno: false });
         const chyby = r.hlaseni.filter((h) => h.uroven === 'chyba');
         get().hlaska(chyby.length ? `Koncept uložen, ale má chyby: ${chyby.map((h) => h.zprava).join(' ')}` : 'Zapojení bloku uloženo do konceptu.', chyby.length ? 'chyba' : 'ok');

@@ -12,6 +12,7 @@ import { Katalog } from './komponenty/Katalog';
 import { Pristroje } from './komponenty/Pristroje';
 import { PredvolbyObrazovka } from './komponenty/Predvolby';
 import { Dialog } from './komponenty/Dialog';
+import { SouborDialogy } from './komponenty/SouborDialogy';
 
 export const NAZEV = 'NotImportant Circuit Studio';
 
@@ -52,8 +53,15 @@ function Nabidka() {
   const vEditoru = st.obrazovka.typ === 'editor' && !!st.obvod;
   const menu: Record<string, Polozka[]> = {
     Soubor: [
-      { popis: 'Domů', zkratka: 'Ctrl H', akce: () => st.navigace({ typ: 'domov' }) },
+      { popis: 'Nový obvod…', zkratka: 'Ctrl N', akce: () => st.set({ souborDialog: 'novyObvod' }), zakazano: !st.prehled },
+      { popis: 'Nový blok…', akce: () => st.set({ souborDialog: 'novyBlok' }), zakazano: !st.prehled },
+      { popis: 'Otevřít…', zkratka: 'Ctrl O', akce: () => st.set({ souborDialog: 'otevrit' }), zakazano: !st.prehled },
+      'cara',
       { popis: 'Uložit', zkratka: 'Ctrl S', akce: () => st.uloz(), zakazano: !vEditoru },
+      { popis: 'Uložit jako…', zkratka: 'Ctrl Shift S', akce: () => st.set({ souborDialog: 'ulozitJako' }), zakazano: !vEditoru || st.dokument.druh !== 'obvod' },
+      'cara',
+      { popis: 'Pracovní prostor…', akce: () => st.set({ souborDialog: 'prostor' }) },
+      { popis: 'Domů (přehled prostoru)', zkratka: 'Ctrl H', akce: () => st.navigace({ typ: 'domov' }) },
       'cara',
       { popis: 'Export BOM (CSV)…', akce: () => exportuj('bom'), zakazano: !st.obvod },
       { popis: 'Export netlistu pro KiCad…', akce: () => exportuj('kicad'), zakazano: !st.obvod },
@@ -148,6 +156,23 @@ function Nabidka() {
   );
 }
 
+/** Indikace, že Claude právě ovládá aplikaci přes MCP (požadavek v poslední minutě). */
+function ClaudeAktivni() {
+  const [posledni, setPosledni] = useState(0);
+  const [, setTik] = useState(0);
+  useEffect(() => {
+    window.nics?.priMcpAktivite?.(() => setPosledni(Date.now()));
+    const t = setInterval(() => setTik((x) => x + 1), 10_000);
+    return () => clearInterval(t);
+  }, []);
+  if (!posledni || Date.now() - posledni > 60_000) return null;
+  return (
+    <span className="stitek claude" style={{ marginLeft: 10 }} title="Claude ovládá aplikaci přes MCP. Jeho úpravy vrátíš Ctrl+Z." data-testid="claude-aktivni">
+      Claude připojen
+    </span>
+  );
+}
+
 export function Aplikace() {
   const st = useStav();
   const [chyba, setChyba] = useState<string>();
@@ -172,6 +197,19 @@ export function Aplikace() {
       } else if (ctrl && e.key.toLowerCase() === 'h') {
         e.preventDefault();
         useStav.getState().navigace({ typ: 'domov' });
+      } else if (ctrl && !e.shiftKey && e.key.toLowerCase() === 'n' && useStav.getState().prehled) {
+        e.preventDefault();
+        useStav.getState().set({ souborDialog: 'novyObvod' });
+      } else if (ctrl && !e.shiftKey && e.key.toLowerCase() === 'o' && useStav.getState().prehled) {
+        e.preventDefault();
+        useStav.getState().set({ souborDialog: 'otevrit' });
+      } else if (ctrl && e.shiftKey && e.key.toLowerCase() === 's') {
+        const s = useStav.getState();
+        if (s.obvod && s.dokument.druh === 'obvod') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          s.set({ souborDialog: 'ulozitJako' });
+        }
       }
     };
     window.addEventListener('keydown', klavesa);
@@ -209,6 +247,7 @@ export function Aplikace() {
         <div className="mono" style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--muted)' }} data-testid="stav-dokumentu">
           {titulekDok}
         </div>
+        <ClaudeAktivni />
       </div>
       {chyba && (
         <div className="box-err" style={{ margin: 20 }}>
@@ -223,6 +262,7 @@ export function Aplikace() {
           {o.typ === 'karta' && <KartaBloku id={o.id} verze={o.verze} />}
           {o.typ === 'editorBloku' && <EditorBloku id={o.id} />}
           {o.typ === 'katalog' && <Katalog />}
+          <SouborDialogy />
           {o.typ === 'pristroje' && <Pristroje />}
           {o.typ === 'predvolby' && <PredvolbyObrazovka />}
         </>

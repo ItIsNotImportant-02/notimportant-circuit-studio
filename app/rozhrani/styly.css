@@ -94,3 +94,6 @@ td.num,th.num{text-align:right;font-family:var(--font-mono);white-space:nowrap}
 .hustota-kompaktni .tb{height:38px}
 .hustota-kompaktni .tr{min-height:21px}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--line2);border-radius:5px;border:2px solid var(--panel)}::-webkit-scrollbar-track{background:transparent}
+.radek-volby{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:6px 4px;color:var(--text);cursor:pointer;font:inherit}
+.radek-volby:hover{background:var(--panel2)}
+.vysvetleni{border:1px solid var(--line);border-left:3px solid var(--accent);padding:8px 12px;font-size:12.5px;line-height:1.5;background:var(--panel)}

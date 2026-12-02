@@ -5,7 +5,12 @@ import { METODY_API, type Api, type MetodaApi } from '../sluzby/api';
 
 declare global {
   interface Window {
-    nics?: Api & { priMenu(cb: (akce: string) => void): void };
+    nics?: Api & {
+      priMenu(cb: (akce: string) => void): void;
+      mcpInfo?: () => Promise<InfoMcp>;
+      mcpRestart?: () => Promise<InfoMcp>;
+      priMcpAktivite?: (f: () => void) => void;
+    };
   }
 }
 
@@ -32,6 +37,14 @@ function webApi(): Api {
   };
   a.prostredi = 'web';
   return a as unknown as Api;
+}
+
+/** Stav živého MCP serveru v Electronu (Claude ovládá aplikaci). */
+export interface InfoMcp {
+  bezi: boolean;
+  port?: number;
+  chyba?: string;
+  posledniPozadavek?: number;
 }
 
 export const api: Api = window.nics ?? webApi();

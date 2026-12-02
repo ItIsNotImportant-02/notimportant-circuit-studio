@@ -44,6 +44,16 @@ Electron + TypeScript + React, simulace přes ngspice (sdílená knihovna, FFI `
 - `NICS_DATA` – složka s předvolbami (místo výchozí složky aplikace).
 - `NICS_NGSPICE_LIB` – přesná cesta ke knihovně ngspice.
 
+## Claude ovládá běžící aplikaci (živé MCP)
+
+Aplikace po spuštění poslouchá na `http://127.0.0.1:5181/mcp` (jen tento počítač; vypnout nebo změnit port jde v Předvolbách). V Claude Code:
+
+```
+claude mcp add --transport http nics-zivy http://127.0.0.1:5181/mcp
+```
+
+Claude pak vidí otevřený obvod (i neuložený), kreslí a mění schéma, spouští simulace, dělá snímek okna a má i všechny nástroje nad soubory prostoru. Jeho úpravy vrátí Ctrl+Z. Samostatný server `npm run mcp` (stdio) zůstává pro práci bez otevřené aplikace.
+
 ## Vyzkoušení na Windows
 
 1. Na GitHubu otevři poslední úspěšný běh *Testy a sestavení* (záložka Actions) a stáhni artefakt **NotImportant-Circuit-Studio-Windows** (zip).

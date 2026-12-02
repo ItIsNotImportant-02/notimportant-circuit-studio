@@ -12,5 +12,8 @@ import 'katex/dist/katex.min.css';
 import 'uplot/dist/uPlot.min.css';
 import './styly.css';
 import { Aplikace } from './Aplikace';
+import { pripojMost } from './most';
+
+pripojMost();
 
 createRoot(document.getElementById('koren')!).render(<Aplikace />);
