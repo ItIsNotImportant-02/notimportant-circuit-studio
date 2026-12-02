@@ -8,6 +8,7 @@ import { simulujObvod, type KontextKnihovny, type Simulator } from './simulace';
 import { modul, fazeStupne, mezniKmitocet, najdiAnalyzu, napetiUzlu } from './vysledky';
 import { kontrolaERC } from './erc';
 import { zemniPortyBloku } from './zemBloku';
+import { definice } from './soucastky';
 
 const math = create(all, {});
 math.import(
@@ -566,3 +567,44 @@ export function blokZVyberu(obvod: Obvod, refy: string[], id: string, nazev: str
 }
 
 export type { TestBloku };
+
+/** Vlastnosti součástky, které jde nahradit parametrem bloku (číselné, ne volby). */
+export function vlastnostiKParametrizaci(s: Soucastka): Array<{ id: string; nazev: string; jednotka: string; hodnota: string; hlavni: boolean }> {
+  let d;
+  try {
+    d = definice(s.typ);
+  } catch {
+    return [];
+  }
+  return d.parametry
+    .filter((p) => !p.text && !p.volby)
+    .map((p) => ({ id: p.id, nazev: p.nazev, jednotka: p.jednotka, hodnota: s.hodnoty[p.id] ?? p.vychozi, hlavni: p.id === d.hlavni }))
+    .sort((a, b) => Number(b.hlavni) - Number(a.hlavni));
+}
+
+/**
+ * Parametrizuje hodnotu součástky uvnitř bloku jedním krokem (chyba 47): vznikne parametr
+ * (id podle označení, výchozí = současná hodnota) a hodnota součástky se přepíše na {id}.
+ * Mění předané pole součástek a parametrů na místě; vrací id parametru.
+ */
+export function parametrizujHodnotu(soucastky: Soucastka[], parametry: Blok['parametry'], ref: string, vlastnost?: string, id?: string): string {
+  const s = soucastky.find((x) => x.ref === ref);
+  if (!s) throw new Error(`Součástka ${ref} v zapojení bloku není.`);
+  const moznosti = vlastnostiKParametrizaci(s);
+  const vl = moznosti.find((m) => m.id === (vlastnost ?? moznosti[0]?.id));
+  if (!vl) throw new Error(`Součástka ${ref} nemá hodnotu „${vlastnost}“, kterou jde parametrizovat (má: ${moznosti.map((m) => m.id).join(', ') || 'žádnou'}).`);
+  const uz = /^\{\s*([A-Za-z_]\w*)\s*\}$/.exec(vl.hodnota.trim());
+  if (uz) throw new Error(`Hodnota ${ref} ${vl.nazev} už je parametr {${uz[1]}}.`);
+  const zaklad = (id?.trim() || (vl.hlavni ? ref : `${ref}_${vl.id}`)).replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1');
+  let nove = zaklad;
+  for (let i = 2; parametry.some((p) => p.id === nove); i++) nove = `${zaklad}_${i}`;
+  let popisSouc = s.typ;
+  try {
+    popisSouc = definice(s.typ).nazev;
+  } catch {
+    /* neznámý typ */
+  }
+  parametry.push({ id: nove, jednotka: vl.jednotka, vychozi: vl.hodnota, popis: `${popisSouc} ${ref}: ${vl.nazev.toLowerCase()}` });
+  s.hodnoty[vl.id] = `{${nove}}`;
+  return nove;
+}

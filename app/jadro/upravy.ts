@@ -4,7 +4,7 @@
  * Uzly (piny) se dopočítají až v editoru z geometrie (aktualizujPiny).
  */
 import type { Analyza, Bod, Obvod, Otoceni, Umisteni } from './model';
-import { definice, vychoziHodnoty, dalsiRef } from './soucastky';
+import { definice, vychoziHodnoty, dalsiRef, vychoziMinusZem } from './soucastky';
 import { jmenaUzlu } from './uzly';
 
 export type Uprava =
@@ -73,6 +73,8 @@ export function aplikujUpravy(vstup: Obvod, upravy: Uprava[]): { obvod: Obvod; z
         if (refy().includes(ref)) throw new Error(`${kde}: označení ${ref} už existuje.`);
         const hodnoty = { ...vychoziHodnoty(u.typ), ...(u.hodnoty ?? {}) };
         if (u.typ === 'port' && !u.hodnoty?.nazev) hodnoty.nazev = ref;
+        const mz = vychoziMinusZem(u.typ, o.soucastky);
+        if (mz && u.hodnoty?.minusZem === undefined) hodnoty.minusZem = mz;
         for (const k of Object.keys(u.hodnoty ?? {})) if (!d.parametry.some((p) => p.id === k)) throw new Error(`${kde}: ${d.nazev} nemá parametr „${k}“ (má: ${d.parametry.map((p) => p.id).join(', ')}).`);
         o.soucastky.push({ ref, typ: u.typ, hodnoty, piny: [], umisteni: { x: cele(u.x, kde), y: cele(u.y, kde), rot: rot(u.rot), zrcadlo: u.zrcadlo || undefined } });
         zmeny.push(`přidána ${d.nazev} ${ref}`);

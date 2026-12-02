@@ -7,6 +7,7 @@ import { normalizujRamecek, pruchodyHranici, blokZOhraniceni } from '../../jadro
 import { jmenaUzlu } from '../../jadro/uzly';
 import { idZNazvu } from '../../jadro/bloky';
 import { symbolBloku } from '../../jadro/geometrie';
+import { EditorSymbolu } from './EditorSymbolu';
 import { zobrazUzel } from '../../jadro/uzly';
 import { api } from '../api';
 import { Ikona, MiniZnacka } from '../symboly';
@@ -539,10 +540,10 @@ export function Editor() {
                 Pohled
               </span>
               <div className="seg">
-                <button className={pohled === 'bloky' ? 'on' : ''} onClick={() => set({ pohled: 'bloky' })}>
+                <button className={pohled === 'bloky' ? 'on' : ''} onClick={() => set({ pohled: 'bloky' })} data-testid="pohled-bloky" title={jeBlok ? 'Vnější vzhled bloku: značka, jak bude vypadat v obvodu (kreslení, velikost, co ukazuje)' : 'Bloky jako značky'}>
                   Bloky
                 </button>
-                <button className={pohled === 'soucastky' ? 'on' : ''} onClick={() => set({ pohled: 'soucastky' })} data-testid="pohled-soucastky">
+                <button className={pohled === 'soucastky' ? 'on' : ''} onClick={() => set({ pohled: 'soucastky' })} data-testid="pohled-soucastky" title={jeBlok ? 'Vnitřní zapojení bloku' : 'Bloky rozbalené na součástky'}>
                   Součástky
                 </button>
               </div>
@@ -556,6 +557,21 @@ export function Editor() {
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      {jeBlok && dokument.druh === 'blok' && (
+        <div className="row" style={{ gap: 8, padding: '5px 10px', background: 'var(--accent-soft)', borderBottom: '1px solid var(--line2)', fontSize: 12.5, flexShrink: 0 }} data-testid="drobecky-bloku">
+          <button className="btn mal" onClick={() => s.zpetNaBlok()} title="Uloží zapojení a vrátí se do editoru bloku (Parametry, Vzorce, Testy). Také Esc." data-testid="zpet-na-blok">
+            ← Zpět na blok {dokument.balik.blok.nazev}
+          </button>
+          <span className="muted">
+            <a href="#" onClick={(e) => (e.preventDefault(), s.navigace({ typ: 'domov' }))}>Bloky</a>
+            {' › '}
+            <a href="#" onClick={(e) => (e.preventDefault(), s.zpetNaBlok())}>{dokument.balik.blok.nazev}</a>
+            {' › '}
+            <b>Zapojení</b>
+          </span>
+          <span className="dim" style={{ marginLeft: 'auto', fontSize: 11.5 }}>Upravuješ vnitřek bloku. Ctrl+S uloží koncept, Esc tě vrátí do editoru bloku.</span>
+        </div>
+      )}
       {/* pás nástrojů */}
       <div style={{ display: 'flex', alignItems: 'stretch', background: 'var(--panel)', borderBottom: '1px solid var(--line2)', flexShrink: 0, flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden' }} onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => { e.preventDefault(); s.navigace({ typ: 'predvolby' }); setTimeout(() => document.getElementById('predvolby-pas')?.scrollIntoView(), 50); }} title="Pravým tlačítkem upravíš pás nástrojů (Předvolby)" data-testid="pas-nastroju">
                 {poradiSkupin.map((id) => (
@@ -579,7 +595,7 @@ export function Editor() {
         )}
         <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
-            <Platno elektrika={el} />
+            {jeBlok && pohled === 'bloky' ? <EditorSymbolu /> : <Platno elektrika={el} />}
             <div className="mono" style={{ position: 'absolute', right: 10, bottom: 10, display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,auto))', border: '1px solid var(--ink)', background: 'var(--panel2)', fontSize: 10, color: 'var(--text)', pointerEvents: 'none' }} data-testid="razitko">
               <div style={{ gridColumn: 'span 3', padding: '3px 8px', borderBottom: '1px solid var(--ink)', fontSize: 11.5, fontWeight: 600 }}>{obvod.nazev.toUpperCase()}</div>
               <div style={{ padding: '3px 8px', borderRight: '1px solid var(--ink)' }}>{obvod.predmet ?? '—'}</div>

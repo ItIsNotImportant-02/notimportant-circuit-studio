@@ -198,7 +198,7 @@ export function Aplikace() {
       const s = useStav.getState();
       if (akce === 'domov') s.navigace({ typ: 'domov' });
       else if (akce === 'ulozit') s.uloz();
-      else if (akce === 'zpet') s.zpet();
+      else if (akce === 'zpet') (s.obrazovka.typ === 'editorBloku' ? window.dispatchEvent(new Event('nics-zpet-bloku')) : s.zpet());
       else if (akce === 'vpred') s.vpred();
       else if (akce === 'spustit') s.simuluj();
       else if (akce === 'vysledky') s.set({ panelVysledku: !s.panelVysledku });

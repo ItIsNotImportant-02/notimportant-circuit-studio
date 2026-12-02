@@ -9,11 +9,11 @@ import { Schema } from './Platno';
 import { Vzorec } from './Vzorec';
 import { Graf } from './Graf';
 import { PoleHodnoty } from './Vlastnosti';
-import { aktualizujPiny, polohyPinuSoucastky } from '../../jadro/geometrie';
+import { aktualizujPiny, polohyPinuSoucastky, symbolBloku } from '../../jadro/geometrie';
 import { vypoctiVzorce } from '../../jadro/bloky';
 import { formatujHodnotu } from '../../jadro/jednotky';
 import { G } from '../symboly';
-import type { BalikBloku, Blok, OdkazNaBlok, Uroven } from '../../jadro/model';
+import type { BalikBloku, Blok, InstanceBloku, OdkazNaBlok, Uroven } from '../../jadro/model';
 
 const fh = (x: number | string | undefined, j = '', c = 4) => (typeof x === 'string' ? x : x === undefined || !Number.isFinite(x) ? '—' : formatujHodnotu(x, j, { cislic: c }));
 
@@ -56,19 +56,54 @@ export function Markdown({ text }: { text: string }) {
 }
 
 /** Náhled zapojení bloku (bez interakce). */
-export function NahledZapojeni({ blok, vyska = 220 }: { blok: Pick<Blok, 'vnitrek'>; vyska?: number }) {
+export function NahledZapojeni({ blok, vyska = 220 }: { blok: Pick<Blok, 'vnitrek' | 'symbol'>; vyska?: number }) {
   const defBloku = useStav((s) => s.defBloku);
   const a = useMemo(() => aktualizujPiny(blok.vnitrek, defBloku), [blok, defBloku]);
+  const ram = blok.symbol?.ramecek ? blok.symbol : undefined;
   const body = [...a.soucastky.flatMap((s) => [...polohyPinuSoucastky(s), s.umisteni ?? { x: 0, y: 0 }]), ...(a.kresba?.vodice ?? []).flatMap((w) => w.body)];
+  if (ram?.sirka && ram.vyska) body.push({ x: -ram.sirka / 2, y: -ram.vyska / 2 }, { x: ram.sirka / 2, y: ram.vyska / 2 });
   if (!body.length) return <div className="dim" style={{ padding: 12 }}>Zapojení je prázdné.</div>;
   const x1 = Math.min(...body.map((p) => p.x)) - 4;
   const x2 = Math.max(...body.map((p) => p.x)) + 5;
   const y1 = Math.min(...body.map((p) => p.y)) - 4;
   const y2 = Math.max(...body.map((p) => p.y)) + 4;
   return (
-    <svg viewBox={`${x1 * G} ${y1 * G} ${(x2 - x1) * G} ${(y2 - y1) * G}`} width="100%" height={vyska} className="paper" style={{ display: 'block' }} role="img" aria-label="Vnitřní zapojení bloku">
-      <Schema obvod={a} site={a.site} defBloku={defBloku} animace={false} vnoreny />
+    <svg viewBox={`${x1 * G} ${y1 * G} ${(x2 - x1) * G} ${(y2 - y1) * G}`} width="100%" height={vyska} className="paper" style={{ display: 'block' }} role="img" aria-label="Vnitřní zapojení bloku" data-testid="nahled-vnitrku">
+      {ram && <rect x={(-(ram.sirka ?? 0) / 2) * G} y={(-(ram.vyska ?? 0) / 2) * G} width={(ram.sirka ?? 0) * G} height={(ram.vyska ?? 0) * G} fill="none" style={{ stroke: 'var(--muted)' }} strokeWidth={1.2} strokeDasharray="8 5" />}
+      <Schema obvod={a} site={a.site} defBloku={defBloku} animace={false} vnoreny ramecek={ram} navestiPortu="skryt" />
     </svg>
+  );
+}
+
+/** Značka bloku, jak vypadá v obvodu (pohled Bloky). */
+export function NahledSymbolu({ blok, vyska = 220 }: { blok: Blok; vyska?: number }) {
+  const defGlobal = useStav((s) => s.defBloku);
+  const defBloku = useMemo(() => (b: Pick<InstanceBloku, 'blok'>) => (b.blok.id === blok.id ? blok : defGlobal(b)), [blok, defGlobal]);
+  const sym = symbolBloku(blok);
+  const obvod = useMemo(() => ({ soucastky: [], bloky: [{ ref: 'B1', blok: { id: blok.id, verze: 'koncept' as const }, parametry: {}, piny: [], umisteni: { x: 0, y: 0 } }], kresba: { vodice: [], navesti: [] } }), [blok.id]);
+  const okraj = 3;
+  const x1 = -sym.sirka / 2 - okraj;
+  const y1 = -sym.vyska / 2 - okraj;
+  return (
+    <svg viewBox={`${x1 * G} ${y1 * G} ${(sym.sirka + 2 * okraj) * G} ${(sym.vyska + 2 * okraj) * G}`} width="100%" height={vyska} className="paper" style={{ display: 'block' }} role="img" aria-label="Značka bloku v obvodu" data-testid="nahled-symbolu">
+      <Schema obvod={obvod} defBloku={defBloku} animace={false} vnoreny />
+    </svg>
+  );
+}
+
+/** Oba pohledy vedle sebe (chyba 49): vlevo značka v obvodu (Bloky), vpravo vnitřek (Součástky). */
+export function NahledBloku({ blok, vyska = 200 }: { blok: Blok; vyska?: number }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }} data-testid="nahled-bloku">
+      <div>
+        <div className="lbl" style={{ marginBottom: 4 }}>V obvodu (pohled Bloky)</div>
+        <NahledSymbolu blok={blok} vyska={vyska} />
+      </div>
+      <div>
+        <div className="lbl" style={{ marginBottom: 4 }}>Uvnitř (pohled Součástky)</div>
+        <NahledZapojeni blok={blok} vyska={vyska} />
+      </div>
+    </div>
   );
 }
 
@@ -210,7 +245,7 @@ export function KartaBloku({ id, verze }: { id: string; verze: OdkazNaBlok['verz
               <div className="hlava">
                 <span className="lbl">Vnitřní zapojení</span>
               </div>
-              <NahledZapojeni blok={b} />
+              <NahledBloku blok={b} vyska={180} />
             </section>
             <section className="karta">
               <div className="hlava">

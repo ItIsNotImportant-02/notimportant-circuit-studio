@@ -304,3 +304,48 @@ export function obnovSymbolRamecku(blok: Blok): Blok['symbol'] {
   }
   return { ...sym, polohy, porty: strany };
 }
+
+/**
+ * Změna velikosti rámečku bloku (chyba 51). Rámeček zůstává se středem v 0,0, rozměry se zaokrouhlí
+ * na sudá čísla (vývody na mřížce). Porty na hraně se posunou s hranou (po hraně se jen
+ * přitáhnou dovnitř, když by vypadly z rohu) a vodiče, které k nim vedou, se prodlouží nebo zkrátí.
+ * Mění `soucastky` a `vodice` na místě; vrací nové rozměry.
+ */
+export function zmenVelikostRamecku(
+  o: { soucastky: Soucastka[]; kresba?: { vodice: Vodic[] } },
+  stara: { sirka: number; vyska: number },
+  nova: { sirka: number; vyska: number },
+): { sirka: number; vyska: number } {
+  const sude = (x: number) => Math.max(4, 2 * Math.round(x / 2));
+  const s1 = sude(nova.sirka);
+  const v1 = sude(nova.vyska);
+  const s0 = stara.sirka;
+  const v0 = stara.vyska;
+  const e = 0.01;
+  const omez = (x: number, m: number) => Math.max(-m + 1, Math.min(m - 1, x));
+  for (const p of o.soucastky) {
+    if (p.typ !== 'port' || !p.umisteni) continue;
+    const u = p.umisteni;
+    let nb: Bod | undefined;
+    if (Math.abs(u.x + s0 / 2) < e && Math.abs(u.y) <= v0 / 2 + e) nb = { x: -s1 / 2, y: omez(u.y, v1 / 2) };
+    else if (Math.abs(u.x - s0 / 2) < e && Math.abs(u.y) <= v0 / 2 + e) nb = { x: s1 / 2, y: omez(u.y, v1 / 2) };
+    else if (Math.abs(u.y + v0 / 2) < e && Math.abs(u.x) <= s0 / 2 + e) nb = { x: omez(u.x, s1 / 2), y: -v1 / 2 };
+    else if (Math.abs(u.y - v0 / 2) < e && Math.abs(u.x) <= s0 / 2 + e) nb = { x: omez(u.x, s1 / 2), y: v1 / 2 };
+    if (!nb || (nb.x === u.x && nb.y === u.y)) continue;
+    const stary = { x: u.x, y: u.y };
+    p.umisteni = { ...u, x: nb.x, y: nb.y };
+    for (const w of o.kresba?.vodice ?? []) {
+      const n = w.body.length;
+      for (const konec of [0, n - 1]) {
+        const k = w.body[konec];
+        if (k.x !== stary.x || k.y !== stary.y) continue;
+        // vodič k portu: konec přesunout do nového místa, případně přes roh
+        const roh = nb.x !== stary.x && nb.y !== stary.y ? [{ x: nb.x, y: stary.y }] : [];
+        const body = konec === 0 ? [nb, ...roh, ...w.body] : [...w.body, ...roh.reverse(), nb];
+        w.body = zjednodus(body);
+        break;
+      }
+    }
+  }
+  return { sirka: s1, vyska: v1 };
+}

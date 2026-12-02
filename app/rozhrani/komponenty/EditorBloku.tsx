@@ -2,13 +2,13 @@
  * Editor bloku: 8 sekcí s úplností, návrhy od Clauda (Přijmout / Upravit / Zamítnout),
  * panel Spolupráce (požadavek, čekající návrhy, historie), testy a vydání verze.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStav } from '../stav';
 import { api } from '../api';
 import { Vzorec } from './Vzorec';
-import { Markdown, NahledZapojeni } from './KartaBloku';
+import { Markdown, NahledBloku } from './KartaBloku';
 import { Dialog } from './Dialog';
-import { CASTI_BLOKU, NAZVY_CASTI, uplnost, vypoctiVzorce, zkontrolujVyraz, hodnotyParametru, type CastBloku, type Navrh, type VysledekTestu } from '../../jadro/bloky';
+import { CASTI_BLOKU, NAZVY_CASTI, uplnost, vypoctiVzorce, zkontrolujVyraz, hodnotyParametru, vlastnostiKParametrizaci, parametrizujHodnotu, type CastBloku, type Navrh, type VysledekTestu } from '../../jadro/bloky';
 import { formatujHodnotu } from '../../jadro/jednotky';
 import type { BalikBloku, Mereni, Port, TestBloku, Charakteristika } from '../../jadro/model';
 
@@ -106,6 +106,9 @@ export function EditorBloku({ id }: { id: string }) {
   const [akcePoz, setAkcePoz] = useState<'doplnit' | 'zkontrolovat' | 'navrhnout-dily' | 'jine'>('doplnit');
   const [vydat, setVydat] = useState(false);
   const [chyba, setChyba] = useState<string>();
+  /** kroky zpět (předchozí stavy konceptu v editoru) */
+  const [minule, setMinule] = useState<BalikBloku[]>([]);
+  const [zObvodu, setZObvodu] = useState<{ ref: string; vlastnost: string; id: string }>();
 
   const nacti = async () => {
     try {
@@ -141,14 +144,49 @@ export function EditorBloku({ id }: { id: string }) {
     }
   }, [b]);
 
+  // Ctrl+Z mimo textová pole vrátí poslední úpravu konceptu
+  const zpetRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT'))) {
+        e.preventDefault();
+        zpetRef.current();
+      }
+    };
+    const m = () => zpetRef.current();
+    window.addEventListener('keydown', k);
+    window.addEventListener('nics-zpet-bloku', m);
+    return () => {
+      window.removeEventListener('keydown', k);
+      window.removeEventListener('nics-zpet-bloku', m);
+    };
+  }, []);
+
   if (chyba) return <div className="box-err" style={{ margin: 20 }}>{chyba}</div>;
   if (!b || !upl || !detail) return <div className="muted" style={{ padding: 20 }}>Načítám blok…</div>;
 
   const uprav = (f: (x: BalikBloku) => void) => {
     const n = structuredClone(b);
     f(n);
+    setMinule((m) => [...m.slice(-49), b]);
     setB(n);
     setZmeneno(true);
+  };
+  const zpet = () => {
+    const p = minule[minule.length - 1];
+    if (!p) return;
+    setMinule(minule.slice(0, -1));
+    setB(p);
+    setZmeneno(true);
+  };
+  zpetRef.current = zpet;
+  const kParametrizaci = b.blok.vnitrek.soucastky.filter((s) => vlastnostiKParametrizaci(s).length > 0);
+  const vlastnostiVybrane = zObvodu ? vlastnostiKParametrizaci(b.blok.vnitrek.soucastky.find((s) => s.ref === zObvodu.ref)!) : [];
+  const navrhId = (ref: string, vl: string) => {
+    const s = b.blok.vnitrek.soucastky.find((x) => x.ref === ref);
+    const h = s ? vlastnostiKParametrizaci(s).find((m) => m.id === vl) : undefined;
+    return h?.hlavni ? ref : `${ref}_${vl}`;
   };
   const uloz = async (tichy = false) => {
     setPrace('ukládám');
@@ -263,7 +301,7 @@ export function EditorBloku({ id }: { id: string }) {
               </button>
             }
           >
-            <NahledZapojeni blok={b.blok} vyska={200} />
+            <NahledBloku blok={b.blok} vyska={260} />
           </Sekce>
 
           <Sekce id="porty" hotovo={upl.casti.porty}>
@@ -345,7 +383,91 @@ export function EditorBloku({ id }: { id: string }) {
             </div>
           </Sekce>
 
-          <Sekce id="parametry" hotovo={upl.casti.parametry} akce={<button className="btn mal" onClick={() => uprav((x) => x.blok.parametry.push({ id: `P${x.blok.parametry.length + 1}`, jednotka: '', vychozi: '1' }))}>+ parametr</button>}>
+          <Sekce
+            id="parametry"
+            hotovo={upl.casti.parametry}
+            akce={
+              <div className="row" style={{ gap: 6 }}>
+                {minule.length > 0 && (
+                  <button className="btn mal" onClick={zpet} title="Vrátit poslední úpravu konceptu (Ctrl+Z)" data-testid="blok-zpet">
+                    ↶ Zpět
+                  </button>
+                )}
+                <button
+                  className="btn mal"
+                  disabled={!kParametrizaci.length}
+                  title={kParametrizaci.length ? 'Udělá z hodnoty součástky parametr bloku jedním krokem' : 'V zapojení není součástka s hodnotou'}
+                  onClick={() => {
+                    const s = kParametrizaci[0];
+                    const vl = vlastnostiKParametrizaci(s)[0].id;
+                    setZObvodu({ ref: s.ref, vlastnost: vl, id: navrhId(s.ref, vl) });
+                  }}
+                  data-testid="parametr-z-obvodu"
+                >
+                  + parametr z obvodu
+                </button>
+                <button className="btn mal" onClick={() => uprav((x) => x.blok.parametry.push({ id: `P${x.blok.parametry.length + 1}`, jednotka: '', vychozi: '1' }))}>
+                  + parametr
+                </button>
+              </div>
+            }
+          >
+            {zObvodu && (
+              <div className="karta" style={{ padding: 10, marginBottom: 10, display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap' }} data-testid="parametr-z-obvodu-panel">
+                <label className="sloupec" style={{ gap: 2, fontSize: 11.5 }}>
+                  Součástka
+                  <select
+                    className="field"
+                    value={zObvodu.ref}
+                    onChange={(e) => {
+                      const s = kParametrizaci.find((x) => x.ref === e.target.value)!;
+                      const vl = vlastnostiKParametrizaci(s)[0].id;
+                      setZObvodu({ ref: s.ref, vlastnost: vl, id: navrhId(s.ref, vl) });
+                    }}
+                    data-testid="pzo-soucastka"
+                  >
+                    {kParametrizaci.map((s) => (
+                      <option key={s.ref} value={s.ref}>
+                        {s.ref} ({vlastnostiKParametrizaci(s)[0].hodnota})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="sloupec" style={{ gap: 2, fontSize: 11.5 }}>
+                  Vlastnost
+                  <select className="field" value={zObvodu.vlastnost} onChange={(e) => setZObvodu({ ...zObvodu, vlastnost: e.target.value, id: navrhId(zObvodu.ref, e.target.value) })} data-testid="pzo-vlastnost">
+                    {vlastnostiVybrane.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.nazev} = {m.hodnota}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="sloupec" style={{ gap: 2, fontSize: 11.5 }}>
+                  ID parametru
+                  <input className="field mono" style={{ width: 90 }} value={zObvodu.id} onChange={(e) => setZObvodu({ ...zObvodu, id: e.target.value })} data-testid="pzo-id" />
+                </label>
+                <button
+                  className="btn pri mal"
+                  onClick={() => {
+                    try {
+                      let nove = '';
+                      uprav((x) => (nove = parametrizujHodnotu(x.blok.vnitrek.soucastky, x.blok.parametry, zObvodu.ref, zObvodu.vlastnost, zObvodu.id)));
+                      st.hlaska(`Hodnota ${zObvodu.ref} je teď parametr {${nove}}.`, 'ok');
+                      setZObvodu(undefined);
+                    } catch (e) {
+                      st.hlaska((e as Error).message, 'chyba');
+                    }
+                  }}
+                  data-testid="pzo-ok"
+                >
+                  Parametrizovat
+                </button>
+                <button className="btn mal" onClick={() => setZObvodu(undefined)}>
+                  Zrušit
+                </button>
+              </div>
+            )}
             <table style={{ width: '100%', fontSize: 12.5 }}>
               <thead>
                 <tr>

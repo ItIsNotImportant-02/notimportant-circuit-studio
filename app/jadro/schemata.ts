@@ -167,6 +167,19 @@ export const schemaBloku = z.object({
       porty: z.record(z.string(), z.enum(['vlevo', 'vpravo', 'nahore', 'dole'])).optional(),
       polohy: z.record(z.string(), bod).optional(),
       ramecek: z.boolean().optional(),
+      kresba: z
+        .array(
+          z.discriminatedUnion('druh', [
+            z.object({ id: z.string(), druh: z.literal('cara'), a: bod, b: bod }),
+            z.object({ id: z.string(), druh: z.literal('obdelnik'), a: bod, b: bod }),
+            z.object({ id: z.string(), druh: z.literal('kruh'), stred: bod, r: z.number() }),
+            z.object({ id: z.string(), druh: z.literal('text'), bod, text: z.string(), velikost: z.number().optional() }),
+            z.object({ id: z.string(), druh: z.literal('vzorec'), bod, latex: z.string().optional(), vzorec: z.string().optional(), velikost: z.number().optional() }),
+            z.object({ id: z.string(), druh: z.literal('ikona'), bod, typ: z.string() }),
+          ]),
+        )
+        .optional(),
+      zobrazit: z.object({ oznaceni: z.boolean().optional(), nazev: z.boolean().optional(), parametry: z.boolean().optional(), porty: z.boolean().optional(), verze: z.boolean().optional() }).optional(),
     })
     .optional(),
 });

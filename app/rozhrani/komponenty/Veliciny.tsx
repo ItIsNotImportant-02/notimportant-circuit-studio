@@ -12,7 +12,7 @@ import { useStav } from '../stav';
 import { najdiAnalyzu, napetiUzlu } from '../../jadro/vysledky';
 import { obrazOsciloskopu, autoset, VYCHOZI_OSCILOSKOP } from '../../jadro/pristroje';
 import type { Blok, Bod, InstanceBloku, Obvod, Sipka, ZobrazeniAC } from '../../jadro/model';
-import type { OdvozeneSite } from '../../jadro/geometrie';
+import { polohyPinuBloku, type OdvozeneSite } from '../../jadro/geometrie';
 import type { Elektrika } from './Platno';
 
 export interface NastaveniVelicin {
@@ -77,12 +77,18 @@ export function useHodnotySipek({ obvod, site, elektrika, nastaveni, defBloku }:
   const potrebaProudu = sipky.some((s) => s.druh === 'proud');
   const useky = useMemo<{ dc: UsekProudu[]; re?: UsekProudu[]; im?: UsekProudu[] }>(() => {
     if (!elektrika || !potrebaProudu) return { dc: [] };
-    const dc = proudyVodicu(obvod, elektrika.proudy);
+    // vývody bloků: proud do portů ze simulace (jinak je ostrov s blokem neznámý)
+    const piny = obvod.bloky.flatMap((b) => {
+      const d = defBloku(b);
+      return d ? polohyPinuBloku(b, d).map((bod, i) => ({ bod, i: elektrika.portyBloku?.[b.ref]?.[i] })) : [];
+    });
+    const dc = proudyVodicu(obvod, elektrika.proudy, piny);
     if (!elektrika.ac) return { dc };
+    const bezProudu = piny.map((p) => ({ bod: p.bod }));
     const re = Object.fromEntries(Object.entries(elektrika.ac.proudy).map(([k, f]) => [k, f.re]));
     const im = Object.fromEntries(Object.entries(elektrika.ac.proudy).map(([k, f]) => [k, f.im]));
-    return { dc, re: proudyVodicu(obvod, re), im: proudyVodicu(obvod, im) };
-  }, [obvod, elektrika, potrebaProudu]);
+    return { dc, re: proudyVodicu(obvod, re, bezProudu), im: proudyVodicu(obvod, im, bezProudu) };
+  }, [obvod, elektrika, potrebaProudu, defBloku]);
 
   return useMemo(() => {
     const out: Record<string, HodnotaVeliciny> = {};

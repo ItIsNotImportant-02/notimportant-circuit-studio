@@ -55,6 +55,9 @@ interface Stav {
   site?: OdvozeneSite;
   minule: Obvod[];
   budouci: Obvod[];
+  /** dokument (balík bloku se symbolem a parametry) ke každému kroku historie */
+  minuleDok: Dokument[];
+  budouciDok: Dokument[];
   neulozeno: boolean;
   vyber: string[];
   nastroj: Nastroj;
@@ -91,7 +94,9 @@ interface Stav {
   otevriObvod(id: string): Promise<void>;
   novyObvod(id: string, nazev: string, predmet?: string): Promise<void>;
   otevriVnitrekBloku(balik: BalikBloku): void;
-  zmen(f: (o: Obvod) => Obvod, bezHistorie?: boolean): void;
+  /** z editoru zapojení bloku zpět do editoru bloku (neuložené zapojení se nejdřív uloží) */
+  zpetNaBlok(): Promise<void>;
+  zmen(f: (o: Obvod) => Obvod, bezHistorie?: boolean, zmenaBloku?: (b: BalikBloku) => void): void;
   zpet(): void;
   vpred(): void;
   uloz(): Promise<void>;
@@ -120,6 +125,8 @@ export const useStav = create<Stav>((set, get) => ({
   dokument: { druh: 'obvod' },
   minule: [],
   budouci: [],
+  minuleDok: [],
+  budouciDok: [],
   neulozeno: false,
   vyber: [],
   nastroj: { typ: 'vyber' },
@@ -183,7 +190,7 @@ export const useStav = create<Stav>((set, get) => ({
   async otevriObvod(id) {
     const o = await api.nactiObvod(id);
     const a = aktualizujPiny(o, (b) => get().defBloku(b));
-    set({ obvod: bezSiti(a), site: a.site, dokument: { druh: 'obvod' }, minule: [], budouci: [], neulozeno: false, vyber: [], vysledek: undefined, rozmitani: undefined, uroven: o.simulace.uroven, analyza: 0, cas: undefined, obrazovka: { typ: 'editor' }, rozbalene: o.bloky.filter((b) => b.rozbaleno).map((b) => b.ref) });
+    set({ obvod: bezSiti(a), site: a.site, dokument: { druh: 'obvod' }, minule: [], budouci: [], minuleDok: [], budouciDok: [], neulozeno: false, vyber: [], vysledek: undefined, rozmitani: undefined, uroven: o.simulace.uroven, analyza: 0, cas: undefined, obrazovka: { typ: 'editor' }, rozbalene: o.bloky.filter((b) => b.rozbaleno).map((b) => b.ref) });
     get().ulozPredvolby({ posledniObvod: id }).catch(() => undefined);
     if (get().zivy) get().simuluj({ tichy: true });
   },
@@ -195,36 +202,62 @@ export const useStav = create<Stav>((set, get) => ({
     await get().otevriObvod(id);
   },
 
+  async zpetNaBlok() {
+    const d = get().dokument;
+    if (d.druh !== 'blok') return;
+    if (get().neulozeno) await get().uloz();
+    if (get().neulozeno) return; // uložení selhalo, zůstat
+    get().navigace({ typ: 'editorBloku', id: d.balik.blok.id });
+  },
+
   otevriVnitrekBloku(balik) {
     const v = balik.blok.vnitrek;
     const o: Obvod = { schema: 'nics-obvod/1', id: `blok-${balik.blok.id}`, nazev: `${balik.blok.nazev} – vnitřek`, soucastky: v.soucastky, bloky: v.bloky, kresba: v.kresba ?? { vodice: [], navesti: [] }, analyzy: [{ typ: 'op' }], simulace: { uroven: 'idealni' } };
     const a = aktualizujPiny(o, (b) => get().defBloku(b));
-    set({ obvod: bezSiti(a), site: a.site, dokument: { druh: 'blok', balik }, minule: [], budouci: [], neulozeno: false, vyber: [], vysledek: undefined, obrazovka: { typ: 'editor' } });
+    set({ obvod: bezSiti(a), site: a.site, dokument: { druh: 'blok', balik }, minule: [], budouci: [], minuleDok: [], budouciDok: [], neulozeno: false, vyber: [], vysledek: undefined, obrazovka: { typ: 'editor' }, pohled: 'soucastky' });
   },
 
-  zmen(f, bezHistorie) {
+  zmen(f, bezHistorie, zmenaBloku) {
     const o = get().obvod;
     if (!o) return;
     const n = f(structuredClone(o));
     const a = aktualizujPiny(n, (b) => get().defBloku(b));
-    set({ obvod: bezSiti(a), site: a.site, minule: bezHistorie ? get().minule : [...get().minule.slice(-199), o], budouci: bezHistorie ? get().budouci : [], neulozeno: true });
+    const dok = get().dokument;
+    let novyDok = dok;
+    if (zmenaBloku && dok.druh === 'blok') {
+      const b = structuredClone(dok.balik);
+      zmenaBloku(b);
+      novyDok = { druh: 'blok', balik: b };
+    }
+    set({
+      obvod: bezSiti(a),
+      site: a.site,
+      dokument: novyDok,
+      minule: bezHistorie ? get().minule : [...get().minule.slice(-199), o],
+      minuleDok: bezHistorie ? get().minuleDok : [...get().minuleDok.slice(-199), dok],
+      budouci: bezHistorie ? get().budouci : [],
+      budouciDok: bezHistorie ? get().budouciDok : [],
+      neulozeno: true,
+    });
     naplanujZivy(get);
   },
 
   zpet() {
-    const { minule, obvod, budouci } = get();
+    const { minule, obvod, budouci, minuleDok, budouciDok, dokument } = get();
     if (!minule.length || !obvod) return;
     const p = minule[minule.length - 1];
     const a = aktualizujPiny(p, (b) => get().defBloku(b));
-    set({ obvod: bezSiti(a), site: a.site, minule: minule.slice(0, -1), budouci: [obvod, ...budouci], neulozeno: true, vyber: [] });
+    const d = minuleDok.length === minule.length ? minuleDok[minuleDok.length - 1] : dokument;
+    set({ obvod: bezSiti(a), site: a.site, dokument: d, minule: minule.slice(0, -1), minuleDok: minuleDok.slice(0, -1), budouci: [obvod, ...budouci], budouciDok: [dokument, ...budouciDok], neulozeno: true, vyber: [] });
     naplanujZivy(get);
   },
 
   vpred() {
-    const { minule, obvod, budouci } = get();
+    const { minule, obvod, budouci, minuleDok, budouciDok, dokument } = get();
     if (!budouci.length || !obvod) return;
     const a = aktualizujPiny(budouci[0], (b) => get().defBloku(b));
-    set({ obvod: bezSiti(a), site: a.site, minule: [...minule, obvod], budouci: budouci.slice(1), neulozeno: true, vyber: [] });
+    const d = budouciDok.length === budouci.length ? budouciDok[0] : dokument;
+    set({ obvod: bezSiti(a), site: a.site, dokument: d, minule: [...minule, obvod], minuleDok: [...minuleDok, dokument], budouci: budouci.slice(1), budouciDok: budouciDok.slice(1), neulozeno: true, vyber: [] });
     naplanujZivy(get);
   },
 

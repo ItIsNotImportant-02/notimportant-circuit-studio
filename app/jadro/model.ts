@@ -360,8 +360,38 @@ export interface Blok {
     polohy?: Record<string, Bod>;
     /** blok vznikl z ohraničení: vnitřek je kreslený ve stejných souřadnicích jako značka (střed = 0,0) */
     ramecek?: boolean;
+    /** vlastní kresba na značce (souřadnice v dílcích mřížky vůči středu značky) */
+    kresba?: PrvekSymbolu[];
+    /** co krabička značky ukazuje */
+    zobrazit?: ZobrazeniSymbolu;
   };
 }
+
+/** Prvek vlastní kresby na značce bloku (chyba 52). */
+export type PrvekSymbolu =
+  | { id: string; druh: 'cara'; a: Bod; b: Bod }
+  | { id: string; druh: 'obdelnik'; a: Bod; b: Bod }
+  | { id: string; druh: 'kruh'; stred: Bod; r: number }
+  | { id: string; druh: 'text'; bod: Bod; text: string; velikost?: number }
+  /** vzorec: LaTeX, nebo odkaz na vzorec bloku (id ze seznamu Vzorce) */
+  | { id: string; druh: 'vzorec'; bod: Bod; latex?: string; vzorec?: string; velikost?: number }
+  /** malá značka součástky (typ z knihovny, např. rezistor, oz) */
+  | { id: string; druh: 'ikona'; bod: Bod; typ: string };
+
+export interface ZobrazeniSymbolu {
+  /** označení instance (B1) */
+  oznaceni?: boolean;
+  /** název bloku v hlavičce */
+  nazev?: boolean;
+  /** parametry s hodnotami */
+  parametry?: boolean;
+  /** jména vývodů uvnitř krabičky */
+  porty?: boolean;
+  /** verze (koncept, v1…) */
+  verze?: boolean;
+}
+
+export const VYCHOZI_ZOBRAZENI_SYMBOLU: Required<ZobrazeniSymbolu> = { oznaceni: true, nazev: true, parametry: true, porty: true, verze: true };
 
 /** Celý blok načtený z disku: definice + testy + poznámky. */
 export interface BalikBloku {

@@ -12,6 +12,7 @@ import type { Elektrika } from './Platno';
 import { Dialog } from './Dialog';
 import { TlacitkoSbalit } from './Rozlozeni';
 import { Vzorec } from './Vzorec';
+import { vlastnostiKParametrizaci, parametrizujHodnotu } from '../../jadro/bloky';
 
 const fh = (x: number | undefined, j: string, c = 4) => (x === undefined || !Number.isFinite(x) ? '—' : formatujHodnotu(x, j, { cislic: c }));
 
@@ -95,6 +96,9 @@ function SoucastkaPanel({ refId, el }: { refId: string; el?: Elektrika }) {
   const s = obvod.soucastky.find((x) => x.ref === refId);
   const [dily, setDily] = useState<Dil[]>([]);
   const [dialog, setDialog] = useState(false);
+  const dokument = useStav((x) => x.dokument);
+  const hlaska = useStav((x) => x.hlaska);
+  const [vlParam, setVlParam] = useState<string>('');
   useEffect(() => {
     if (s) api.hledejDily({ typ: s.typ }).then(setDily, () => setDily([]));
   }, [s?.typ]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -236,6 +240,41 @@ function SoucastkaPanel({ refId, el }: { refId: string; el?: Elektrika }) {
                 </option>
               ))}
             </select>
+          </div>
+        )}
+        {dokument.druh === 'blok' && vlastnostiKParametrizaci(s).length > 0 && (
+          <div className="sloupec" data-testid="parametrizovat">
+            <div className="lbl">Parametr bloku</div>
+            <div className="row" style={{ gap: 6 }}>
+              <select className="field" style={{ flex: 1, minWidth: 0 }} value={vlParam} onChange={(e) => setVlParam(e.target.value)} aria-label="Vlastnost k parametrizaci">
+                {vlastnostiKParametrizaci(s).map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nazev} = {m.hodnota}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="btn mal"
+                data-testid="parametrizovat-hodnotu"
+                title="Hodnota se stane parametrem bloku (id podle označení, výchozí = současná hodnota). Jde vrátit Ctrl+Z."
+                onClick={() => {
+                  if (dokument.druh !== 'blok') return;
+                  const parametry = structuredClone(dokument.balik.blok.parametry);
+                  const vl = vlastnostiKParametrizaci(s).find((m) => m.id === vlParam)?.id;
+                  try {
+                    parametrizujHodnotu(structuredClone(obvod.soucastky), structuredClone(parametry), refId, vl);
+                  } catch (e) {
+                    hlaska((e as Error).message, 'chyba');
+                    return;
+                  }
+                  let nove = '';
+                  zmen((o) => ((nove = parametrizujHodnotu(o.soucastky, parametry, refId, vl)), o), false, (b) => (b.blok.parametry = parametry));
+                  hlaska(`Hodnota ${refId} je teď parametr bloku {${nove}}. Popis a jednotku upravíš v editoru bloku (Parametry).`, 'ok');
+                }}
+              >
+                Parametrizovat
+              </button>
+            </div>
           </div>
         )}
         {s.typ !== 'zem' && s.typ !== 'port' && (

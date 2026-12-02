@@ -7,7 +7,7 @@
  * Návěští pojmenuje uzel, stejná návěští spojí oddělené části. Zem pojmenuje uzel "0".
  */
 import type { Blok, Bod, InstanceBloku, Navesti, Obvod, Otoceni, Port, Schema, Soucastka, Umisteni, Vodic } from './model';
-import { definice } from './soucastky';
+import { definice, ZDROJE_MINUS_ZEM } from './soucastky';
 
 /** Polohy pinů typu součástky při otočení 0° (v pořadí pinů definice). */
 const PINY: Record<string, Bod[]> = {
@@ -356,6 +356,8 @@ export function odvodSite(
     const p = polohySoucastek.get(s.ref);
     if (!p) continue;
     if (s.typ === 'zem') kandidat(p[0], '0', 3);
+    // zdroj s volbou „mínus = zem“: záporný vývod je uzel 0
+    if (ZDROJE_MINUS_ZEM.has(s.typ) && s.hodnoty.minusZem === 'ano' && p[1]) kandidat(p[1], '0', 3);
     if (s.typ === 'port') {
       // port zemi (GND) uvnitř bloku = zem, ne další jméno téhož uzlu
       const jm = s.hodnoty.nazev ?? s.ref;

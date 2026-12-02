@@ -401,6 +401,7 @@ const zdrojNapeti: DefiniceSoucastky = {
     { id: 'dc', nazev: 'Napětí', jednotka: 'V', vychozi: '5' },
     ...PARAMETRY_PRUBEHU,
     { id: 'ri', nazev: 'Vnitřní odpor', jednotka: 'Ω', vychozi: '0', urovne: ['realna', 'dil'] },
+    { id: 'minusZem', nazev: 'Mínus = zem (GND)', jednotka: '', vychozi: 'ne', volby: ['ano', 'ne'], text: true, popis: 'Záporný vývod je zem obvodu (uzel 0), značka země není potřeba. Zapnuté u prvního zdroje v obvodu.' },
   ],
   vodiveDC: [[0, 1]],
   zdrojNapeti: [0, 1],
@@ -433,6 +434,7 @@ const zdrojProudu: DefiniceSoucastky = {
     { id: 'dc', nazev: 'Proud', jednotka: 'A', vychozi: '1m' },
     ...PARAMETRY_PRUBEHU,
     { id: 'ri', nazev: 'Vnitřní (paralelní) odpor', jednotka: 'Ω', vychozi: '1G', urovne: ['realna', 'dil'] },
+    { id: 'minusZem', nazev: 'Mínus = zem (GND)', jednotka: '', vychozi: 'ne', volby: ['ano', 'ne'], text: true, popis: 'Záporný vývod je zem obvodu (uzel 0), značka země není potřeba. Zapnuté u prvního zdroje v obvodu.' },
   ],
   vodiveDC: [],
   zdrojProudu: [0, 1],
@@ -1138,6 +1140,7 @@ const generator: DefiniceSoucastky = {
     { id: 'offset', nazev: 'Offset', jednotka: 'V', vychozi: '0' },
     { id: 'strida', nazev: 'Střída', jednotka: '%', vychozi: '50' },
     { id: 'hrana', nazev: 'Doba hrany', jednotka: 's', vychozi: '10n' },
+    { id: 'minusZem', nazev: 'Mínus = zem (GND)', jednotka: '', vychozi: 'ne', volby: ['ano', 'ne'], text: true, popis: 'Záporný vývod je zem obvodu (uzel 0), značka země není potřeba. Zapnuté u prvního zdroje v obvodu.' },
     { id: 'ac', nazev: 'AC amplituda (Bode)', jednotka: 'V', vychozi: '1' },
     { id: 'zatez', nazev: 'Nastavení zátěže', jednotka: '', vychozi: 'HiZ', volby: ['HiZ', '50'], text: true, popis: 'údaj na displeji platí pro tuto zátěž' },
     { id: 'rout', nazev: 'Výstupní odpor', jednotka: 'Ω', vychozi: '50', urovne: ['realna'] },
@@ -1198,6 +1201,7 @@ const laboratorniZdroj: DefiniceSoucastky = {
     { id: 'vystup', nazev: 'Výstup', jednotka: '', vychozi: 'zapnuto', volby: ['zapnuto', 'vypnuto'], text: true },
     { id: 'umax', nazev: 'Rozsah napětí (U max)', jednotka: 'V', vychozi: '30', popis: 'Konec stupnice ovladače napětí na panelu zdroje ve schématu.' },
     { id: 'imax', nazev: 'Rozsah proudu (I max)', jednotka: 'A', vychozi: '1', popis: 'Konec stupnice ovladače proudového omezení na panelu zdroje.' },
+    { id: 'minusZem', nazev: 'Mínus = zem (GND)', jednotka: '', vychozi: 'ne', volby: ['ano', 'ne'], text: true, popis: 'Záporný vývod je zem obvodu (uzel 0), značka země není potřeba. Zapnuté u prvního zdroje v obvodu.' },
   ],
   vodiveDC: [[0, 1]],
   urovne: ['idealni', 'realna'],
@@ -1282,6 +1286,15 @@ export const NAZVY_KATEGORII: Record<Kategorie, string> = {
 };
 
 /** Výchozí hodnoty parametrů nové součástky. */
+/** Zdroje, jejichž mínus (pin 1) může být rovnou zem obvodu (hodnota minusZem). */
+export const ZDROJE_MINUS_ZEM = new Set(['zdroj_napeti', 'zdroj_proudu', 'generator', 'zdroj_lab']);
+
+/** Mínus = zem je ve výchozím stavu zapnuté u prvního zdroje v obvodu. */
+export function vychoziMinusZem(typ: string, ostatni: Array<{ typ: string }>): 'ano' | 'ne' | undefined {
+  if (!ZDROJE_MINUS_ZEM.has(typ)) return undefined;
+  return ostatni.some((s) => ZDROJE_MINUS_ZEM.has(s.typ)) ? 'ne' : 'ano';
+}
+
 export function vychoziHodnoty(typ: string): Record<string, string> {
   const d = definice(typ);
   const h: Record<string, string> = {};
