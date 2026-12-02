@@ -17,6 +17,8 @@ import { Platno, barvaNapeti, obrys } from './Platno';
 import { Vysledky } from './Vysledky';
 import { Vlastnosti } from './Vlastnosti';
 import { Dialog } from './Dialog';
+import { poradiPasu, soucastkyPasu } from '../pas';
+import { useRozlozeni, Tahlo, SbalenyPanel, TlacitkoSbalit, MEZE, VYCHOZI_ROZLOZENI } from './Rozlozeni';
 import { elektrikaZVysledku } from '../elektrika';
 import { aktualizujPiny } from '../../jadro/geometrie';
 
@@ -29,14 +31,8 @@ function Tb({ ikona, popis, on, onClick, children, test, title, disabled }: { ik
   );
 }
 
-const ZAKLADNI = [
-  ['rezistor', 'R'],
-  ['kondenzator', 'C'],
-  ['civka', 'L'],
-  ['zdroj_napeti', 'U'],
-  ['zdroj_proudu', 'I'],
-  ['zem', 'Zem'],
-] as const;
+/** Krátké popisky součástek v pásu nástrojů (ostatní: předpona označení). */
+const ZKRATKY: Record<string, string> = { rezistor: 'R', kondenzator: 'C', civka: 'L', zdroj_napeti: 'U', zdroj_proudu: 'I', zem: 'Zem', dioda: 'D', oz: 'OZ', port: 'Port', spinac: 'Spínač' };
 
 function NabidkaBloku({ onZavrit }: { onZavrit: () => void }) {
   const prehled = useStav((s) => s.prehled);
@@ -180,7 +176,7 @@ function RychleVlozeni({ onZavrit }: { onZavrit: () => void }) {
   );
 }
 
-function Struktura({ el }: { el?: ReturnType<typeof elektrikaZVysledku> }) {
+function Struktura({ el, sirka = 240, onSbal }: { el?: ReturnType<typeof elektrikaZVysledku>; sirka?: number; onSbal?: () => void }) {
   const obvod = useStav((s) => s.obvod)!;
   const vyber = useStav((s) => s.vyber);
   const set = useStav((s) => s.set);
@@ -206,11 +202,14 @@ function Struktura({ el }: { el?: ReturnType<typeof elektrikaZVysledku> }) {
     }
   };
   return (
-    <aside style={{ width: 240, flexShrink: 0, background: 'var(--panel)', borderRight: '1px solid var(--line2)', display: 'flex', flexDirection: 'column', minHeight: 0 }} aria-label="Struktura obvodu">
+    <aside style={{ width: sirka, flexShrink: 0, background: 'var(--panel)', borderRight: '1px solid var(--line2)', display: 'flex', flexDirection: 'column', minHeight: 0 }} aria-label="Struktura obvodu" data-testid="levy-panel">
       <div className="hlava">
         <span className="lbl">Struktura obvodu</span>
-        <span className="mono dim" style={{ fontSize: 11 }}>
-          {obvod.soucastky.length + obvod.bloky.length} prvků
+        <span className="radek" style={{ gap: 6 }}>
+          <span className="mono dim" style={{ fontSize: 11 }}>
+            {obvod.soucastky.length + obvod.bloky.length} prvků
+          </span>
+          {onSbal && <TlacitkoSbalit strana="vlevo" onSbal={onSbal} test="sbalit-levy" />}
         </span>
       </div>
       <div className="scroll" style={{ flex: 1 }}>
@@ -317,7 +316,20 @@ export function Editor() {
   const [rychle, setRychle] = useState(false);
   const [zVyberu, setZVyberu] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [vyskaPanelu, setVyskaPanelu] = useState(230);
+  const rozl = useRozlozeni();
+  const { r } = rozl;
+  // spodní panel: sbalení se pamatuje (F8, nabídka Zobrazit i tlačítko)
+  const prvniRozlozeni = useRef(true);
+  useEffect(() => {
+    if (prvniRozlozeni.current) {
+      prvniRozlozeni.current = false;
+      if (s.predvolby?.rozlozeni?.spodniSbalen) set({ panelVysledku: false });
+      return;
+    }
+    if (!!s.predvolby?.rozlozeni?.spodniSbalen !== !s.panelVysledku) rozl.uloz({ spodniSbalen: !s.panelVysledku });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.panelVysledku]);
+  const prepniSpodni = (otevrit: boolean) => set({ panelVysledku: otevrit });
   const el = useMemo(() => elektrikaZVysledku(vysledek, cas, obvod?.bloky ?? [], s.defBloku, s.frekvenceAC), [vysledek, cas, obvod?.bloky, s.defBloku, s.frekvenceAC]);
 
   useEffect(() => {
@@ -331,7 +343,7 @@ export function Editor() {
         st.simuluj();
       } else if (e.key === 'F8') {
         e.preventDefault();
-        st.set({ panelVysledku: !st.panelVysledku });
+        prepniSpodni(!st.panelVysledku);
       } else if (ctrl && !e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
         st.uloz();
@@ -397,11 +409,10 @@ export function Editor() {
   const jeBlok = dokument.druh === 'blok';
   const vyberSoucastek = s.vyber.filter((x) => x.startsWith('s:') || x.startsWith('b:')).map((x) => x.slice(2));
 
-  return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      {/* pás nástrojů */}
-      <div style={{ display: 'flex', alignItems: 'stretch', background: 'var(--panel)', borderBottom: '1px solid var(--line2)', flexShrink: 0, flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden' }} onPointerDown={(e) => e.stopPropagation()}>
-        <div className="grp" role="group" aria-label="Kreslení">
+  const soucastkyNaPasu = soucastkyPasu(s.predvolby?.soucastkyPasu, (t) => !!SOUCASTKY[t]);
+  const skupiny: Record<string, React.ReactNode> = {
+        kresleni: (
+<div className="grp" role="group" aria-label="Kreslení">
           <div className="grp-row">
             <Tb ikona="vyber" popis="Výběr" on={nastroj.typ === 'vyber'} onClick={() => set({ nastroj: { typ: 'vyber' } })} title="Výběr (V)" />
             <Tb ikona="vodic" popis="Vodič" on={nastroj.typ === 'vodic'} onClick={() => set({ nastroj: { typ: 'vodic' } })} test="nastroj-vodic" title="Vodič (W): klikej body, ukonči na pinu nebo dvojklikem" />
@@ -412,10 +423,12 @@ export function Editor() {
           </div>
           <div className="grp-t">Kreslení</div>
         </div>
-        <div className="grp" role="group" aria-label="Součástky">
+        ),
+        soucastky: (
+<div className="grp" role="group" aria-label="Součástky">
           <div className="grp-row">
-            {ZAKLADNI.map(([typ, p]) => (
-              <Tb key={typ} popis={p} on={nastroj.typ === 'vlozit' && nastroj.soucastka === typ} onClick={() => set({ nastroj: { typ: 'vlozit', soucastka: typ } })} test={`vlozit-${typ}`} title={definice(typ).nazev}>
+            {soucastkyNaPasu.map((typ) => (
+              <Tb key={typ} popis={ZKRATKY[typ] ?? definice(typ).predpona ?? typ} on={nastroj.typ === 'vlozit' && nastroj.soucastka === typ} onClick={() => set({ nastroj: { typ: 'vlozit', soucastka: typ } })} test={`vlozit-${typ}`} title={definice(typ).nazev}>
                 <MiniZnacka typ={typ} />
               </Tb>
             ))}
@@ -427,7 +440,9 @@ export function Editor() {
           </div>
           <div className="grp-t">Součástky</div>
         </div>
-        <div className="grp" role="group" aria-label="Bloky">
+        ),
+        bloky: (
+<div className="grp" role="group" aria-label="Bloky">
           <div className="grp-row">
             <Tb ikona="blok" popis="Vložit blok ▾" on={nabidka === 'bloky' || nastroj.typ === 'blok'} onClick={() => setNabidka(nabidka === 'bloky' ? '' : 'bloky')} test="vlozit-blok" />
             <Tb ikona="ohraniceni" popis="Ohraničení" on={nastroj.typ === 'ohraniceni'} onClick={() => set({ nastroj: { typ: 'ohraniceni' } })} disabled={jeBlok} test="nastroj-ohraniceni" title="Nový blok: táhni čárkovaný rámeček kolem části schématu. Vodiče, které rámeček protnou, budou vstupy a výstupy (porty) bloku." />
@@ -435,7 +450,9 @@ export function Editor() {
           </div>
           <div className="grp-t">Bloky</div>
         </div>
-        <div className="grp" role="group" aria-label="Přístroje">
+        ),
+        pristroje: (
+<div className="grp" role="group" aria-label="Přístroje">
           <div className="grp-row">
             <Tb ikona="voltmetr" popis="Voltm." on={nastroj.typ === 'vlozit' && nastroj.soucastka === 'voltmetr'} onClick={() => set({ nastroj: { typ: 'vlozit', soucastka: 'voltmetr' } })} />
             <Tb ikona="ampermetr" popis="Ampérm." on={nastroj.typ === 'vlozit' && nastroj.soucastka === 'ampermetr'} onClick={() => set({ nastroj: { typ: 'vlozit', soucastka: 'ampermetr' } })} />
@@ -446,7 +463,9 @@ export function Editor() {
           </div>
           <div className="grp-t">Přístroje</div>
         </div>
-        <div className="grp" role="group" aria-label="Veličiny">
+        ),
+        veliciny: (
+<div className="grp" role="group" aria-label="Veličiny">
           <div className="grp-row">
             <Tb ikona="sipkaU" popis="Šipka U" on={nastroj.typ === 'sipkaU'} onClick={() => set({ nastroj: { typ: 'sipkaU' } })} test="nastroj-sipka-u" title="Šipka napětí (U): klikni na uzel A a pak na uzel B (nebo GND). Ukáže U_AB = V(A) − V(B)." />
             <Tb ikona="sipkaI" popis="Šipka I" on={nastroj.typ === 'sipkaI'} onClick={() => set({ nastroj: { typ: 'sipkaI' } })} test="nastroj-sipka-i" title="Šipka proudu (I): klikni na vodič nebo součástku a pak o kus dál ve směru proudu." />
@@ -465,7 +484,9 @@ export function Editor() {
           </div>
           <div className="grp-t">Veličiny</div>
         </div>
-        <div className="grp" role="group" aria-label="Simulace">
+        ),
+        simulace: (
+<div className="grp" role="group" aria-label="Simulace">
           <div className="grp-row" style={{ gap: 6 }}>
             <select aria-label="Analýza" className="field" style={{ width: 128 }} value={analyza} onChange={(e) => set({ analyza: Number(e.target.value) })} disabled={jeBlok}>
               {obvod.analyzy.map((a, i) => (
@@ -489,7 +510,9 @@ export function Editor() {
           </div>
           <div className="grp-t">Simulace</div>
         </div>
-        <div className="grp" role="group" aria-label="Modely a zobrazení" style={{ borderRight: 0 }}>
+        ),
+        modely: (
+<div className="grp" role="group" aria-label="Modely a zobrazení" style={{ borderRight: 0 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3, justifyContent: 'center', flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span className="lbl" style={{ width: 54 }}>
@@ -527,13 +550,33 @@ export function Editor() {
           </div>
           <div className="grp-t">Modely · pohled</div>
         </div>
+        ),
+  };
+  const poradiSkupin = poradiPasu(s.predvolby?.pasNastroju);
+
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      {/* pás nástrojů */}
+      <div style={{ display: 'flex', alignItems: 'stretch', background: 'var(--panel)', borderBottom: '1px solid var(--line2)', flexShrink: 0, flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden' }} onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => { e.preventDefault(); s.navigace({ typ: 'predvolby' }); setTimeout(() => document.getElementById('predvolby-pas')?.scrollIntoView(), 50); }} title="Pravým tlačítkem upravíš pás nástrojů (Předvolby)" data-testid="pas-nastroju">
+                {poradiSkupin.map((id) => (
+          <div key={id} style={{ display: 'contents' }} data-skupina={id}>
+            {skupiny[id]}
+          </div>
+        ))}
       </div>
       {nabidka === 'bloky' && <NabidkaBloku onZavrit={() => setNabidka('')} />}
       {nabidka === 'soucastky' && <NabidkaSoucastek onZavrit={() => setNabidka('')} />}
       {rychle && <RychleVlozeni onZavrit={() => setRychle(false)} />}
       {(zVyberu || s.ohraniceni) && <DialogBlokuZOhraniceni zVyberu={zVyberu} onKonec={() => (setZVyberu(false), set({ ohraniceni: undefined }))} />}
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
-        <Struktura el={el} />
+        {r.levySbalen ? (
+          <SbalenyPanel strana="vlevo" popis="Struktura obvodu" onRozbal={() => rozl.uloz({ levySbalen: false })} test="rozbalit-levy" />
+        ) : (
+          <>
+            <Struktura el={el} sirka={r.levy} onSbal={() => rozl.uloz({ levySbalen: true })} />
+            <Tahlo smer="x" hodnota={r.levy} meze={MEZE.levy} znamenko={1} popis="Šířka levého panelu" test="tahlo-levy" onZmena={(v) => rozl.nastav({ levy: v })} onKonec={(v) => rozl.uloz({ levy: Number.isNaN(v) ? VYCHOZI_ROZLOZENI.levy : v })} />
+          </>
+        )}
         <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
             <Platno elektrika={el} />
@@ -567,26 +610,24 @@ export function Editor() {
             </div>
           </div>
           {s.panelVysledku && !jeBlok && (
-            <div ref={panelRef} style={{ height: vyskaPanelu, flexShrink: 0, borderTop: '1px solid var(--line2)', position: 'relative' }}>
-              <div
-                style={{ position: 'absolute', top: -3, left: 0, right: 0, height: 6, cursor: 'row-resize', zIndex: 2 }}
-                onPointerDown={(e) => {
-                  const y0 = e.clientY;
-                  const h0 = vyskaPanelu;
-                  const pohyb = (ev: PointerEvent) => setVyskaPanelu(Math.max(100, Math.min(window.innerHeight - 250, h0 - (ev.clientY - y0))));
-                  const konec = () => {
-                    window.removeEventListener('pointermove', pohyb);
-                    window.removeEventListener('pointerup', konec);
-                  };
-                  window.addEventListener('pointermove', pohyb);
-                  window.addEventListener('pointerup', konec);
-                }}
-              />
+            <div ref={panelRef} style={{ height: r.spodni, flexShrink: 0, borderTop: '1px solid var(--line2)', position: 'relative' }} data-testid="spodni-panel">
+              <Tahlo smer="y" hodnota={r.spodni} meze={[MEZE.spodni[0], Math.max(MEZE.spodni[0], Math.min(MEZE.spodni[1], window.innerHeight - 250))]} znamenko={-1} popis="Výška spodního panelu" test="tahlo-spodni" onZmena={(v) => rozl.nastav({ spodni: v })} onKonec={(v) => rozl.uloz({ spodni: Number.isNaN(v) ? VYCHOZI_ROZLOZENI.spodni : v })} />
+              <div style={{ position: 'absolute', right: 6, top: 6, zIndex: 2 }}>
+                <TlacitkoSbalit strana="dole" onSbal={() => prepniSpodni(false)} test="sbalit-spodni" />
+              </div>
               <Vysledky />
             </div>
           )}
+          {!s.panelVysledku && !jeBlok && <SbalenyPanel strana="dole" popis="Výsledky: pracovní bod, grafy, průběhy, netlist, zprávy (F8)" onRozbal={() => prepniSpodni(true)} test="rozbalit-spodni" />}
         </main>
-        <Vlastnosti el={el} />
+        {r.pravySbalen ? (
+          <SbalenyPanel strana="vpravo" popis="Vlastnosti" onRozbal={() => rozl.uloz({ pravySbalen: false })} test="rozbalit-pravy" />
+        ) : (
+          <>
+            <Tahlo smer="x" hodnota={r.pravy} meze={MEZE.pravy} znamenko={-1} popis="Šířka pravého panelu" test="tahlo-pravy" onZmena={(v) => rozl.nastav({ pravy: v })} onKonec={(v) => rozl.uloz({ pravy: Number.isNaN(v) ? VYCHOZI_ROZLOZENI.pravy : v })} />
+            <Vlastnosti el={el} sirka={r.pravy} onSbal={() => rozl.uloz({ pravySbalen: true })} />
+          </>
+        )}
       </div>
       <footer className="mono" style={{ height: 22, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 14, padding: '0 10px', background: 'var(--chrome)', borderTop: '1px solid var(--line)', fontSize: 10.5, color: 'var(--muted)' }} data-testid="stavovy-radek">
         <span>

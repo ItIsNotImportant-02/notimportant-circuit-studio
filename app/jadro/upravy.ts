@@ -24,7 +24,22 @@ export type Uprava =
   | { op: 'smaz_sipku'; id: string }
   | { op: 'pridej_panel'; ref: string; x: number; y: number }
   | { op: 'smaz_panel'; ref: string }
-  | { op: 'posun_popisek'; id: string; dx: number; dy: number };
+  | { op: 'posun_popisek'; id: string; dx: number; dy: number }
+  /**
+   * Zobrazení a poloha popisků: součástka (ref) – zobrazeni {nazev, hodnota, proud, napeti}, posunPopisku, posunUdaje, zamceno;
+   * název uzlu (id nebo jméno) – zobrazeni {druh, uzel, zobrazeniAC}, posun, spojnice, zamceno;
+   * šipka (id) – posun, posunPopisku, zamceno; panel (id nebo ref přístroje) – zamceno.
+   */
+  | {
+      op: 'nastav_zobrazeni';
+      id: string;
+      zobrazeni?: Record<string, unknown>;
+      posun?: Bod | null;
+      posunPopisku?: Bod | null;
+      posunUdaje?: Bod | null;
+      spojnice?: 'vzdy' | 'vyber' | 'nikdy' | null;
+      zamceno?: boolean;
+    };
 
 const ROTACE = [0, 90, 180, 270];
 const rot = (r?: number): Otoceni | undefined => {
@@ -172,7 +187,7 @@ export function aplikujUpravy(vstup: Obvod, upravy: Uprava[]): { obvod: Obvod; z
       }
       case 'pridej_panel': {
         const s = soucastka(u.ref);
-        if (!s || !['voltmetr', 'ampermetr', 'zdroj_lab'].includes(s.typ)) throw new Error(`${kde}: panel jde jen k voltmetru, ampérmetru nebo laboratornímu zdroji.`);
+        if (!s || !['voltmetr', 'ampermetr', 'zdroj_lab', 'sonda_osc'].includes(s.typ)) throw new Error(`${kde}: panel jde jen k voltmetru, ampérmetru, laboratornímu zdroji nebo sondě osciloskopu.`);
         o.kresba!.panely = (o.kresba!.panely ?? []).filter((p) => p.ref !== u.ref);
         o.kresba!.panely.push({ id: noveId('p'), ref: u.ref, bod: { x: cele(u.x, kde), y: cele(u.y, kde) } });
         zmeny.push(`panel ${u.ref} na (${u.x}, ${u.y})`);
@@ -188,6 +203,49 @@ export function aplikujUpravy(vstup: Obvod, upravy: Uprava[]): { obvod: Obvod; z
         n.posun = { x: cele(u.dx, kde), y: cele(u.dy, kde) };
         if (!n.posun.x && !n.posun.y) delete n.posun;
         zmeny.push(`popisek ${n.nazev} posunut o (${u.dx}, ${u.dy})`);
+        break;
+      }
+      case 'nastav_zobrazeni': {
+        const bodNebo = (b: Bod | null | undefined) => (b ? { x: cele(b.x, kde), y: cele(b.y, kde) } : undefined);
+        const nastavBod = (x: Record<string, unknown>, k: string, b: Bod | null | undefined) => {
+          if (b === undefined) return;
+          const v = bodNebo(b);
+          if (v && (v.x || v.y)) x[k] = v;
+          else delete x[k];
+        };
+        const s = soucastka(u.id);
+        const n = o.kresba!.navesti.find((x) => x.id === u.id || x.nazev === u.id);
+        const a = o.kresba!.sipky?.find((x) => x.id === u.id);
+        const p = o.kresba!.panely?.find((x) => x.id === u.id || x.ref === u.id);
+        if (s) {
+          if (u.zobrazeni) {
+            const z = u.zobrazeni as Record<string, unknown>;
+            for (const k of Object.keys(z)) if (!['nazev', 'hodnota', 'proud', 'napeti'].includes(k) || typeof z[k] !== 'boolean') throw new Error(`${kde}: zobrazení součástky má jen nazev, hodnota, proud, napeti (true/false).`);
+            s.zobrazeni = { ...(s.zobrazeni ?? {}), ...(z as Record<string, boolean>) };
+          }
+          nastavBod(s as unknown as Record<string, unknown>, 'posunPopisku', u.posunPopisku);
+          nastavBod(s as unknown as Record<string, unknown>, 'posunUdaje', u.posunUdaje);
+          if (u.zamceno !== undefined) u.zamceno ? (s.zamcenePopisky = true) : delete s.zamcenePopisky;
+          zmeny.push(`zobrazení ${s.ref}`);
+        } else if (n) {
+          if (u.zobrazeni) {
+            const z = u.zobrazeni as { druh?: string; uzel?: string; zobrazeniAC?: string; rezim?: string };
+            if (z.druh && !['jmeno', 'proti_gnd', 'proti_uzlu'].includes(z.druh)) throw new Error(`${kde}: druh je jmeno, proti_gnd nebo proti_uzlu.`);
+            n.zobrazeni = { ...(n.zobrazeni ?? { druh: 'proti_gnd' }), ...(z as object) } as typeof n.zobrazeni;
+          }
+          nastavBod(n as unknown as Record<string, unknown>, 'posun', u.posun);
+          if (u.spojnice !== undefined) u.spojnice ? (n.spojnice = u.spojnice) : delete n.spojnice;
+          if (u.zamceno !== undefined) u.zamceno ? (n.zamceno = true) : delete n.zamceno;
+          zmeny.push(`zobrazení popisku ${n.nazev}`);
+        } else if (a) {
+          nastavBod(a as unknown as Record<string, unknown>, 'posun', u.posun);
+          nastavBod(a as unknown as Record<string, unknown>, 'posunPopisku', u.posunPopisku);
+          if (u.zamceno !== undefined) u.zamceno ? (a.zamceno = true) : delete a.zamceno;
+          zmeny.push(`zobrazení šipky ${a.id}`);
+        } else if (p) {
+          if (u.zamceno !== undefined) u.zamceno ? (p.zamceno = true) : delete p.zamceno;
+          zmeny.push(`panel ${p.ref}${p.zamceno ? ' zamčen' : ''}`);
+        } else throw new Error(`${kde}: prvek ${u.id} neexistuje (součástka, název uzlu, šipka nebo panel).`);
         break;
       }
       default:

@@ -15,7 +15,19 @@ const bod = z.object({ x: z.number(), y: z.number() });
 
 export const schemaKresby = z.object({
   vodice: z.array(z.object({ id: z.string(), body: z.array(bod).min(2) })),
-  navesti: z.array(z.object({ id: z.string(), nazev: z.string(), bod, posun: bod.optional() })),
+  navesti: z.array(
+    z.object({
+      id: z.string(),
+      nazev: z.string(),
+      bod,
+      posun: bod.optional(),
+      zobrazeni: z
+        .object({ druh: z.enum(['jmeno', 'proti_gnd', 'proti_uzlu']), uzel: z.string().optional(), zobrazeniAC: z.enum(['auto', 'amp_faze', 're_im', 'ef']).optional(), rezim: z.enum(['auto', 'okamzita', 'fazor']).optional() })
+        .optional(),
+      spojnice: z.enum(['vzdy', 'vyber', 'nikdy']).optional(),
+      zamceno: z.boolean().optional(),
+    }),
+  ),
   texty: z.array(z.object({ id: z.string(), text: z.string(), bod })).optional(),
   sipky: z
     .array(
@@ -27,10 +39,13 @@ export const schemaKresby = z.object({
         popis: z.string().optional(),
         zobrazeni: z.enum(['auto', 'amp_faze', 're_im', 'ef']).optional(),
         rezim: z.enum(['auto', 'okamzita', 'fazor']).optional(),
+        posun: bod.optional(),
+        posunPopisku: bod.optional(),
+        zamceno: z.boolean().optional(),
       }),
     )
     .optional(),
-  panely: z.array(z.object({ id: z.string(), ref: z.string(), bod })).optional(),
+  panely: z.array(z.object({ id: z.string(), ref: z.string(), bod, zamceno: z.boolean().optional() })).optional(),
 });
 
 export const schemaSoucastky = z.object({
@@ -42,6 +57,10 @@ export const schemaSoucastky = z.object({
   dil: z.string().optional(),
   umisteni: umisteni.optional(),
   popis: z.string().optional(),
+  zobrazeni: z.object({ nazev: z.boolean().optional(), hodnota: z.boolean().optional(), proud: z.boolean().optional(), napeti: z.boolean().optional() }).optional(),
+  posunPopisku: bod.optional(),
+  posunUdaje: bod.optional(),
+  zamcenePopisky: z.boolean().optional(),
 });
 
 const odkazNaBlok = z.object({ id: z.string(), verze: z.union([z.number().int().positive(), z.literal('koncept')]) });

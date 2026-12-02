@@ -49,7 +49,25 @@ export interface Soucastka {
   umisteni?: Umisteni;
   /** volný popisek */
   popis?: string;
+  /** co se u součástky ve schématu ukazuje (chybějící = podle předvoleb) */
+  zobrazeni?: ZobrazeniSoucastky;
+  /** posun popisku (označení, hodnota, proud…) od výchozího místa, v dílcích */
+  posunPopisku?: Bod;
+  /** posun údaje voltmetru / ampérmetru od výchozího místa vedle značky */
+  posunUdaje?: Bod;
+  /** popisek a údaj jsou zamčené (nejdou omylem odtáhnout), se součástkou se dál posouvají */
+  zamcenePopisky?: boolean;
 }
+
+/** Co ukazovat u součástky ve schématu. */
+export interface ZobrazeniSoucastky {
+  nazev?: boolean;
+  hodnota?: boolean;
+  proud?: boolean;
+  napeti?: boolean;
+}
+
+export const VYCHOZI_ZOBRAZENI_SOUCASTKY: Required<ZobrazeniSoucastky> = { nazev: true, hodnota: true, proud: true, napeti: false };
 
 /** Použití bloku v obvodu (nebo v jiném bloku). */
 export interface InstanceBloku {
@@ -81,8 +99,21 @@ export interface Navesti {
   id: string;
   nazev: string;
   bod: Bod;
-  /** posun popisku (vlaječky) od bodu připojení; bez posunu leží špička přímo v bodě */
+  /** posun popisku od bodu připojení (v dílcích); bez posunu leží popisek hned vedle bodu */
   posun?: Bod;
+  /** co popisek ukazuje: jen jméno, napětí proti GND, nebo napětí proti jinému uzlu */
+  zobrazeni?: ZobrazeniNavesti;
+  /** spojnice od bodu k odtaženému popisku (chybí = podle předvoleb) */
+  spojnice?: 'vzdy' | 'vyber' | 'nikdy';
+  zamceno?: boolean;
+}
+
+export interface ZobrazeniNavesti {
+  druh: 'jmeno' | 'proti_gnd' | 'proti_uzlu';
+  /** druhý uzel pro „proti_uzlu“ (jméno uzlu nebo návěští) */
+  uzel?: string;
+  zobrazeniAC?: 'auto' | ZobrazeniAC;
+  rezim?: 'auto' | 'okamzita' | 'fazor';
 }
 
 /** Jak ukázat střídavou veličinu: amplituda a fáze, reálná a imaginární část, efektivní hodnota. */
@@ -102,6 +133,11 @@ export interface Sipka {
   zobrazeni?: 'auto' | ZobrazeniAC;
   /** okamžitá hodnota z přechodového děje, nebo ustálený fázor z AC analýzy */
   rezim?: 'auto' | 'okamzita' | 'fazor';
+  /** posun čáry šipky od výchozího místa (v dílcích); body a, b zůstávají na uzlech */
+  posun?: Bod;
+  /** posun popisku (U_AB = …) od výchozího místa */
+  posunPopisku?: Bod;
+  zamceno?: boolean;
 }
 
 /** Panel měřicího přístroje vložený do schématu (živý displej svázaný se součástkou). */
@@ -111,6 +147,7 @@ export interface PanelVeSchematu {
   ref: string;
   /** levý horní roh panelu */
   bod: Bod;
+  zamceno?: boolean;
 }
 
 export interface Schema {

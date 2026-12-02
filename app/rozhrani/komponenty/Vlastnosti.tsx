@@ -2,14 +2,15 @@
  * Panel vlastností vybraného prvku (součástka, blok, vodič, návěští) nebo celého obvodu (analýzy).
  */
 import { useEffect, useState } from 'react';
-import { useStav } from '../stav';
+import { useStav, useNazvyUzlu } from '../stav';
 import { api } from '../api';
 import { definice, NAZVY_KATEGORII } from '../../jadro/soucastky';
 import { formatujHodnotu, zkusParsovat, formatujSpice } from '../../jadro/jednotky';
-import { NAZVY_ANALYZ, NAZVY_UROVNI, type Analyza, type Uroven, type Otoceni } from '../../jadro/model';
+import { NAZVY_ANALYZ, NAZVY_UROVNI, VYCHOZI_ZOBRAZENI_SOUCASTKY, type Analyza, type Uroven, type Otoceni } from '../../jadro/model';
 import type { Dil } from '../../jadro/katalog';
 import type { Elektrika } from './Platno';
 import { Dialog } from './Dialog';
+import { TlacitkoSbalit } from './Rozlozeni';
 import { Vzorec } from './Vzorec';
 
 const fh = (x: number | undefined, j: string, c = 4) => (x === undefined || !Number.isFinite(x) ? '—' : formatujHodnotu(x, j, { cislic: c }));
@@ -72,12 +73,25 @@ function Posuvnik({ hodnota, onZmena, onStart }: { hodnota: string; onZmena: (h:
   );
 }
 
+/** Zaškrtávací políčko na jednom řádku. */
+function Zaskrt({ popis, hodnota, onZmena, test, title }: { popis: string; hodnota: boolean; onZmena: (v: boolean) => void; test?: string; title?: string }) {
+  return (
+    <label className="radek" style={{ gap: 6, fontSize: 12.5, cursor: 'pointer' }} title={title}>
+      <input type="checkbox" checked={hodnota} onChange={(e) => onZmena(e.target.checked)} data-testid={test} />
+      {popis}
+    </label>
+  );
+}
+
+const TITULEK_ZAMKU = 'Zamčený popisek nebo anotace nejde omylem odtáhnout ani posunout výběrem (jako zámek v AutoCADu). Ke svému prvku dál patří.';
+
 function SoucastkaPanel({ refId, el }: { refId: string; el?: Elektrika }) {
   const obvod = useStav((s) => s.obvod)!;
   const zmen = useStav((s) => s.zmen);
   const uroven = useStav((s) => s.uroven);
   const set = useStav((s) => s.set);
   const rozmitej = useStav((s) => s.rozmitej);
+  const predvolby = useStav((s) => s.predvolby);
   const s = obvod.soucastky.find((x) => x.ref === refId);
   const [dily, setDily] = useState<Dil[]>([]);
   const [dialog, setDialog] = useState(false);
@@ -129,11 +143,11 @@ function SoucastkaPanel({ refId, el }: { refId: string; el?: Elektrika }) {
               Rozmítat…
             </button>
           )}
-          {(s.typ === 'voltmetr' || s.typ === 'ampermetr' || s.typ === 'zdroj_lab') && (
+          {(s.typ === 'voltmetr' || s.typ === 'ampermetr' || s.typ === 'zdroj_lab' || s.typ === 'sonda_osc') && (
             <button
               className="btn mal"
               data-testid="panel-do-schematu"
-              title="Vloží do schématu velký displej přístroje, který ukazuje hodnotu po každé simulaci (živě průběžně). Přesuneš ho tažením."
+              title={s.typ === 'sonda_osc' ? 'Vloží do schématu malou obrazovku osciloskopu s průběhy všech sond (přechodový děj). Přesuneš ji tažením.' : s.typ === 'zdroj_lab' ? 'Vloží do schématu panel zdroje s displejem a ovladači napětí a proudu (rozsah nastavíš U max a I max). V režimu „živě“ se simulace hned přepočítá.' : 'Vloží do schématu velký displej přístroje, který ukazuje hodnotu po každé simulaci (živě průběžně). Přesuneš ho tažením.'}
               onClick={() => {
                 const ma = obvod.kresba?.panely?.find((p) => p.ref === refId);
                 zmen((o) => {
@@ -222,6 +236,54 @@ function SoucastkaPanel({ refId, el }: { refId: string; el?: Elektrika }) {
                 </option>
               ))}
             </select>
+          </div>
+        )}
+        {s.typ !== 'zem' && s.typ !== 'port' && (
+          <div className="sloupec" data-testid="zobrazeni-soucastky">
+            <div className="lbl">Ve schématu ukazovat</div>
+            {(
+              [
+                ['nazev', 'Označení'],
+                ['hodnota', 'Hodnota'],
+                ['proud', 'Proud'],
+                ['napeti', 'Napětí'],
+              ] as const
+            ).map(([k, popis]) => (
+              <Zaskrt
+                key={k}
+                popis={popis}
+                test={`zobrazit-${k}`}
+                hodnota={s.zobrazeni?.[k] ?? { ...VYCHOZI_ZOBRAZENI_SOUCASTKY, ...(predvolby?.zobrazeniSoucastek ?? {}) }[k]}
+                onZmena={(v) => zmen((o) => {
+                  const x = o.soucastky.find((y) => y.ref === refId)!;
+                  x.zobrazeni = { ...(x.zobrazeni ?? {}), [k]: v };
+                  return o;
+                })}
+              />
+            ))}
+            <Zaskrt
+              popis={s.typ === 'voltmetr' || s.typ === 'ampermetr' ? 'Zamknout popisek a údaj' : 'Zamknout popisek'}
+              test="zamknout-popisky"
+              title={TITULEK_ZAMKU}
+              hodnota={!!s.zamcenePopisky}
+              onZmena={(v) => zmen((o) => {
+                const x = o.soucastky.find((y) => y.ref === refId)!;
+                if (v) x.zamcenePopisky = true;
+                else delete x.zamcenePopisky;
+                return o;
+              })}
+            />
+            <div className="dim" style={{ fontSize: 11 }}>Popisek{s.typ === 'voltmetr' || s.typ === 'ampermetr' ? ' i údaj přístroje' : ''} odtáhneš myší. Výchozí nastavení pro všechny součástky je v Předvolbách.</div>
+            {(s.posunPopisku || s.posunUdaje) && (
+              <button className="btn mal" style={{ alignSelf: 'flex-start' }} onClick={() => zmen((o) => {
+                const x = o.soucastky.find((y) => y.ref === refId)!;
+                delete x.posunPopisku;
+                delete x.posunUdaje;
+                return o;
+              })}>
+                Vrátit popisky na místo
+              </button>
+            )}
           </div>
         )}
         <div className="sloupec">
@@ -537,7 +599,7 @@ function PoleAnalyzy({ k, v, onZmena }: { k: string; v: unknown; onZmena: (h: un
   );
 }
 
-export function Vlastnosti({ el }: { el?: Elektrika }) {
+export function Vlastnosti({ el, sirka = 310, onSbal }: { el?: Elektrika; sirka?: number; onSbal?: () => void }) {
   const vyber = useStav((s) => s.vyber);
   const obvod = useStav((s) => s.obvod)!;
   const site = useStav((s) => s.site);
@@ -575,6 +637,12 @@ export function Vlastnosti({ el }: { el?: Elektrika }) {
       <div style={{ padding: '10px 12px' }} className="sloupec">
         <div className="mono muted" style={{ fontSize: 11 }}>panel přístroje {p.ref}</div>
         <div className="dim" style={{ fontSize: 11.5 }}>Ukazuje hodnotu z poslední simulace, v režimu „živě“ průběžně. Přesuneš ho tažením, Delete ho odebere (přístroj zůstane).</div>
+        <Zaskrt popis="Zamknout panel" test="zamknout-panel" title={TITULEK_ZAMKU} hodnota={!!p.zamceno} onZmena={(v) => zmen((o) => {
+          const x = o.kresba!.panely!.find((y) => y.id === p.id)!;
+          if (v) x.zamceno = true;
+          else delete x.zamceno;
+          return o;
+        })} />
         <button className="btn mal" onClick={() => useStav.getState().set({ vyber: [`s:${p.ref}`] })}>
           Vybrat přístroj {p.ref}
         </button>
@@ -587,11 +655,7 @@ export function Vlastnosti({ el }: { el?: Elektrika }) {
         <div className="mono muted" style={{ fontSize: 11 }}>název uzlu</div>
         <PoleHodnoty hodnota={n.nazev} popis="Jméno uzlu" sirka={160} text onZmena={(h) => h.trim() && zmen((o) => ((o.kresba!.navesti.find((x) => x.id === n.id)!.nazev = h.trim()), o))} />
         <div className="dim" style={{ fontSize: 11.5 }}>Místa se stejným názvem jsou spojená. GND = zem. Popisek odtáhneš myší, bod připojení (tečka) zůstane.</div>
-        {n.posun && (
-          <button className="btn mal" onClick={() => zmen((o) => (delete o.kresba!.navesti.find((x) => x.id === n.id)!.posun, o))}>
-            Vrátit popisek k bodu
-          </button>
-        )}
+        <NavestiNastaveni id={n.id} />
       </div>
     );
   } else if (vyber.length > 1) {
@@ -603,9 +667,10 @@ export function Vlastnosti({ el }: { el?: Elektrika }) {
     );
   } else obsah = <ObvodPanel />;
   return (
-    <aside style={{ width: 310, flexShrink: 0, background: 'var(--panel)', borderLeft: '1px solid var(--line2)', display: 'flex', flexDirection: 'column', minHeight: 0 }} aria-label="Vlastnosti">
+    <aside style={{ width: sirka, flexShrink: 0, background: 'var(--panel)', borderLeft: '1px solid var(--line2)', display: 'flex', flexDirection: 'column', minHeight: 0 }} aria-label="Vlastnosti" data-testid="pravy-panel">
       <div className="hlava">
         <span className="lbl">Vlastnosti</span>
+        {onSbal && <TlacitkoSbalit strana="vpravo" onSbal={onSbal} test="sbalit-pravy" />}
       </div>
       {obsah}
     </aside>
@@ -623,8 +688,9 @@ function SipkaPanel({ id }: { id: string }) {
     <div style={{ padding: '10px 12px' }} className="sloupec">
       <div className="mono muted" style={{ fontSize: 11 }}>{s.druh === 'napeti' ? 'šipka napětí' : 'šipka proudu'}</div>
       <div className="dim" style={{ fontSize: 11.5 }}>
-        {s.druh === 'napeti' ? 'Ukazuje U = V(začátek) − V(hrot). Informativní, nic neměří ani nezatěžuje.' : 'Ukazuje proud ve směru šipky na vodiči nebo součástce, na které leží.'}
+        {s.druh === 'napeti' ? 'Ukazuje U = V(začátek) − V(hrot). Informativní, nic neměří ani nezatěžuje.' : 'Ukazuje proud ve směru šipky na vodiči nebo součástce, na které leží.'} Šipku i její popisek odtáhneš myší, body na uzlech zůstanou (vidíš je u vybrané šipky).
       </div>
+      <Zaskrt popis="Zamknout šipku" test="zamknout-sipku" title={TITULEK_ZAMKU} hodnota={!!s.zamceno} onZmena={(v) => uprav((x) => (v ? (x.zamceno = true) : delete x.zamceno))} />
       <div className="radek">
         <label className="mono" style={{ width: 70, fontSize: 12 }}>Označení</label>
         <PoleHodnoty hodnota={s.popis ?? ''} popis="Označení (prázdné = podle uzlů)" text sirka={120} onZmena={(h) => uprav((x) => (h.trim() ? (x.popis = h.trim()) : delete x.popis))} />
@@ -648,6 +714,11 @@ function SipkaPanel({ id }: { id: string }) {
       </div>
       <div className="radek">
         <button className="btn mal" onClick={() => uprav((x) => Object.assign(x, { a: x.b, b: x.a }))}>Obrátit směr</button>
+        {(s.posun || s.posunPopisku) && (
+          <button className="btn mal" onClick={() => uprav((x) => (delete x.posun, delete x.posunPopisku))}>
+            Vrátit na místo
+          </button>
+        )}
         <button
           className="btn mal"
           onClick={() => {
@@ -659,5 +730,70 @@ function SipkaPanel({ id }: { id: string }) {
         </button>
       </div>
     </div>
+  );
+}
+
+/** Nastavení popisku uzlu: co ukazuje, spojnice k bodu, zámek. */
+function NavestiNastaveni({ id }: { id: string }) {
+  const obvod = useStav((s) => s.obvod)!;
+  const zmen = useStav((s) => s.zmen);
+  const predvolby = useStav((s) => s.predvolby);
+  const nazvy = useNazvyUzlu();
+  const n = obvod.kresba?.navesti.find((x) => x.id === id);
+  if (!n) return null;
+  const uprav = (f: (x: NonNullable<typeof n>) => void) => zmen((o) => (f(o.kresba!.navesti.find((x) => x.id === id)!), o));
+  const z = n.zobrazeni ?? { druh: 'proti_gnd' as const };
+  const uzly = Object.keys(nazvy).filter((u) => u !== '0');
+  return (
+    <>
+      <div className="radek">
+        <label className="mono" style={{ width: 70, fontSize: 12 }}>Ukazovat</label>
+        <select className="field" value={z.druh} data-testid="navesti-druh" aria-label="Co popisek ukazuje" onChange={(e) => uprav((x) => (x.zobrazeni = { ...z, druh: e.target.value as typeof z.druh }))}>
+          <option value="jmeno">jen jméno</option>
+          <option value="proti_gnd">jméno a napětí proti GND</option>
+          <option value="proti_uzlu">jméno a napětí proti uzlu…</option>
+        </select>
+      </div>
+      {z.druh === 'proti_uzlu' && (
+        <div className="radek">
+          <label className="mono" style={{ width: 70, fontSize: 12 }}>Proti uzlu</label>
+          <select className="field" value={z.uzel ?? ''} data-testid="navesti-uzel" aria-label="Druhý uzel" onChange={(e) => uprav((x) => (x.zobrazeni = { ...z, uzel: e.target.value || undefined }))}>
+            <option value="">— vyber —</option>
+            <option value="0">GND</option>
+            {uzly.map((u) => (
+              <option key={u} value={u}>
+                {nazvy[u]}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {z.druh !== 'jmeno' && (
+        <div className="radek">
+          <label className="mono" style={{ width: 70, fontSize: 12 }}>AC</label>
+          <select className="field" value={z.zobrazeniAC ?? 'auto'} aria-label="Zobrazení AC popisku" onChange={(e) => uprav((x) => (x.zobrazeni = { ...z, zobrazeniAC: e.target.value as 'auto' }))}>
+            <option value="auto">jako ostatní</option>
+            <option value="amp_faze">amplituda ∠ fáze</option>
+            <option value="re_im">Re + j·Im</option>
+            <option value="ef">efektivní hodnota</option>
+          </select>
+        </div>
+      )}
+      <div className="radek">
+        <label className="mono" style={{ width: 70, fontSize: 12 }}>Spojnice</label>
+        <select className="field" value={n.spojnice ?? ''} data-testid="navesti-spojnice" aria-label="Spojnice popisku" onChange={(e) => uprav((x) => (e.target.value ? (x.spojnice = e.target.value as 'vzdy') : delete x.spojnice))}>
+          <option value="">podle předvoleb ({{ vzdy: 'vždy', vyber: 'při výběru', nikdy: 'nikdy' }[predvolby?.spojniceNavesti ?? 'vyber']})</option>
+          <option value="vzdy">vždy</option>
+          <option value="vyber">jen při výběru</option>
+          <option value="nikdy">nikdy</option>
+        </select>
+      </div>
+      <Zaskrt popis="Zamknout popisek" test="zamknout-navesti" title={TITULEK_ZAMKU} hodnota={!!n.zamceno} onZmena={(v) => uprav((x) => (v ? (x.zamceno = true) : delete x.zamceno))} />
+      {n.posun && (
+        <button className="btn mal" style={{ alignSelf: 'flex-start' }} onClick={() => uprav((x) => delete x.posun)}>
+          Vrátit popisek k bodu
+        </button>
+      )}
+    </>
   );
 }

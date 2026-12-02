@@ -36,6 +36,20 @@ export interface Predvolby {
   /** živé ovládání aplikace Claudem přes MCP (http://127.0.0.1:port/mcp) */
   mcpZivy: boolean;
   mcpPort: number;
+  /** výchozí popisky součástek ve schématu (u součástky jde přepsat) */
+  zobrazeniSoucastek?: { nazev?: boolean; hodnota?: boolean; proud?: boolean; napeti?: boolean };
+  /** spojnice od uzlu k odtaženému popisku: vždy, jen u vybraného, nikdy */
+  spojniceNavesti?: 'vzdy' | 'vyber' | 'nikdy';
+  /** šířky a výška panelů editoru a jejich sbalení */
+  rozlozeni?: { levy?: number; pravy?: number; spodni?: number; levySbalen?: boolean; pravySbalen?: boolean; spodniSbalen?: boolean };
+  /** zoom celého rozhraní (1 = 100 %) */
+  zoomRozhrani?: number;
+  /** velikost ikon v pásu nástrojů */
+  velikostIkon?: 'male' | 'stredni' | 'velke';
+  /** vlastní pás nástrojů: id položek v pořadí (chybí = výchozí) */
+  pasNastroju?: string[];
+  /** součástky ve skupině Součástky pásu nástrojů (typy v pořadí; chybí = výchozí) */
+  soucastkyPasu?: string[];
 }
 
 export const VYCHOZI_PREDVOLBY: Predvolby = {
@@ -48,6 +62,7 @@ export const VYCHOZI_PREDVOLBY: Predvolby = {
   autor: 'Jakub',
   mcpZivy: true,
   mcpPort: 5181,
+  spojniceNavesti: 'vyber',
 };
 
 export interface MoznostiSluzeb {

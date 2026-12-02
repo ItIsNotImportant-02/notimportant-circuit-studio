@@ -97,3 +97,11 @@ td.num,th.num{text-align:right;font-family:var(--font-mono);white-space:nowrap}
 .radek-volby{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:6px 4px;color:var(--text);cursor:pointer;font:inherit}
 .radek-volby:hover{background:var(--panel2)}
 .vysvetleni{border:1px solid var(--line);border-left:3px solid var(--accent);padding:8px 12px;font-size:12.5px;line-height:1.5;background:var(--panel)}
+
+/* velikost ikon v pásu nástrojů (Předvolby) */
+.ikony-male .tb{height:36px;min-width:32px;font-size:9.5px;gap:2px}
+.ikony-male .tb>svg{transform:scale(.85)}
+.ikony-velke .tb{height:58px;min-width:46px;font-size:11.5px;gap:6px}
+.ikony-velke .tb>svg{transform:scale(1.45)}
+/* táhla panelů */
+.tahlo:hover,.tahlo.tazeno{background:var(--accent);opacity:.45}

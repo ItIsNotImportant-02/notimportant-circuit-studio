@@ -10,6 +10,7 @@ declare global {
       mcpInfo?: () => Promise<InfoMcp>;
       mcpRestart?: () => Promise<InfoMcp>;
       priMcpAktivite?: (f: () => void) => void;
+      nastavZoom?: (f: number) => Promise<void>;
     };
   }
 }

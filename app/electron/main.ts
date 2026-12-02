@@ -124,7 +124,7 @@ function menu() {
     Menu.buildFromTemplate([
       { label: 'Soubor', submenu: [{ label: 'Domů', accelerator: 'CmdOrCtrl+H', click: posli('domov') }, { label: 'Uložit', accelerator: 'CmdOrCtrl+S', click: posli('ulozit') }, { type: 'separator' }, { label: 'Exportovat seznam součástek…', click: posli('export-bom') }, { label: 'Exportovat netlist pro KiCad…', click: posli('export-kicad') }, { label: 'Exportovat SPICE netlist…', click: posli('export-netlist') }, { type: 'separator' }, { role: 'quit', label: 'Ukončit' }] },
       { label: 'Úpravy', submenu: [{ label: 'Zpět', accelerator: 'CmdOrCtrl+Z', click: posli('zpet') }, { label: 'Vpřed', accelerator: 'CmdOrCtrl+Y', click: posli('vpred') }, { type: 'separator' }, { role: 'copy', label: 'Kopírovat' }, { role: 'paste', label: 'Vložit' }] },
-      { label: 'Zobrazit', submenu: [{ label: 'Panel výsledků', accelerator: 'F8', click: posli('vysledky') }, { role: 'zoomIn', label: 'Zvětšit' }, { role: 'zoomOut', label: 'Zmenšit' }, { role: 'resetZoom', label: 'Původní velikost' }, { role: 'toggleDevTools', label: 'Nástroje pro vývojáře' }] },
+      { label: 'Zobrazit', submenu: [{ label: 'Panel výsledků', accelerator: 'F8', click: posli('vysledky') }, { label: 'Zvětšit rozhraní', accelerator: 'CmdOrCtrl+Plus', click: posli('zoom+') }, { label: 'Zvětšit rozhraní', accelerator: 'CmdOrCtrl+=', visible: false, click: posli('zoom+') }, { label: 'Zmenšit rozhraní', accelerator: 'CmdOrCtrl+-', click: posli('zoom-') }, { label: 'Původní velikost (100 %)', accelerator: 'CmdOrCtrl+0', click: posli('zoom0') }, { role: 'toggleDevTools', label: 'Nástroje pro vývojáře' }] },
       { label: 'Simulace', submenu: [{ label: 'Spustit', accelerator: 'F5', click: posli('spustit') }] },
       { label: 'Předvolby', submenu: [{ label: 'Předvolby…', accelerator: 'CmdOrCtrl+,', click: posli('predvolby') }] },
       { label: 'Nápověda', submenu: [{ label: 'O programu', click: () => dialog.showMessageBox({ title: 'NotImportant Circuit Studio', message: 'NotImportant Circuit Studio 0.1.0', detail: 'Simulátor elektrických obvodů pro studium na ČVUT FEL. Simulační engine: ngspice.' }) }] },
@@ -169,6 +169,10 @@ app.whenReady().then(async () => {
     else c.chyba(new Error(odp.chyba ?? 'Chyba v aplikaci.'));
   });
   ipcMain.handle('nics:mcpInfo', () => ({ ...mcpInfo }));
+  // zoom celého rozhraní (Předvolby → Vzhled); jako zoom prohlížeče, rozložení se přepočítá
+  ipcMain.handle('nics:zoom', (e, f: number) => {
+    if (Number.isFinite(f) && f >= 0.5 && f <= 3) e.sender.setZoomFactor(f);
+  });
   ipcMain.handle('nics:mcpRestart', async () => {
     await nastavZiveMcp();
     return { ...mcpInfo };

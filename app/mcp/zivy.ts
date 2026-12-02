@@ -56,6 +56,16 @@ const uprava = z.discriminatedUnion('op', [
   z.object({ op: z.literal('pridej_panel'), ref: z.string().describe('voltmetr, ampérmetr nebo laboratorní zdroj'), x: z.number(), y: z.number() }),
   z.object({ op: z.literal('smaz_panel'), ref: z.string() }),
   z.object({ op: z.literal('posun_popisek'), id: z.string().describe('id nebo název návěští (názvu uzlu)'), dx: z.number(), dy: z.number() }),
+  z.object({
+    op: z.literal('nastav_zobrazeni'),
+    id: z.string().describe('ref součástky, id nebo jméno názvu uzlu, id šipky, id panelu nebo ref jeho přístroje'),
+    zobrazeni: z.record(z.string(), z.unknown()).optional().describe('součástka: {nazev, hodnota, proud, napeti} true/false; název uzlu: {druh: jmeno|proti_gnd|proti_uzlu, uzel, zobrazeniAC}'),
+    posun: bod.nullable().optional().describe('název uzlu: posun popisku od bodu; šipka: posun čáry (null = vrátit)'),
+    posunPopisku: bod.nullable().optional().describe('součástka nebo šipka: posun popisku'),
+    posunUdaje: bod.nullable().optional().describe('voltmetr/ampérmetr: posun údaje vedle značky'),
+    spojnice: z.enum(['vzdy', 'vyber', 'nikdy']).nullable().optional(),
+    zamceno: z.boolean().optional().describe('zamknout popisky / anotaci proti odtažení'),
+  }),
 ]);
 
 export async function vytvorZivyServer(m: MoznostiZivehoMcp): Promise<McpServer> {

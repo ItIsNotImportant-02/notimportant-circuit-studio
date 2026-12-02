@@ -6,6 +6,9 @@ import { useEffect, useState } from 'react';
 import type { InfoMcp } from '../api';
 import { useStav } from '../stav';
 import type { Predvolby } from '../../sluzby/sluzby';
+import { VYCHOZI_ZOBRAZENI_SOUCASTKY } from '../../jadro/model';
+import { SKUPINY_PASU, poradiPasu, soucastkyPasu } from '../pas';
+import { SOUCASTKY, definice } from '../../jadro/soucastky';
 
 const MOTIVY = [
   { id: 'papir', nazev: 'Laboratorní papír', popis: 'Světlý · milimetrový papír a inkoust' },
@@ -140,6 +143,23 @@ export function PredvolbyObrazovka() {
             [12, 'Malé'],
             [13, 'Střední'],
             [14.5, 'Velké'],
+            [16, 'Největší'],
+          ])}
+        </Radek>
+        <Radek nazev="Zoom rozhraní" popis="Zvětší celé okno: texty, ikony, panely i plátno. Zkratky Ctrl + a Ctrl −, Ctrl 0 vrátí 100 %.">
+          <div className="seg" data-testid="zoom-rozhrani">
+            {[0.9, 1, 1.1, 1.2, 1.3, 1.5].map((z) => (
+              <button key={z} className={Math.abs((p.zoomRozhrani ?? 1) - z) < 0.01 ? 'on' : ''} onClick={() => zmen({ zoomRozhrani: z })}>
+                {Math.round(z * 100)} %
+              </button>
+            ))}
+          </div>
+        </Radek>
+        <Radek nazev="Velikost ikon" popis="Ikony a popisky v horním pásu nástrojů.">
+          {seg('velikostIkon', [
+            ['male', 'Malé'],
+            ['stredni', 'Střední'],
+            ['velke', 'Velké'],
           ])}
         </Radek>
         <Radek nazev="Hustota rozhraní" popis="Kompaktní = víc místa pro plátno.">
@@ -159,6 +179,39 @@ export function PredvolbyObrazovka() {
             ['milimetrovy', 'Milimetrový papír'],
             ['tecky', 'Tečky'],
             ['prazdny', 'Čisté'],
+          ])}
+        </Radek>
+
+        <EditorPasu p={p} zmen={zmen} />
+
+        <h2 className="lbl" style={{ marginTop: 22 }}>
+          Popisky ve schématu
+        </h2>
+        <Radek nazev="U součástek ukazovat" popis="Výchozí pro všechny součástky. U jednotlivé součástky to změníš ve Vlastnostech.">
+          <div className="radek" style={{ gap: 12 }} data-testid="predvolby-popisky">
+            {(
+              [
+                ['nazev', 'Označení'],
+                ['hodnota', 'Hodnota'],
+                ['proud', 'Proud'],
+                ['napeti', 'Napětí'],
+              ] as const
+            ).map(([k, n]) => {
+              const akt = { ...VYCHOZI_ZOBRAZENI_SOUCASTKY, ...(p.zobrazeniSoucastek ?? {}) };
+              return (
+                <label key={k} className="radek" style={{ gap: 4, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={akt[k]} onChange={(e) => zmen({ zobrazeniSoucastek: { ...akt, [k]: e.target.checked } })} data-testid={`predvolba-zobrazit-${k}`} />
+                  {n}
+                </label>
+              );
+            })}
+          </div>
+        </Radek>
+        <Radek nazev="Spojnice popisku uzlu" popis="Čára od tečky uzlu k odtaženému popisku. U jednotlivého popisku jde změnit.">
+          {seg('spojniceNavesti', [
+            ['vzdy', 'Vždy'],
+            ['vyber', 'Při výběru'],
+            ['nikdy', 'Nikdy'],
           ])}
         </Radek>
 
@@ -189,7 +242,7 @@ export function PredvolbyObrazovka() {
           </div>
         </Radek>
         <div className="radek" style={{ marginTop: 16, justifyContent: 'flex-end' }}>
-          <button className="btn" onClick={() => zmen({ motiv: 'papir', pismo: 13, hustota: 'normalni', animaceProudu: true, podklad: 'milimetrovy' })}>
+          <button className="btn" onClick={() => zmen({ motiv: 'papir', pismo: 13, hustota: 'normalni', animaceProudu: true, podklad: 'milimetrovy', zoomRozhrani: 1, velikostIkon: 'stredni', rozlozeni: {}, pasNastroju: [] })}>
             Obnovit výchozí vzhled
           </button>
           <button className="btn pri" onClick={() => st.navigace(st.obvod ? { typ: 'editor' } : { typ: 'domov' })}>
@@ -265,5 +318,87 @@ function ClaudeMcp({ p, zmen }: { p: Predvolby; zmen: (z: Partial<Predvolby>) =>
         )}
       </div>
     </Radek>
+  );
+}
+
+/** Úprava pásu nástrojů: pořadí a viditelnost skupin, součástky ve skupině Součástky. */
+function EditorPasu({ p, zmen }: { p: Predvolby; zmen: (z: Partial<Predvolby>) => void | Promise<void> }) {
+  const poradi = poradiPasu(p.pasNastroju);
+  const vsechny = [...poradi, ...SKUPINY_PASU.map((x) => x.id).filter((id) => !poradi.includes(id))];
+  const souc = soucastkyPasu(p.soucastkyPasu, (t) => !!SOUCASTKY[t]);
+  const [pridat, setPridat] = useState('');
+  const posun = <T,>(a: T[], i: number, d: number) => {
+    const b = [...a];
+    const j = i + d;
+    if (j < 0 || j >= b.length) return b;
+    [b[i], b[j]] = [b[j], b[i]];
+    return b;
+  };
+  return (
+    <div id="predvolby-pas" data-testid="editor-pasu">
+      <h2 className="lbl" style={{ marginTop: 22 }}>
+        Pás nástrojů
+      </h2>
+      <p className="muted" style={{ marginTop: 0, fontSize: 12 }}>
+        Které skupiny jsou v horním pásu editoru a v jakém pořadí, a které součástky jsou ve skupině Součástky. Sem vede i pravý klik na pás.
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 18 }}>
+        <div className="sloupec" style={{ gap: 2 }}>
+          <div className="lbl">Skupiny</div>
+          {vsechny.map((id) => {
+            const sk = SKUPINY_PASU.find((x) => x.id === id)!;
+            const zap = poradi.includes(id);
+            const i = poradi.indexOf(id);
+            return (
+              <div key={id} className="radek" style={{ gap: 6, padding: '3px 0', borderBottom: '1px solid var(--line)' }} data-testid={`pas-skupina-${id}`}>
+                <input type="checkbox" checked={zap} disabled={sk.povinna} onChange={(e) => zmen({ pasNastroju: e.target.checked ? [...poradi, id] : poradi.filter((x) => x !== id) })} aria-label={`Zobrazit skupinu ${sk.nazev}`} />
+                <span style={{ flex: 1, opacity: zap ? 1 : 0.55 }}>{sk.nazev}</span>
+                <button className="btn mal" disabled={!zap || i <= 0} onClick={() => zmen({ pasNastroju: posun(poradi, i, -1) })} aria-label="Posunout doleva">
+                  ↑
+                </button>
+                <button className="btn mal" disabled={!zap || i >= poradi.length - 1} onClick={() => zmen({ pasNastroju: posun(poradi, i, 1) })} aria-label="Posunout doprava">
+                  ↓
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <div className="sloupec" style={{ gap: 2 }}>
+          <div className="lbl">Součástky v pásu</div>
+          {souc.map((t, i) => (
+            <div key={t} className="radek" style={{ gap: 6, padding: '3px 0', borderBottom: '1px solid var(--line)' }} data-testid={`pas-soucastka-${t}`}>
+              <span style={{ flex: 1 }}>{definice(t).nazev}</span>
+              <button className="btn mal" disabled={i === 0} onClick={() => zmen({ soucastkyPasu: posun(souc, i, -1) })} aria-label="Posunout doleva">
+                ↑
+              </button>
+              <button className="btn mal" disabled={i === souc.length - 1} onClick={() => zmen({ soucastkyPasu: posun(souc, i, 1) })} aria-label="Posunout doprava">
+                ↓
+              </button>
+              <button className="btn mal" onClick={() => zmen({ soucastkyPasu: souc.filter((x) => x !== t) })} aria-label={`Odebrat ${definice(t).nazev}`}>
+                ×
+              </button>
+            </div>
+          ))}
+          <div className="radek" style={{ gap: 6, marginTop: 4 }}>
+            <select className="field" value={pridat} onChange={(e) => setPridat(e.target.value)} aria-label="Přidat součástku do pásu" data-testid="pas-pridat-vyber">
+              <option value="">— přidat součástku —</option>
+              {Object.values(SOUCASTKY)
+                .filter((d) => !souc.includes(d.typ))
+                .map((d) => (
+                  <option key={d.typ} value={d.typ}>
+                    {d.nazev}
+                  </option>
+                ))}
+            </select>
+            <button className="btn" disabled={!pridat} onClick={() => (zmen({ soucastkyPasu: [...souc, pridat] }), setPridat(''))} data-testid="pas-pridat">
+              Přidat
+            </button>
+            <button className="btn" onClick={() => zmen({ pasNastroju: [], soucastkyPasu: [] })}>
+              Výchozí
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

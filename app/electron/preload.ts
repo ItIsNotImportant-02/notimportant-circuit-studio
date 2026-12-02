@@ -19,6 +19,7 @@ api.priMostu = (f: (akce: string, a: Record<string, unknown>) => Promise<unknown
   });
 api.mcpInfo = () => ipcRenderer.invoke('nics:mcpInfo');
 api.mcpRestart = () => ipcRenderer.invoke('nics:mcpRestart');
+api.nastavZoom = (f: number) => ipcRenderer.invoke('nics:zoom', f);
 api.priMcpAktivite = (f: () => void) => ipcRenderer.on('nics:mcpAktivita', () => f());
 
 contextBridge.exposeInMainWorld('nics', api);

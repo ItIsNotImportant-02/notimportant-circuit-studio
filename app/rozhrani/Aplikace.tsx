@@ -74,6 +74,9 @@ function Nabidka() {
     Zobrazit: [
       { popis: 'Editor obvodu', akce: () => st.navigace({ typ: 'editor' }), zakazano: !st.obvod },
       { popis: 'Panel výsledků', zkratka: 'F8', akce: () => st.set({ panelVysledku: !st.panelVysledku }) },
+      { popis: st.predvolby?.rozlozeni?.levySbalen ? 'Rozbalit levý panel' : 'Sbalit levý panel', akce: () => st.ulozPredvolby({ rozlozeni: { ...(st.predvolby?.rozlozeni ?? {}), levySbalen: !st.predvolby?.rozlozeni?.levySbalen } }) },
+      { popis: st.predvolby?.rozlozeni?.pravySbalen ? 'Rozbalit panel Vlastnosti' : 'Sbalit panel Vlastnosti', akce: () => st.ulozPredvolby({ rozlozeni: { ...(st.predvolby?.rozlozeni ?? {}), pravySbalen: !st.predvolby?.rozlozeni?.pravySbalen } }) },
+      { popis: 'Výchozí rozložení panelů', akce: () => st.ulozPredvolby({ rozlozeni: {} }) },
       { popis: 'Pohled Bloky', akce: () => st.set({ pohled: 'bloky' }) },
       { popis: 'Pohled Součástky', akce: () => st.set({ pohled: 'soucastky' }) },
       { popis: 'Přizpůsobit plátno', akce: () => window.dispatchEvent(new Event('nics:prizpusob')) },
@@ -175,6 +178,17 @@ function ClaudeAktivni() {
   );
 }
 
+/** Krok zoomu rozhraní: +1 větší, −1 menší, 0 = 100 %. Uloží se do předvoleb. */
+function zmenZoomRozhrani(smer: -1 | 0 | 1) {
+  const s = useStav.getState();
+  const z = s.predvolby?.zoomRozhrani ?? 1;
+  const kroky = [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5, 1.75, 2];
+  let i = kroky.findIndex((k) => Math.abs(k - z) < 0.01);
+  if (i < 0) i = 2;
+  const novy = smer === 0 ? 1 : kroky[Math.max(0, Math.min(kroky.length - 1, i + smer))];
+  s.ulozPredvolby({ zoomRozhrani: novy }).catch(() => undefined);
+}
+
 export function Aplikace() {
   const st = useStav();
   const [chyba, setChyba] = useState<string>();
@@ -189,10 +203,19 @@ export function Aplikace() {
       else if (akce === 'spustit') s.simuluj();
       else if (akce === 'vysledky') s.set({ panelVysledku: !s.panelVysledku });
       else if (akce === 'predvolby') s.navigace({ typ: 'predvolby' });
+      else if (akce === 'zoom+') zmenZoomRozhrani(1);
+      else if (akce === 'zoom-') zmenZoomRozhrani(-1);
+      else if (akce === 'zoom0') zmenZoomRozhrani(0);
       else if (akce.startsWith('export-')) exportuj(akce.slice(7) as 'bom' | 'kicad' | 'netlist');
     });
     const klavesa = (e: KeyboardEvent) => {
       const ctrl = e.ctrlKey || e.metaKey;
+      // Ctrl + / Ctrl − / Ctrl 0: zoom celého rozhraní (v Electronu to obslouží nabídka Zobrazit)
+      if (ctrl && !e.altKey && !window.nics && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') && !(e.target as HTMLElement)?.closest?.('input,textarea,select')) {
+        e.preventDefault();
+        zmenZoomRozhrani(e.key === '0' ? 0 : e.key === '-' ? -1 : 1);
+        return;
+      }
       if (ctrl && e.key === ',') {
         e.preventDefault();
         useStav.getState().navigace({ typ: 'predvolby' });
@@ -240,11 +263,20 @@ export function Aplikace() {
   useEffect(() => {
     document.body.className = `t-${motiv}`;
   }, [motiv]);
+  // zoom celého rozhraní: v Electronu jako zoom okna, v prohlížeči přes CSS zoom
+  const zoomRozhrani = p?.zoomRozhrani ?? 1;
+  useEffect(() => {
+    if (window.nics?.nastavZoom) {
+      window.nics.nastavZoom(zoomRozhrani).catch(() => undefined);
+      document.documentElement.style.removeProperty('zoom');
+    } else if (zoomRozhrani === 1) document.documentElement.style.removeProperty('zoom');
+    else document.documentElement.style.setProperty('zoom', String(zoomRozhrani));
+  }, [zoomRozhrani]);
 
   const o = st.obrazovka;
   const titulekDok = o.typ === 'editor' && st.obvod ? `${st.dokument.druh === 'blok' ? 'blok ' : ''}${st.obvod.id}${st.neulozeno ? ' • neuloženo' : st.obvod.upraveno ? ` · uloženo ${new Date(st.obvod.upraveno).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}` : ''}` : '';
   return (
-    <div className={`app t-${motiv} hustota-${p?.hustota ?? 'normalni'} ${p?.animaceProudu === false ? 'bez-animace' : ''}`} style={styl}>
+    <div className={`app t-${motiv} hustota-${p?.hustota ?? 'normalni'} ikony-${p?.velikostIkon ?? 'stredni'} ${p?.animaceProudu === false ? 'bez-animace' : ''}`} style={styl}>
       <div style={{ height: 30, display: 'flex', alignItems: 'center', gap: 12, padding: '0 10px', background: 'var(--chrome)', borderBottom: '1px solid var(--line)', flexShrink: 0 }}>
         <button style={{ display: 'flex', alignItems: 'center', gap: 7, border: 0, background: 'transparent', color: 'var(--text)', cursor: 'pointer', padding: 0 }} onClick={() => st.navigace({ typ: 'domov' })} title="Domů">
           <Logo />

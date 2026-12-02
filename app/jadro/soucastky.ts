@@ -1196,6 +1196,8 @@ const laboratorniZdroj: DefiniceSoucastky = {
     { id: 'napeti', nazev: 'Nastavené napětí', jednotka: 'V', vychozi: '12' },
     { id: 'omezeni', nazev: 'Proudové omezení', jednotka: 'A', vychozi: '100m' },
     { id: 'vystup', nazev: 'Výstup', jednotka: '', vychozi: 'zapnuto', volby: ['zapnuto', 'vypnuto'], text: true },
+    { id: 'umax', nazev: 'Rozsah napětí (U max)', jednotka: 'V', vychozi: '30', popis: 'Konec stupnice ovladače napětí na panelu zdroje ve schématu.' },
+    { id: 'imax', nazev: 'Rozsah proudu (I max)', jednotka: 'A', vychozi: '1', popis: 'Konec stupnice ovladače proudového omezení na panelu zdroje.' },
   ],
   vodiveDC: [[0, 1]],
   urovne: ['idealni', 'realna'],
