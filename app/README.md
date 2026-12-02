@@ -6,7 +6,7 @@ Electron + TypeScript + React, simulace přes ngspice (sdílená knihovna, FFI `
 
 - Node.js 22+
 - ngspice jako sdílená knihovna:
-  - Linux: `apt install libngspice0` (ověřeno s ngspice 42),
+  - Linux: `apt install libngspice0 ngspice` (ověřeno s ngspice 42; balíček `ngspice` přináší modely XSPICE),
   - Windows: `ngspice.dll` do `resources/ngspice/win32/` nebo cesta v Předvolbách (neověřeno, viz `resources/ngspice/README.md`).
 
 ## Příkazy

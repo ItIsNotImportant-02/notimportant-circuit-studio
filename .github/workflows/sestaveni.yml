@@ -27,7 +27,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - name: ngspice
-        run: sudo apt-get update && sudo apt-get install -y libngspice0 xvfb
+        run: sudo apt-get update && sudo apt-get install -y libngspice0 ngspice xvfb
       - run: npm ci
       - run: npm run typecheck
       - run: npx vitest run

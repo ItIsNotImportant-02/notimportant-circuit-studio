@@ -20,4 +20,4 @@ Skript `node skripty/over-ngspice.mjs` vypíše, kterou knihovnu by aplikace pou
 
 ## Linux
 
-Stačí systémový balíček (`apt install libngspice0` nebo `ngspice`), nic se nepřibaluje.
+Stačí systémové balíčky `libngspice0` (knihovna) a `ngspice` (modely XSPICE `*.cm`, bez nich nefungují logické a Schmittovy obvody), nic se nepřibaluje.
