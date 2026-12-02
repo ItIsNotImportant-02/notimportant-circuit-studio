@@ -105,3 +105,9 @@ td.num,th.num{text-align:right;font-family:var(--font-mono);white-space:nowrap}
 .ikony-velke .tb>svg{transform:scale(1.45)}
 /* táhla panelů */
 .tahlo:hover,.tahlo.tazeno{background:var(--accent);opacity:.45}
+
+/* místo chyby v obvodu (klik na hlášení): krátce blikne a zůstane */
+.zvyrazneni-chyby { animation: blik-chyby 0.45s ease-in-out 3; }
+@keyframes blik-chyby { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
+.zprava-klik { cursor: pointer; }
+.zprava-klik:hover { outline: 1px solid var(--err); }

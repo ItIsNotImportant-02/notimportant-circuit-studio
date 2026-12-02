@@ -397,12 +397,19 @@ function Netlist({ v }: { v?: VysledekObvodu }) {
 }
 
 function Zpravy({ v }: { v?: VysledekObvodu }) {
+  const ukazHlaseni = useStav((s) => s.ukazHlaseni);
   if (!v) return <div className="dim">Zatím žádná simulace.</div>;
   return (
     <div className="sloupec" style={{ gap: 6 }}>
       {v.hlaseni.length === 0 && <div className="ok">Bez chyb a upozornění. Simulace trvala {Math.round(v.trvaniMs)} ms.</div>}
       {v.hlaseni.map((h, i) => (
-        <div key={i} className={h.uroven === 'chyba' ? 'box-err' : 'box-warn'} data-testid="zprava">
+        <div
+          key={i}
+          className={`${h.uroven === 'chyba' ? 'box-err' : 'box-warn'}${h.ref?.length || h.uzly?.length || h.piny?.length ? ' zprava-klik' : ''}`}
+          data-testid="zprava"
+          title={h.ref?.length || h.uzly?.length || h.piny?.length ? 'Klikni: ukáže místo v obvodu' : undefined}
+          onClick={() => ukazHlaseni(h)}
+        >
           <span className="stitek" style={{ borderColor: h.uroven === 'chyba' ? 'var(--err)' : 'var(--warn)', color: h.uroven === 'chyba' ? 'var(--err)' : 'var(--warn)' }}>
             {h.uroven === 'chyba' ? 'chyba' : 'upozornění'}
           </span>

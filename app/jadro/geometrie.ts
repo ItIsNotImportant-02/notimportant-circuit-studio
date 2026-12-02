@@ -411,7 +411,8 @@ export function odvodSite(
     const def = blokDef(b)!;
     pinyBloku[b.ref] = p.map((x, i) => {
       const koren = uf.f(klic(x));
-      if (!finalni.has(koren) && !jeSpojeny(koren, x)) return '';
+      // nezapojený napájecí vývod se sám připojí na globální síť stejného jména (VCC, VEE…)
+      if (!finalni.has(koren) && !jeSpojeny(koren, x)) return def.porty[i].smer === 'napajeni' ? sanitizuj(def.porty[i].id) : '';
       return jmenoUzlu(koren, `N_${sanitizuj(b.ref)}_${sanitizuj(def.porty[i].id)}`);
     });
   }

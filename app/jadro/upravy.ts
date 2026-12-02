@@ -39,7 +39,11 @@ export type Uprava =
       posunUdaje?: Bod | null;
       spojnice?: 'vzdy' | 'vyber' | 'nikdy' | null;
       zamceno?: boolean;
-    };
+    }
+  /** varianta vnitřku bloku u instance (id varianty, nebo 'auto' = podle přepínače Modely) */
+  | { op: 'nastav_variantu'; ref: string; varianta: string }
+  /** napětí globální napájecí sítě (VCC, VEE…) pro nezapojené napájecí vývody bloků; null = výchozí */
+  | { op: 'nastav_napajeni'; sit: string; napeti: string | null };
 
 const ROTACE = [0, 90, 180, 270];
 const rot = (r?: number): Otoceni | undefined => {
@@ -158,6 +162,22 @@ export function aplikujUpravy(vstup: Obvod, upravy: Uprava[]): { obvod: Obvod; z
         if (refy().includes(ref)) throw new Error(`${kde}: označení ${ref} už existuje.`);
         o.bloky.push({ ref, blok: { id: u.id, verze: u.verze ?? 'koncept' }, parametry: u.parametry ?? {}, piny: [], umisteni: { x: cele(u.x, kde), y: cele(u.y, kde), rot: rot(u.rot) } });
         zmeny.push(`vložen blok ${u.id} jako ${ref}`);
+        break;
+      }
+      case 'nastav_variantu': {
+        const b = o.bloky.find((x) => x.ref === u.ref);
+        if (!b) throw new Error(`${kde}: blok ${u.ref} v obvodu není.`);
+        if (u.varianta === 'auto' || !u.varianta) delete b.varianta;
+        else b.varianta = u.varianta;
+        zmeny.push(`${u.ref}: varianta ${u.varianta || 'auto'}`);
+        break;
+      }
+      case 'nastav_napajeni': {
+        const n = { ...(o.simulace.napajeni ?? {}) };
+        if (u.napeti === null) delete n[u.sit];
+        else n[u.sit] = u.napeti;
+        o.simulace = { ...o.simulace, napajeni: Object.keys(n).length ? n : undefined };
+        zmeny.push(`napájení ${u.sit} = ${u.napeti ?? 'výchozí'}`);
         break;
       }
       case 'nastav_analyzy':

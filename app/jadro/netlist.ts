@@ -11,6 +11,7 @@ import { definice, spiceJmeno, type KontextNetlistu } from './soucastky';
 import { hodnotaProSpice, formatujSpice, zkusParsovat } from './jednotky';
 import type { Dil } from './katalog';
 import { vnitrekSeZemniSiti } from './zemBloku';
+import { ID_IDEALNI, blokVarianty, vyberVariantu, vychoziNapajeni } from './varianty';
 
 export class ChybaNetlistu extends Error {
   constructor(
@@ -49,7 +50,7 @@ export interface MapaVysledku {
   /** rezistory s číselnou hodnotou (proud v AC analýze se dopočítá z napětí, ngspice ho neukládá) */
   odpory?: Record<string, { a: string; b: string; R: number }>;
   /** ref instance bloku → jméno instance a podobvodu */
-  bloky: Record<string, { instance: string; subckt: string; uzly: Record<string, string>; proudy: Record<string, string> }>;
+  bloky: Record<string, { instance: string; subckt: string; uzly: Record<string, string>; proudy: Record<string, string>; varianta?: string }>;
 }
 
 export interface Netlist {
@@ -70,9 +71,10 @@ export function jmenoUzlu(uzel: string, vSubcktu = false): string {
   return s.startsWith('_') ? `u${s}` : s;
 }
 
-export function jmenoPodobvodu(odkaz: OdkazNaBlok): string {
+export function jmenoPodobvodu(odkaz: OdkazNaBlok, varianta = ID_IDEALNI): string {
   const id = odkaz.id.replace(/[^A-Za-z0-9_]/g, '_');
-  return `blk_${id}_${odkaz.verze === 'koncept' ? 'k' : `v${odkaz.verze}`}`;
+  const v = varianta === ID_IDEALNI ? '' : `_${varianta.replace(/[^A-Za-z0-9_]/g, '_')}`;
+  return `blk_${id}_${odkaz.verze === 'koncept' ? 'k' : `v${odkaz.verze}`}${v}`;
 }
 
 interface Stav {
@@ -146,12 +148,17 @@ function generujUroven(
 
   for (const b of bloky) {
     kontrolaRef(b.ref);
-    const blok = nactiBlok(b.blok, stav);
-    const subckt = generujPodobvod(blok, b.blok, stav);
+    const zaklad = nactiBlok(b.blok, stav);
+    // varianta vnitřku (chyba 53): pevná u instance, jinak podle úrovně modelů
+    const varianta = vyberVariantu(zaklad, b, stav.uroven);
+    const blok = blokVarianty(zaklad, varianta);
+    const subckt = generujPodobvod(blok, b.blok, stav, varianta);
     if (b.piny.length !== blok.porty.length) {
       throw new ChybaNetlistu(`Blok ${b.ref} (${blok.nazev}) má ${blok.porty.length} portů, ale připojeno je ${b.piny.length}.`, [b.ref]);
     }
     const piny = b.piny.map((u, i) => {
+      // nezapojený napájecí vývod: globální síť stejného jména (jen v hlavním obvodu)
+      if (!u && blok.porty[i].smer === 'napajeni' && !ctx.vSubcktu) return jmenoUzlu(blok.porty[i].id);
       if (!u) throw new ChybaNetlistu(`Port ${blok.porty[i].id} bloku ${b.ref} není připojený.`, [b.ref]);
       return jmenoUzlu(u, ctx.vSubcktu);
     });
@@ -167,7 +174,7 @@ function generujUroven(
       });
     const instance = spiceJmeno('X', b.ref);
     radky.push(`${instance} ${piny.join(' ')} ${subckt}${parametry.length ? ` ${parametry.join(' ')}` : ''}`);
-    if (mapa) for (const u of b.piny) mapa.uzly[u] = jmenoUzlu(u, ctx.vSubcktu).toLowerCase();
+    if (mapa) b.piny.forEach((u, i) => (mapa.uzly[u || blok.porty[i].id] = piny[i].toLowerCase()));
     if (mapaBloku) {
       // vnitřní uzly a proudy bloku (pro rozbalené zobrazení)
       const vnitrniMapa = { uzly: {} as Record<string, string>, proudy: {} as Record<string, string>, vektory: {}, prvky: {} } as MapaVysledku;
@@ -181,7 +188,7 @@ function generujUroven(
       if (vnitrek.lokalni && porty.has(vnitrek.lokalni)) uzly['0'] = porty.get(vnitrek.lokalni)!;
       const proudy: Record<string, string> = {};
       for (const [ref, v] of Object.entries(vnitrniMapa.proudy)) proudy[ref] = vektorVPodobvodu(v, pre);
-      mapaBloku[b.ref] = { instance: pre, subckt, uzly, proudy };
+      mapaBloku[b.ref] = { instance: pre, subckt, uzly, proudy, varianta: varianta === ID_IDEALNI ? undefined : varianta };
     }
   }
   return radky;
@@ -216,8 +223,8 @@ function vnitrekSLokalniZemi(blok: Blok): ReturnType<typeof vnitrekSeZemniSiti> 
   return { ...v, spojky };
 }
 
-function generujPodobvod(blok: Blok, odkaz: OdkazNaBlok, stav: Stav): string {
-  const jmeno = jmenoPodobvodu(odkaz);
+function generujPodobvod(blok: Blok, odkaz: OdkazNaBlok, stav: Stav, varianta = ID_IDEALNI): string {
+  const jmeno = jmenoPodobvodu(odkaz, varianta);
   if (stav.podobvody.has(jmeno)) return jmeno;
   if (stav.rozpracovane.includes(jmeno)) {
     throw new ChybaNetlistu(`Cyklická závislost bloků: ${[...stav.rozpracovane, jmeno].join(' → ')}.`);
@@ -231,7 +238,7 @@ function generujPodobvod(blok: Blok, odkaz: OdkazNaBlok, stav: Stav): string {
   const zakladni = blok.parametry.filter((p) => !p.vyraz).map((p) => `${p.id}=${hodnotaProSpice(p.vychozi)}`);
   const odvozene = blok.parametry.filter((p) => p.vyraz).map((p) => `.param ${p.id}={${p.vyraz}}`);
   const radky = [
-    `* blok ${blok.nazev} (${blok.id}, verze ${blok.verze})`,
+    `* blok ${blok.nazev} (${blok.id}, verze ${blok.verze}${varianta === ID_IDEALNI ? '' : `, varianta ${varianta}`})`,
     `.subckt ${jmeno} ${porty.join(' ')}${zakladni.length ? ` params: ${zakladni.join(' ')}` : ''}`,
     ...odvozene,
     ...telo,
@@ -289,12 +296,40 @@ function radekAnalyzy(a: Analyza, mapa: MapaVysledku): string {
 }
 
 /** Sestaví netlist obvodu. */
+/**
+ * Napájecí sítě bloků (VCC, VEE…), které v obvodu nic nebudí: simulace přidá výchozí zdroj
+ * podle nastavení obvodu (chyba 53a) a ohlásí to.
+ */
+function vychoziNapajeci(obvod: Pick<Obvod, 'soucastky' | 'bloky' | 'simulace'>, stav: Stav, mapa: MapaVysledku): string[] {
+  const buzene = new Set<string>();
+  for (const s of obvod.soucastky) if (s.typ !== 'port' && s.typ !== 'zem') for (const u of s.piny) if (u) buzene.add(jmenoUzlu(u));
+  const site = new Map<string, string>();
+  for (const b of obvod.bloky) {
+    const blok = stav.moznosti.bloky?.(b.blok);
+    if (!blok) continue;
+    blok.porty.forEach((p, i) => {
+      if (p.smer !== 'napajeni') return;
+      const u = jmenoUzlu(b.piny[i] || p.id);
+      if (u !== '0' && !buzene.has(u) && !site.has(u)) site.set(u, b.ref);
+    });
+  }
+  const radky: string[] = [];
+  for (const [u, ref] of site) {
+    const nap = vychoziNapajeni(u, obvod.simulace?.napajeni);
+    radky.push(`V_napajeni_${u} ${u} 0 DC ${hodnotaProSpice(nap)}`);
+    mapa.uzly[u] = u.toLowerCase();
+    stav.hlaseni.push({ uroven: 'info', kod: 'vychozi-napajeni', zprava: `Napájecí síť ${u} (blok ${ref}) nic nebudí, simulace použila výchozí ${nap} V. Napětí změníš v nastavení obvodu (Napájení), nebo síť zapoj ke zdroji.`, ref: [ref] });
+  }
+  return radky;
+}
+
 export function generujNetlist(obvod: Pick<Obvod, 'nazev' | 'soucastky' | 'bloky' | 'analyzy' | 'simulace'>, moznosti: MoznostiNetlistu = {}): Netlist {
   const uroven = moznosti.uroven ?? obvod.simulace?.uroven ?? 'idealni';
   const stav: Stav = { moznosti, uroven, podobvody: new Map(), rozpracovane: [], include: new Set(), hlaseni: [] };
   const ctx = novyKontext(stav, false);
   const mapa: MapaVysledku = { uzly: {}, proudy: {}, vektory: {}, prvky: {}, bloky: {} };
   const telo = generujUroven(obvod.soucastky, obvod.bloky, stav, ctx, mapa, mapa.bloky);
+  telo.push(...vychoziNapajeci(obvod, stav, mapa));
   const analyzy = moznosti.analyzy ?? obvod.analyzy;
   const radkyAnalyz = analyzy.map((a) => radekAnalyzy(a, mapa));
   const teplota = moznosti.teplota ?? obvod.simulace?.teplota;

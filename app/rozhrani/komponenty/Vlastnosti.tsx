@@ -1,7 +1,7 @@
 /**
  * Panel vlastností vybraného prvku (součástka, blok, vodič, návěští) nebo celého obvodu (analýzy).
  */
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useStav, useNazvyUzlu } from '../stav';
 import { api } from '../api';
 import { definice, NAZVY_KATEGORII } from '../../jadro/soucastky';
@@ -13,6 +13,7 @@ import { Dialog } from './Dialog';
 import { TlacitkoSbalit } from './Rozlozeni';
 import { Vzorec } from './Vzorec';
 import { vlastnostiKParametrizaci, parametrizujHodnotu } from '../../jadro/bloky';
+import { variantyBloku, vyberVariantu, vychoziNapajeni } from '../../jadro/varianty';
 
 const fh = (x: number | undefined, j: string, c = 4) => (x === undefined || !Number.isFinite(x) ? '—' : formatujHodnotu(x, j, { cislic: c }));
 
@@ -374,6 +375,7 @@ function BlokPanel({ refId, el }: { refId: string; el?: Elektrika }) {
   const rozbalene = useStav((s) => s.rozbalene);
   const defBloku = useStav((s) => s.defBloku);
   const prehled = useStav((s) => s.prehled);
+  const uroven = useStav((s) => s.uroven);
   const b = obvod.bloky.find((x) => x.ref === refId);
   const def = b ? defBloku(b) : undefined;
   const [porovnani, setPorovnani] = useState<Awaited<ReturnType<typeof api.porovnaniVzorcu>>>();
@@ -430,6 +432,31 @@ function BlokPanel({ refId, el }: { refId: string; el?: Elektrika }) {
         </div>
       </div>
       <div className="scroll" style={{ flex: 1, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {def && (def.varianty?.length ?? 0) > 0 && (
+          <div className="sloupec" data-testid="varianta-bloku">
+            <div className="lbl">Varianta</div>
+            <select
+              className="field"
+              value={b.varianta ?? 'auto'}
+              aria-label="Varianta bloku"
+              data-testid="vyber-varianty"
+              onChange={(e) => zmen((o) => {
+                const x = o.bloky.find((y) => y.ref === refId)!;
+                if (e.target.value === 'auto') delete x.varianta;
+                else x.varianta = e.target.value;
+                return o;
+              })}
+            >
+              <option value="auto">auto – podle přepínače Modely (teď {variantyBloku(def).find((v) => v.id === vyberVariantu(def, undefined, uroven))?.nazev})</option>
+              {variantyBloku(def).map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.nazev} ({v.druh === 'idealni' ? 'ideální' : v.druh === 'realna' ? 'reálná' : 'díly'})
+                </option>
+              ))}
+            </select>
+            <div className="dim" style={{ fontSize: 11 }}>Všechny varianty mají stejné vývody, takže dráty zůstanou. Přepínač Modely v pásu nástrojů přepne všechny bloky na „auto“ najednou.</div>
+          </div>
+        )}
         <div className="sloupec">
           <div className="lbl">Verze</div>
           <select
@@ -544,6 +571,8 @@ function ObvodPanel() {
   const analyza = useStav((s) => s.analyza);
   const set = useStav((s) => s.set);
   const dokument = useStav((s) => s.dokument);
+  const defBloku = useStav((s) => s.defBloku);
+  const napajeciSite = [...new Set(obvod.bloky.flatMap((b) => (defBloku(b)?.porty ?? []).map((p, i) => (p.smer === 'napajeni' ? (b.piny[i] || p.id).replace(/[^A-Za-z0-9_]/g, '_') : '')).filter((x) => x && x !== '0')))];
   return (
     <div className="scroll" style={{ flex: 1, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="sloupec">
@@ -563,6 +592,26 @@ function ObvodPanel() {
             <span className="lbl">Teplota</span>
             <PoleHodnoty hodnota={String(obvod.simulace.teplota ?? 27)} popis="Teplota" sirka={60} onZmena={(h) => zmen((o) => ((o.simulace.teplota = Number(h.replace(',', '.')) || 27), o))} />
           </div>
+          {napajeciSite.length > 0 && (
+            <div className="sloupec" data-testid="napajeni-obvodu">
+              <div className="lbl">Napájení bloků</div>
+              <div className="mrizka2">
+                {napajeciSite.map((sit) => (
+                  <Fragment key={sit}>
+                    <span className="mono">{sit}</span>
+                    <PoleHodnoty
+                      hodnota={obvod.simulace.napajeni?.[sit] ?? vychoziNapajeni(sit)}
+                      popis={`Napětí ${sit}`}
+                      sirka={70}
+                      test={`napajeni-${sit}`}
+                      onZmena={(h) => zmen((o) => ((o.simulace.napajeni = { ...(o.simulace.napajeni ?? {}), [sit]: h.trim() || vychoziNapajeni(sit) }), o))}
+                    />
+                  </Fragment>
+                ))}
+              </div>
+              <div className="dim" style={{ fontSize: 11 }}>Nezapojené napájecí vývody bloků (VCC, VEE…) jsou spojené se sítí stejného jména. Když ji nic nebudí, simulace použije toto napětí proti zemi. Vlastní zdroj připojíš názvem uzlu se stejným jménem.</div>
+            </div>
+          )}
           <div className="sloupec">
             <div className="radek" style={{ justifyContent: 'space-between' }}>
               <span className="lbl">Analýzy</span>

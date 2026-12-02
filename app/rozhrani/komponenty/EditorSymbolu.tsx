@@ -50,7 +50,9 @@ export function EditorSymbolu() {
   const svg = useRef<SVGSVGElement>(null);
 
   const balik = dokument.druh === 'blok' ? dokument.balik : undefined;
-  const blok = useMemo(() => (balik ? blokZEditoru(balik, obvod) : undefined), [balik, obvod]);
+  // varianta má rozhraní z ideální varianty: značka se počítá z ní a velikost se tu nemění
+  const varianta = dokument.druh === 'blok' ? dokument.varianta : undefined;
+  const blok = useMemo(() => (balik ? blokZEditoru(balik, varianta ? balik.blok.vnitrek : obvod) : undefined), [balik, obvod, varianta]);
   const bezKresby = useMemo(() => (blok ? { ...blok, symbol: { ...blok.symbol, kresba: undefined } } : undefined), [blok]);
   const defBloku = useMemo(() => (b: Pick<InstanceBloku, 'blok'>) => (blok && b.blok.id === blok.id ? bezKresby : defGlobal(b)), [blok, bezKresby, defGlobal]);
   const instance = useMemo(() => ({ soucastky: [], bloky: [{ ref: 'B1', blok: { id: blok?.id ?? '', verze: 'koncept' as const }, parametry: {}, piny: [], umisteni: { x: 0, y: 0 } }], kresba: { vodice: [], navesti: [] } }), [blok?.id]);
@@ -207,10 +209,11 @@ export function EditorSymbolu() {
           <div className="lbl">Velikost (dílky)</div>
           <div className="row" style={{ gap: 6, fontSize: 12 }}>
             šířka
-            <input className="field mono" type="number" step={2} min={4} style={{ width: 56 }} value={sym.sirka} onChange={(e) => velikost(Number(e.target.value), sym.vyska)} data-testid="symbol-sirka" />
+            <input className="field mono" type="number" step={2} min={4} style={{ width: 56 }} disabled={!!varianta} value={sym.sirka} onChange={(e) => velikost(Number(e.target.value), sym.vyska)} data-testid="symbol-sirka" />
             výška
-            <input className="field mono" type="number" step={2} min={4} style={{ width: 56 }} value={sym.vyska} onChange={(e) => velikost(sym.sirka, Number(e.target.value))} data-testid="symbol-vyska" />
+            <input className="field mono" type="number" step={2} min={4} style={{ width: 56 }} disabled={!!varianta} value={sym.vyska} onChange={(e) => velikost(sym.sirka, Number(e.target.value))} data-testid="symbol-vyska" />
           </div>
+          {varianta && <div className="dim" style={{ fontSize: 11 }}>Velikost a vývody patří rozhraní, mění se v ideální variantě.</div>}
           {blok.symbol?.ramecek && <div className="dim" style={{ fontSize: 11 }}>Blok z ohraničení: porty zůstávají na hraně a posunou se s ní. Hranici jde táhnout i v pohledu Součástky.</div>}
         </div>
         {prvek && (

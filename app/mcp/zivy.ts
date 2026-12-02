@@ -66,6 +66,8 @@ const uprava = z.discriminatedUnion('op', [
     spojnice: z.enum(['vzdy', 'vyber', 'nikdy']).nullable().optional(),
     zamceno: z.boolean().optional().describe('zamknout popisky / anotaci proti odtažení'),
   }),
+  z.object({ op: z.literal('nastav_variantu'), ref: z.string().describe('ref instance bloku'), varianta: z.string().describe('id varianty (idealni, realna…) nebo auto = podle přepínače Modely') }),
+  z.object({ op: z.literal('nastav_napajeni'), sit: z.string().describe('jméno napájecí sítě, např. VCC'), napeti: z.string().nullable().describe('napětí, např. 12 nebo -12; null = výchozí (VCC 15 V, VEE −15 V)') }),
 ]);
 
 export async function vytvorZivyServer(m: MoznostiZivehoMcp): Promise<McpServer> {

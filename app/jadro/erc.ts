@@ -62,7 +62,7 @@ export interface MoznostiERC {
   bloky?: (odkaz: OdkazNaBlok) => Blok | undefined;
   /** uvnitř bloku: porty jsou připojené zvenku, zem není povinná */
   /** porty bloku; `zem` = zemní porty (GND…), uvnitř je jejich síť uzel 0 */
-  vBloku?: { porty: string[]; zem?: string[] };
+  vBloku?: { porty: string[]; zem?: string[]; napajeni?: string[] };
 }
 
 /** Vodivé cesty mezi porty bloku (rekurzivně přes vnořené bloky). */
@@ -150,7 +150,7 @@ export function kontrolaERC(
       const u = s.piny[i];
       if (!u) {
         if (!p.volitelny) {
-          hlaseni.push({ uroven: 'chyba', kod: 'nepripojeny-pin', zprava: `Pin „${p.nazev}“ součástky ${s.ref} není připojený.`, reseni: 'Připoj pin vodičem, nebo součástku odstraň.', ref: [s.ref] });
+          hlaseni.push({ uroven: 'chyba', kod: 'nepripojeny-pin', zprava: `Pin „${p.nazev}“ součástky ${s.ref} není připojený.`, reseni: 'Připoj pin vodičem, nebo součástku odstraň.', ref: [s.ref], piny: [{ ref: s.ref, pin: i }] });
         }
         return;
       }
@@ -187,7 +187,8 @@ export function kontrolaERC(
     blok.porty.forEach((p, i) => {
       const u = b.piny[i];
       if (!u) {
-        hlaseni.push({ uroven: 'chyba', kod: 'nepripojeny-port', zprava: `Port ${p.id} bloku ${b.ref} není připojený.`, ref: [b.ref] });
+        if (p.smer === 'napajeni') return; // připojí se sám na globální síť stejného jména
+        hlaseni.push({ uroven: 'chyba', kod: 'nepripojeny-port', zprava: `Port ${p.id} bloku ${b.ref} není připojený.`, ref: [b.ref], piny: [{ ref: b.ref, pin: i }] });
         return;
       }
       pridejPripojeni(u, b.ref, p.id);
@@ -231,6 +232,7 @@ export function kontrolaERC(
         zprava: `${plovouci.length > 1 ? 'Uzly' : 'Uzel'} ${plovouci.join(', ')} ${plovouci.length > 1 ? 'nemají' : 'nemá'} stejnosměrnou cestu k zemi (plovoucí uzel).`,
         reseni: 'Typicky uzel mezi dvěma kondenzátory nebo za zdrojem proudu. Přidej vodivou cestu k zemi, např. velký rezistor (1 GΩ).',
         ref: refyPlov,
+        uzly: plovouci,
       });
     }
   }
@@ -239,7 +241,7 @@ export function kontrolaERC(
   for (const [u, p] of pripojeni) {
     if (u === '0' || moznosti.vBloku?.porty.includes(u)) continue;
     if (p.length === 1 && p[0].pin !== 'port') {
-      hlaseni.push({ uroven: 'upozorneni', kod: 'volny-konec', zprava: `Uzel ${u} je připojený jen k ${p[0].ref} (pin ${p[0].pin}).`, reseni: 'Zkontroluj, jestli vodič opravdu končí na pinu další součástky.', ref: [p[0].ref] });
+      hlaseni.push({ uroven: 'upozorneni', kod: 'volny-konec', zprava: `Uzel ${u} je připojený jen k ${p[0].ref} (pin ${p[0].pin}).`, reseni: 'Zkontroluj, jestli vodič opravdu končí na pinu další součástky.', ref: [p[0].ref], uzly: [u] });
     }
   }
 
@@ -267,7 +269,7 @@ export function kontrolaERC(
     for (const u of [z.a, z.b]) {
       if (u === '0') continue;
       if (vodive.najdi(u) !== vodive.najdi('0')) {
-        hlaseni.push({ uroven: 'chyba', kod: 'zdroj-proudu-naprazdno', zprava: `Ideální zdroj proudu ${z.ref} teče do rozpojeného obvodu (uzel ${u}).`, reseni: 'Zdroj proudu potřebuje uzavřenou vodivou cestu. Připoj zátěž.', ref: [z.ref] });
+        hlaseni.push({ uroven: 'chyba', kod: 'zdroj-proudu-naprazdno', zprava: `Ideální zdroj proudu ${z.ref} teče do rozpojeného obvodu (uzel ${u}).`, reseni: 'Zdroj proudu potřebuje uzavřenou vodivou cestu. Připoj zátěž.', ref: [z.ref], uzly: [u] });
         break;
       }
     }
@@ -275,13 +277,15 @@ export function kontrolaERC(
 
   for (const [u, refyVystupu] of logickeVystupy) {
     if (refyVystupu.length > 1) {
-      hlaseni.push({ uroven: 'chyba', kod: 'vystupy-proti-sobe', zprava: `Logické výstupy ${refyVystupu.join(', ')} jsou spojené proti sobě v uzlu ${u}.`, reseni: 'Každý logický uzel smí budit jen jeden výstup.', ref: refyVystupu });
+      hlaseni.push({ uroven: 'chyba', kod: 'vystupy-proti-sobe', zprava: `Logické výstupy ${refyVystupu.join(', ')} jsou spojené proti sobě v uzlu ${u}.`, reseni: 'Každý logický uzel smí budit jen jeden výstup.', ref: refyVystupu, uzly: [u] });
     }
   }
 
   if (moznosti.vBloku) {
     for (const p of moznosti.vBloku.porty) {
       const zemni = moznosti.vBloku.zem?.includes(p) && pripojeni.has('0');
+      // napájecí vývod smí být uvnitř nezapojený (ideální varianta ho nepoužívá)
+      if (moznosti.vBloku.napajeni?.includes(p)) continue;
       if (!zemni && !pripojeni.has(norm(p))) hlaseni.push({ uroven: 'chyba', kod: 'port-bez-zapojeni', zprava: `Port ${p} bloku není uvnitř nikam připojený.`, ref: [] });
     }
   }

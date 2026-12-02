@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { jmenaUzlu } from '../jadro/uzly';
 import { api } from './api';
 import { aktualizujPiny, type OdvozeneSite } from '../jadro/geometrie';
-import type { ZobrazeniAC, Analyza, BalikBloku, Blok, InstanceBloku, Obvod, OdkazNaBlok, Uroven, Rozmitani } from '../jadro/model';
+import type { ZobrazeniAC, Hlaseni, Analyza, BalikBloku, Blok, InstanceBloku, Obvod, OdkazNaBlok, Uroven, Rozmitani } from '../jadro/model';
 import type { Predvolby } from '../sluzby/sluzby';
 import type { VysledekObvodu } from '../jadro/simulace';
 import type { PolozkaBloku, PolozkaObvodu } from '../jadro/prostor';
@@ -37,7 +37,7 @@ export interface Hlaska {
 }
 
 /** Co se v editoru upravuje: obvod, nebo vnitřek bloku (koncept). */
-export type Dokument = { druh: 'obvod' } | { druh: 'blok'; balik: BalikBloku };
+export type Dokument = { druh: 'obvod' } | { druh: 'blok'; balik: BalikBloku; /** upravovaná varianta vnitřku (nic = ideální) */ varianta?: string };
 
 type BezSiti = Obvod;
 
@@ -76,6 +76,8 @@ interface Stav {
   souborDialog: '' | 'novyObvod' | 'novyBlok' | 'otevrit' | 'ulozitJako' | 'prostor';
   zoom: number;
   posun: { x: number; y: number };
+  /** místo chyby vyznačené v obvodu (klik na hlášení); zmizí při dalším kliku nebo úpravě */
+  zvyrazneni?: { refy: string[]; uzly: string[]; piny: Array<{ ref: string; pin: number }>; id: number };
   /** jak ukazovat střídavé veličiny na šipkách a panelech */
   zobrazeniAC: ZobrazeniAC;
   /** auto = fázor při AC analýze, okamžitá hodnota při přechodovém ději, jinak stejnosměrná */
@@ -93,10 +95,12 @@ interface Stav {
   ulozPredvolby(z: Partial<Predvolby>): Promise<void>;
   otevriObvod(id: string): Promise<void>;
   novyObvod(id: string, nazev: string, predmet?: string): Promise<void>;
-  otevriVnitrekBloku(balik: BalikBloku): void;
+  otevriVnitrekBloku(balik: BalikBloku, varianta?: string): void;
   /** z editoru zapojení bloku zpět do editoru bloku (neuložené zapojení se nejdřív uloží) */
   zpetNaBlok(): Promise<void>;
   zmen(f: (o: Obvod) => Obvod, bezHistorie?: boolean, zmenaBloku?: (b: BalikBloku) => void): void;
+  /** vyznačí místo hlášení v obvodu (a otevře Zprávy, když hlášení místo nemá) */
+  ukazHlaseni(h: Hlaseni): void;
   zpet(): void;
   vpred(): void;
   uloz(): Promise<void>;
@@ -202,6 +206,18 @@ export const useStav = create<Stav>((set, get) => ({
     await get().otevriObvod(id);
   },
 
+  ukazHlaseni(h) {
+    const refy = h.ref ?? [];
+    const uzly = h.uzly ?? [];
+    const piny = h.piny ?? [];
+    if (!refy.length && !uzly.length && !piny.length) {
+      // chyba bez místa: jen otevřít zprávy
+      set({ panelVysledku: true, zalozka: 'zpravy', zvyrazneni: undefined });
+      return;
+    }
+    set({ zvyrazneni: { refy, uzly, piny, id: Date.now() }, obrazovka: get().obrazovka.typ === 'editor' ? get().obrazovka : { typ: 'editor' } });
+  },
+
   async zpetNaBlok() {
     const d = get().dokument;
     if (d.druh !== 'blok') return;
@@ -210,11 +226,12 @@ export const useStav = create<Stav>((set, get) => ({
     get().navigace({ typ: 'editorBloku', id: d.balik.blok.id });
   },
 
-  otevriVnitrekBloku(balik) {
-    const v = balik.blok.vnitrek;
-    const o: Obvod = { schema: 'nics-obvod/1', id: `blok-${balik.blok.id}`, nazev: `${balik.blok.nazev} – vnitřek`, soucastky: v.soucastky, bloky: v.bloky, kresba: v.kresba ?? { vodice: [], navesti: [] }, analyzy: [{ typ: 'op' }], simulace: { uroven: 'idealni' } };
+  otevriVnitrekBloku(balik, varianta) {
+    const vv = varianta && varianta !== 'idealni' ? balik.blok.varianty?.find((x) => x.id === varianta) : undefined;
+    const v = vv?.vnitrek ?? balik.blok.vnitrek;
+    const o: Obvod = { schema: 'nics-obvod/1', id: `blok-${balik.blok.id}`, nazev: `${balik.blok.nazev} – ${vv ? `varianta ${vv.nazev}` : 'vnitřek'}`, soucastky: v.soucastky, bloky: v.bloky, kresba: v.kresba ?? { vodice: [], navesti: [] }, analyzy: [{ typ: 'op' }], simulace: { uroven: 'idealni' } };
     const a = aktualizujPiny(o, (b) => get().defBloku(b));
-    set({ obvod: bezSiti(a), site: a.site, dokument: { druh: 'blok', balik }, minule: [], budouci: [], minuleDok: [], budouciDok: [], neulozeno: false, vyber: [], vysledek: undefined, obrazovka: { typ: 'editor' }, pohled: 'soucastky' });
+    set({ obvod: bezSiti(a), site: a.site, dokument: { druh: 'blok', balik, varianta: vv?.id }, minule: [], budouci: [], minuleDok: [], budouciDok: [], neulozeno: false, vyber: [], vysledek: undefined, obrazovka: { typ: 'editor' }, pohled: 'soucastky' });
   },
 
   zmen(f, bezHistorie, zmenaBloku) {
@@ -238,6 +255,7 @@ export const useStav = create<Stav>((set, get) => ({
       budouci: bezHistorie ? get().budouci : [],
       budouciDok: bezHistorie ? get().budouciDok : [],
       neulozeno: true,
+      zvyrazneni: bezHistorie ? get().zvyrazneni : undefined,
     });
     naplanujZivy(get);
   },
@@ -267,10 +285,13 @@ export const useStav = create<Stav>((set, get) => ({
     try {
       if (dokument.druh === 'blok') {
         const b = structuredClone(dokument.balik);
-        b.blok.vnitrek = { soucastky: obvod.soucastky, bloky: obvod.bloky, kresba: obvod.kresba };
-        const r = await api.ulozKoncept(b, 'úprava zapojení');
+        const vnitrek = { soucastky: obvod.soucastky, bloky: obvod.bloky, kresba: obvod.kresba };
+        const vv = dokument.varianta ? b.blok.varianty?.find((x) => x.id === dokument.varianta) : undefined;
+        if (vv) vv.vnitrek = vnitrek;
+        else b.blok.vnitrek = vnitrek;
+        const r = await api.ulozKoncept(b, vv ? `úprava zapojení varianty ${vv.nazev}` : 'úprava zapojení');
         b.blok.porty = r.porty;
-        set({ dokument: { druh: 'blok', balik: b }, neulozeno: false });
+        set({ dokument: { druh: 'blok', balik: b, varianta: dokument.varianta }, neulozeno: false });
         const chyby = r.hlaseni.filter((h) => h.uroven === 'chyba');
         get().hlaska(chyby.length ? `Koncept uložen, ale má chyby: ${chyby.map((h) => h.zprava).join(' ')}` : 'Zapojení bloku uloženo do konceptu.', chyby.length ? 'chyba' : 'ok');
         await get().obnovBloky();

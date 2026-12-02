@@ -567,7 +567,7 @@ export function Editor() {
             {' › '}
             <a href="#" onClick={(e) => (e.preventDefault(), s.zpetNaBlok())}>{dokument.balik.blok.nazev}</a>
             {' › '}
-            <b>Zapojení</b>
+            <b>Zapojení{dokument.varianta ? ` · varianta ${dokument.balik.blok.varianty?.find((v) => v.id === dokument.varianta)?.nazev ?? dokument.varianta}` : ''}</b>
           </span>
           <span className="dim" style={{ marginLeft: 'auto', fontSize: 11.5 }}>Upravuješ vnitřek bloku. Ctrl+S uloží koncept, Esc tě vrátí do editoru bloku.</span>
         </div>
@@ -652,7 +652,17 @@ export function Editor() {
         <span>
           {obvod.analyzy[Math.max(0, analyza)] ? NAZVY_ANALYZ[obvod.analyzy[Math.max(0, analyza)].typ] : ''} · {Object.keys(vysledek?.mapa?.uzly ?? {}).length} uzlů · {obvod.soucastky.length + obvod.bloky.length} prvků
         </span>
-        <span>
+        <span
+          style={{ cursor: chyb || upozorneni ? 'pointer' : undefined, color: chyb ? 'var(--err)' : undefined }}
+          title={chyb || upozorneni ? 'Klikni: ukáže první chybu v obvodu a otevře Zprávy' : undefined}
+          data-testid="stav-chyby"
+          onClick={() => {
+            const h = vysledek?.hlaseni.find((x) => x.uroven === 'chyba') ?? vysledek?.hlaseni.find((x) => x.uroven === 'upozorneni');
+            if (!h) return;
+            s.set({ panelVysledku: true, zalozka: 'zpravy' });
+            s.ukazHlaseni(h);
+          }}
+        >
           {chyb} chyb · <span style={{ color: upozorneni ? 'var(--warn)' : undefined }}>{upozorneni} upozornění</span>
         </span>
         {pocitam && <span>počítám…</span>}

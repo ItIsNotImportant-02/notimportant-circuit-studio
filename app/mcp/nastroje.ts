@@ -9,7 +9,8 @@ import { schemaObvodu } from '../jadro/schemata';
 import { generujNetlist } from '../jadro/netlist';
 import { testovaciObvod } from '../jadro/bloky';
 import { najdiAnalyzu, napetiPracovnihoBodu } from '../jadro/vysledky';
-import type { Obvod } from '../jadro/model';
+import type { Obvod, VariantaBloku } from '../jadro/model';
+import { variantyBloku, blokVarianty, kontrolaVariant, duplikujVariantu } from '../jadro/varianty';
 
 export const INSTRUKCE_SOUBORY = 'Nástroje simulátoru NotImportant Circuit Studio. Bloky neměň přímo: použij navrhni_zmenu. Před návrhem vzorce ho ověř přes spust_testy_bloku nebo simuluj_blok.';
 
@@ -61,6 +62,47 @@ export async function vytvorServer(sluzby: Sluzby, server = new McpServer({ name
       },
     },
     async (n) => text(await sluzby.pridejNavrh(n.id, { cesta: n.cesta, operace: n.operace, hodnota: n.hodnota, zduvodneni: n.zduvodneni, overeni: n.overeni ?? { stav: 'neovereno' }, autor: 'Claude' })),
+  );
+
+  server.registerTool(
+    'varianty_bloku',
+    { description: 'Varianty vnitřku bloku (ideální, reálné, s díly): id, druh, součástky, parametry navíc a kontrola, že mají stejné porty jako rozhraní. Ideální varianta je blok.vnitrek, další jsou v blok.varianty.', inputSchema: { id: z.string(), verze } },
+    async ({ id, verze: v }) => {
+      const b = await sluzby.nactiBalik(id, v);
+      return text({
+        rozhrani: b.blok.porty,
+        varianty: variantyBloku(b.blok).map((x) => {
+          const vb = blokVarianty(b.blok, x.id);
+          return { ...x, soucastky: vb.vnitrek.soucastky.map((s) => ({ ref: s.ref, typ: s.typ, hodnoty: s.hodnoty, dil: s.dil })), parametryNavic: b.blok.varianty?.find((y) => y.id === x.id)?.parametry ?? [] };
+        }),
+        kontrola: kontrolaVariant(b.blok),
+        pouziti: 'V obvodu: instance.varianta = id, nebo nic = podle přepínače Modely (Ideální → ideální, Reálné → první reálná, Díly → první s díly).',
+      });
+    },
+  );
+
+  server.registerTool(
+    'navrhni_variantu',
+    {
+      description: 'Navrhne novou nebo upravenou variantu bloku (Jakub ji schválí v editoru bloku). Bez vnitrku vznikne kopie varianty `zdroj` (výchozí ideální), kterou pak upravíš dalším návrhem. Vnitřek = { soucastky, bloky, kresba } ve stejných souřadnicích jako ideální varianta; porty (značky „port“) musí odpovídat rozhraní, napájecí smí chybět.',
+      inputSchema: {
+        id: z.string(),
+        varianta: z.object({ id: z.string().optional(), nazev: z.string(), druh: z.enum(['idealni', 'realna', 'dil']), vnitrek: z.unknown().optional(), parametry: z.array(z.object({ id: z.string(), jednotka: z.string(), vychozi: z.string(), popis: z.string().optional() })).optional(), popis: z.string().optional() }),
+        zdroj: z.string().optional(),
+        zduvodneni: z.string(),
+      },
+    },
+    async ({ id, varianta, zdroj, zduvodneni }) => {
+      const b = await sluzby.nactiBalik(id, 'koncept');
+      const zaklad = duplikujVariantu(b.blok, zdroj ?? 'idealni', varianta.nazev, varianta.druh);
+      const nova: VariantaBloku = { ...zaklad, id: varianta.id ?? zaklad.id, popis: varianta.popis, parametry: varianta.parametry ?? zaklad.parametry, vnitrek: varianta.vnitrek ? (varianta.vnitrek as VariantaBloku['vnitrek']) : zaklad.vnitrek };
+      const i = b.blok.varianty?.findIndex((x) => x.id === nova.id) ?? -1;
+      const kontrola = kontrolaVariant({ ...b.blok, varianty: [...(b.blok.varianty ?? []).filter((x) => x.id !== nova.id), nova] });
+      const cesta = !b.blok.varianty ? '/blok/varianty' : i >= 0 ? `/blok/varianty/${i}` : '/blok/varianty/-';
+      const hodnota = !b.blok.varianty ? [nova] : nova;
+      const n = await sluzby.pridejNavrh(id, { cesta, operace: i >= 0 ? 'nahradit' : 'pridat', hodnota, zduvodneni, overeni: kontrola.length ? { stav: 'chyba', detail: kontrola.map((h) => h.zprava).join(' ') } : { stav: 'neovereno' }, autor: 'Claude' });
+      return text({ navrh: n, kontrola });
+    },
   );
 
   server.registerTool('pozadavky', { description: 'Otevřené požadavky od Jakuba ke všem blokům (nebo k jednomu).', inputSchema: { id: z.string().optional() } }, async ({ id }) => {

@@ -80,6 +80,8 @@ export interface InstanceBloku {
   umisteni?: Umisteni;
   /** v editoru rozbalený na místě */
   rozbaleno?: boolean;
+  /** varianta vnitřku bloku (id), nebo nic = podle globálního přepínače modelů */
+  varianta?: string;
 }
 
 export interface OdkazNaBlok {
@@ -197,6 +199,8 @@ export interface Rozmitani {
 
 export interface NastaveniSimulace {
   uroven: Uroven;
+  /** napětí globálních napájecích sítí (VCC = 15, VEE = -15…) pro nezapojené napájecí vývody bloků */
+  napajeni?: Record<string, string>;
   teplota?: number;
   rozmitani?: Rozmitani;
   monteCarlo?: { behu: number; seed?: number };
@@ -351,6 +355,11 @@ export interface Blok {
   vzorce: Vzorec[];
   charakteristiky: Charakteristika[];
   provedeni?: { dily: DoporucenyDil[]; poznamka?: string };
+  /**
+   * další varianty vnitřku (chyba 53): stejné rozhraní (porty, značka), jiné zapojení.
+   * Základní `vnitrek` je vždy varianta „idealni“.
+   */
+  varianty?: VariantaBloku[];
   /** rozmístění portů na symbolu bloku (strana) */
   symbol?: {
     sirka?: number;
@@ -365,6 +374,17 @@ export interface Blok {
     /** co krabička značky ukazuje */
     zobrazit?: ZobrazeniSymbolu;
   };
+}
+
+/** Varianta vnitřku bloku (reálná, s konkrétními díly…). */
+export interface VariantaBloku {
+  id: string;
+  nazev: string;
+  druh: 'idealni' | 'realna' | 'dil';
+  vnitrek: VnitrekBloku;
+  /** parametry jen této varianty (ESR, typ dílu…) */
+  parametry?: ParametrBloku[];
+  popis?: string;
 }
 
 /** Prvek vlastní kresby na značce bloku (chyba 52). */
@@ -428,6 +448,10 @@ export interface Hlaseni {
   reseni?: string;
   /** dotčené součástky / uzly */
   ref?: string[];
+  /** dotčené uzly (plovoucí síť, volný konec) – pro zvýraznění v obvodu */
+  uzly?: string[];
+  /** dotčené vývody: ref součástky nebo bloku a index pinu/portu */
+  piny?: Array<{ ref: string; pin: number }>;
   /** původní text z ngspice */
   puvodni?: string;
 }

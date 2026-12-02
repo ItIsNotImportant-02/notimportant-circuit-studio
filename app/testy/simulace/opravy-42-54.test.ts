@@ -8,9 +8,10 @@ import { aplikujUpravy } from '../../jadro/upravy';
 import { kontrolaERC } from '../../jadro/erc';
 import { simulujObvod } from '../../jadro/simulace';
 import { najdiAnalyzu, napetiPracovnihoBodu } from '../../jadro/vysledky';
-import { novyObvod, type Obvod, type Soucastka } from '../../jadro/model';
+import { novyObvod, type Blok, type Obvod, type Soucastka } from '../../jadro/model';
+import { ID_IDEALNI, duplikujVariantu, kontrolaVariant, variantyBloku, vyberVariantu, vychoziNapajeni } from '../../jadro/varianty';
 import { sim } from '../sim';
-import { parametrizujHodnotu, vlastnostiKParametrizaci } from '../../jadro/bloky';
+import { parametrizujHodnotu, vlastnostiKParametrizaci, kontrolaBloku } from '../../jadro/bloky';
 
 const S = (ref: string, typ: string, x: number, y: number, hodnoty: Record<string, string> = {}, rot?: 0 | 90): Soucastka => ({ ref, typ, hodnoty, piny: [], umisteni: { x, y, rot } });
 
@@ -77,5 +78,99 @@ describe('parametr z obvodu (chyba 47)', () => {
     expect(parametrizujHodnotu(souc2, par, 'R1')).toBe('R1_2');
     // vlastnost s volbami (text) parametrizovat nejde
     expect(vlastnostiKParametrizaci(S('PS1', 'zdroj_lab', 0, 0)).map((m) => m.id)).not.toContain('vystup');
+  });
+});
+
+/** Dělič jako blok: IN, OUT, GND (+ volitelně napájecí VCC, který ideální varianta nepoužívá). */
+function blokDelic(sVcc = false): Blok {
+  const P = (nazev: string, smer: string): Soucastka => ({ ref: nazev, typ: 'port', hodnoty: { nazev, smer }, piny: [nazev] });
+  return {
+    schema: 'nics-blok/1',
+    id: 'delic',
+    nazev: 'Dělič',
+    verze: 'koncept',
+    porty: [
+      { id: 'IN', smer: 'vstup', typ: 'analog' },
+      { id: 'OUT', smer: 'vystup', typ: 'analog' },
+      { id: 'GND', smer: 'zem', typ: 'analog' },
+      ...(sVcc ? [{ id: 'VCC', smer: 'napajeni' as const, typ: 'analog' as const }] : []),
+    ],
+    parametry: [],
+    vnitrek: {
+      soucastky: [P('IN', 'vstup'), P('OUT', 'vystup'), P('GND', 'zem'), ...(sVcc ? [P('VCC', 'napajeni')] : []), { ref: 'R1', typ: 'rezistor', hodnoty: { hodnota: '10k' }, piny: ['IN', 'OUT'] }, { ref: 'R2', typ: 'rezistor', hodnoty: { hodnota: '10k' }, piny: ['OUT', 'GND'] }],
+      bloky: [],
+    },
+    vzorce: [],
+    charakteristiky: [],
+  } as unknown as Blok;
+}
+
+function obvodSDelicem(varianta?: string, uroven: 'idealni' | 'realna' = 'idealni', sVcc = false): Obvod {
+  const o = novyObvod('v', 'V');
+  o.soucastky = [{ ref: 'V1', typ: 'zdroj_napeti', hodnoty: { dc: '10' }, piny: ['A', '0'] }];
+  o.bloky = [{ ref: 'B1', blok: { id: 'delic', verze: 'koncept' }, parametry: {}, piny: ['A', 'OUT', '0', ...(sVcc ? [''] : [])], varianta }];
+  o.simulace = { uroven };
+  return o;
+}
+
+async function vystup(o: Obvod, blok: Blok) {
+  const v = await simulujObvod(o, sim, { bloky: (x) => (x.id === 'delic' ? blok : undefined) }, { analyzy: [{ typ: 'op' }] });
+  if (!v.ok) throw new Error(JSON.stringify(v.hlaseni));
+  return { u: napetiPracovnihoBodu(najdiAnalyzu(v, 'op')!, v.mapa!).OUT, v };
+}
+
+describe('varianty bloku (chyba 53)', () => {
+  const s = blokDelic();
+  const realna = duplikujVariantu(s, ID_IDEALNI, 'Reálná', 'realna');
+  realna.vnitrek.soucastky.find((x) => x.ref === 'R2')!.hodnoty.hodnota = '30k';
+  const blok: Blok = { ...s, varianty: [realna] };
+
+  it('id varianty z názvu, rozhraní je stejné, kontrola hlídá porty', () => {
+    expect(realna.id).toBe('realna');
+    expect(variantyBloku(blok).map((v) => v.id)).toEqual(['idealni', 'realna']);
+    expect(kontrolaVariant(blok)).toEqual([]);
+    const spatna = structuredClone(blok);
+    spatna.varianty![0].vnitrek.soucastky = spatna.varianty![0].vnitrek.soucastky.filter((x) => x.ref !== 'OUT');
+    expect(kontrolaVariant(spatna).map((h) => h.kod)).toEqual(['varianta-chybi-port']);
+  });
+
+  it('výběr varianty: auto podle přepínače modelů, pevná u instance', () => {
+    expect(vyberVariantu(blok, {}, 'idealni')).toBe('idealni');
+    expect(vyberVariantu(blok, {}, 'realna')).toBe('realna');
+    expect(vyberVariantu(blok, {}, 'dil')).toBe('realna');
+    expect(vyberVariantu(blok, { varianta: 'idealni' }, 'realna')).toBe('idealni');
+    expect(vyberVariantu(s, {}, 'realna')).toBe('idealni');
+  });
+
+  it('simulace: ideální 5 V, reálná varianta 7,5 V (přes přepínač i pevně), vlastní .subckt', async () => {
+    expect((await vystup(obvodSDelicem(), blok)).u).toBeCloseTo(5, 6);
+    const r = await vystup(obvodSDelicem(undefined, 'realna'), blok);
+    expect(r.u).toBeCloseTo(7.5, 6);
+    expect(r.v.netlist).toContain('.subckt blk_delic_k_realna');
+    expect((await vystup(obvodSDelicem('realna'), blok)).u).toBeCloseTo(7.5, 6);
+    expect((await vystup(obvodSDelicem('idealni', 'realna'), blok)).u).toBeCloseTo(5, 6);
+  });
+});
+
+describe('napájecí vývody bloku (chyba 53a)', () => {
+  it('nezapojený VCC: bez chyby ERC, simulace přidá výchozí zdroj 15 V a ohlásí to', async () => {
+    const blok = blokDelic(true);
+    expect(kontrolaBloku(blok).filter((h) => h.uroven === 'chyba')).toEqual([]);
+    const o = obvodSDelicem(undefined, 'idealni', true);
+    expect(kontrolaERC(o, { bloky: () => blok }).filter((h) => h.uroven === 'chyba')).toEqual([]);
+    const r = await vystup(o, blok);
+    expect(r.u).toBeCloseTo(5, 6);
+    expect(r.v.netlist).toMatch(/V_napajeni_VCC VCC 0 DC 15/);
+    expect(r.v.hlaseni.some((h) => h.kod === 'vychozi-napajeni')).toBe(true);
+    // nastavení obvodu přepíše napětí
+    o.simulace.napajeni = { VCC: '12' };
+    expect((await vystup(o, blok)).v.netlist).toMatch(/V_napajeni_VCC VCC 0 DC 12/);
+  });
+
+  it('výchozí napětí podle jména sítě', () => {
+    expect(vychoziNapajeni('VCC')).toBe('15');
+    expect(vychoziNapajeni('VEE')).toBe('-15');
+    expect(vychoziNapajeni('VSS')).toBe('0');
+    expect(vychoziNapajeni('VCC', { VCC: '9' })).toBe('9');
   });
 });

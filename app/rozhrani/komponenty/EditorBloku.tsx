@@ -10,7 +10,8 @@ import { Markdown, NahledBloku } from './KartaBloku';
 import { Dialog } from './Dialog';
 import { CASTI_BLOKU, NAZVY_CASTI, uplnost, vypoctiVzorce, zkontrolujVyraz, hodnotyParametru, vlastnostiKParametrizaci, parametrizujHodnotu, type CastBloku, type Navrh, type VysledekTestu } from '../../jadro/bloky';
 import { formatujHodnotu } from '../../jadro/jednotky';
-import type { BalikBloku, Mereni, Port, TestBloku, Charakteristika } from '../../jadro/model';
+import type { BalikBloku, Mereni, Port, TestBloku, Charakteristika, VariantaBloku } from '../../jadro/model';
+import { ID_IDEALNI, variantyBloku, blokVarianty, duplikujVariantu, kontrolaVariant, stitekVarianty } from '../../jadro/varianty';
 
 type Detail = Awaited<ReturnType<typeof api.detailBloku>>;
 
@@ -109,6 +110,8 @@ export function EditorBloku({ id }: { id: string }) {
   /** kroky zpět (předchozí stavy konceptu v editoru) */
   const [minule, setMinule] = useState<BalikBloku[]>([]);
   const [zObvodu, setZObvodu] = useState<{ ref: string; vlastnost: string; id: string }>();
+  const [varianta, setVarianta] = useState<string>(ID_IDEALNI);
+  const [novaVarianta, setNovaVarianta] = useState<{ nazev: string; druh: VariantaBloku['druh'] }>();
 
   const nacti = async () => {
     try {
@@ -181,6 +184,8 @@ export function EditorBloku({ id }: { id: string }) {
     setZmeneno(true);
   };
   zpetRef.current = zpet;
+  const vybranaVarianta = varianta !== ID_IDEALNI ? b.blok.varianty?.find((v) => v.id === varianta) : undefined;
+  if (varianta !== ID_IDEALNI && !vybranaVarianta) setTimeout(() => setVarianta(ID_IDEALNI));
   const kParametrizaci = b.blok.vnitrek.soucastky.filter((s) => vlastnostiKParametrizaci(s).length > 0);
   const vlastnostiVybrane = zObvodu ? vlastnostiKParametrizaci(b.blok.vnitrek.soucastky.find((s) => s.ref === zObvodu.ref)!) : [];
   const navrhId = (ref: string, vl: string) => {
@@ -293,15 +298,120 @@ export function EditorBloku({ id }: { id: string }) {
                 className="btn mal"
                 onClick={async () => {
                   if (zmeneno) await uloz(true);
-                  st.otevriVnitrekBloku(b);
+                  st.otevriVnitrekBloku(b, varianta);
                 }}
                 data-testid="upravit-zapojeni"
               >
-                Upravit zapojení v editoru
+                Upravit zapojení{varianta !== ID_IDEALNI ? ` varianty ${variantyBloku(b.blok).find((v) => v.id === varianta)?.nazev ?? ''}` : ''} v editoru
               </button>
             }
           >
-            <NahledBloku blok={b.blok} vyska={260} />
+            {/* varianty vnitřku (chyba 53): stejné rozhraní, jiné zapojení */}
+            <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginBottom: 8 }} data-testid="varianty-bloku">
+              <span className="lbl" style={{ marginRight: 4 }}>Varianty</span>
+              {variantyBloku(b.blok).map((v) => (
+                <button key={v.id} className={`btn mal${varianta === v.id ? ' pri' : ''}`} onClick={() => setVarianta(v.id)} data-testid={`varianta-${v.id}`} title={v.druh === 'idealni' ? 'Ideální součástky (základní zapojení, určuje porty a značku)' : v.druh === 'realna' ? 'Reálné chování (parazitní prvky, tolerance, OZ s konečným zesílením)' : 'Konkrétní díly z katalogu'}>
+                  {v.nazev}
+                  <span className="dim" style={{ marginLeft: 4, fontSize: 10 }}>{stitekVarianty(v.druh)}</span>
+                </button>
+              ))}
+              <button className="btn mal" onClick={() => setNovaVarianta({ nazev: 'Reálná', druh: 'realna' })} data-testid="nova-varianta" title="Nová varianta jako kopie právě vybrané">
+                + varianta
+              </button>
+            </div>
+            {novaVarianta && (
+              <div className="karta" style={{ padding: 10, marginBottom: 10, display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap' }} data-testid="nova-varianta-panel">
+                <label className="sloupec" style={{ gap: 2, fontSize: 11.5 }}>
+                  Název
+                  <input className="field" value={novaVarianta.nazev} onChange={(e) => setNovaVarianta({ ...novaVarianta, nazev: e.target.value })} data-testid="nova-varianta-nazev" />
+                </label>
+                <label className="sloupec" style={{ gap: 2, fontSize: 11.5 }}>
+                  Druh
+                  <select className="field" value={novaVarianta.druh} onChange={(e) => setNovaVarianta({ ...novaVarianta, druh: e.target.value as VariantaBloku['druh'] })}>
+                    <option value="realna">reálná</option>
+                    <option value="dil">s díly z katalogu</option>
+                    <option value="idealni">ideální (jiné zapojení)</option>
+                  </select>
+                </label>
+                <span className="dim" style={{ fontSize: 11.5 }}>kopie varianty „{variantyBloku(b.blok).find((v) => v.id === varianta)?.nazev}“</span>
+                <button
+                  className="btn pri mal"
+                  disabled={!novaVarianta.nazev.trim()}
+                  onClick={() => {
+                    const nova = duplikujVariantu(b.blok, varianta, novaVarianta.nazev.trim(), novaVarianta.druh);
+                    uprav((x) => (x.blok.varianty = [...(x.blok.varianty ?? []), nova]));
+                    setVarianta(nova.id);
+                    setNovaVarianta(undefined);
+                  }}
+                  data-testid="nova-varianta-ok"
+                >
+                  Vytvořit
+                </button>
+                <button className="btn mal" onClick={() => setNovaVarianta(undefined)}>
+                  Zrušit
+                </button>
+              </div>
+            )}
+            {vybranaVarianta && (
+              <div className="karta" style={{ padding: 10, marginBottom: 10, display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="nastaveni-varianty">
+                <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
+                  <label className="sloupec" style={{ gap: 2, fontSize: 11.5 }}>
+                    Název varianty
+                    <Pole hodnota={vybranaVarianta.nazev} mono={false} sirka={160} onZmena={(h) => uprav((x) => (x.blok.varianty!.find((v) => v.id === varianta)!.nazev = h || vybranaVarianta.nazev))} />
+                  </label>
+                  <label className="sloupec" style={{ gap: 2, fontSize: 11.5 }}>
+                    Druh
+                    <select className="field" value={vybranaVarianta.druh} onChange={(e) => uprav((x) => (x.blok.varianty!.find((v) => v.id === varianta)!.druh = e.target.value as VariantaBloku['druh']))}>
+                      <option value="idealni">ideální</option>
+                      <option value="realna">reálná</option>
+                      <option value="dil">s díly</option>
+                    </select>
+                  </label>
+                  <label className="sloupec" style={{ gap: 2, fontSize: 11.5, flex: 1, minWidth: 160 }}>
+                    Popis
+                    <Pole hodnota={vybranaVarianta.popis ?? ''} mono={false} onZmena={(h) => uprav((x) => (x.blok.varianty!.find((v) => v.id === varianta)!.popis = h || undefined))} />
+                  </label>
+                  <button
+                    className="btn mal"
+                    onClick={() => {
+                      uprav((x) => (x.blok.varianty = (x.blok.varianty ?? []).filter((v) => v.id !== varianta)));
+                      setVarianta(ID_IDEALNI);
+                    }}
+                    data-testid="smazat-variantu"
+                  >
+                    Smazat variantu
+                  </button>
+                </div>
+                <div className="sloupec" style={{ gap: 4 }}>
+                  <div className="row" style={{ justifyContent: 'space-between' }}>
+                    <span className="lbl">Parametry jen této varianty</span>
+                    <button className="btn mal" onClick={() => uprav((x) => { const v = x.blok.varianty!.find((y) => y.id === varianta)!; v.parametry = [...(v.parametry ?? []), { id: `P${(v.parametry?.length ?? 0) + 1}`, jednotka: '', vychozi: '1' }]; })} data-testid="parametr-varianty">
+                      + parametr varianty
+                    </button>
+                  </div>
+                  {(vybranaVarianta.parametry ?? []).map((p, i) => (
+                    <div key={i} className="row" style={{ gap: 6 }}>
+                      <Pole hodnota={p.id} sirka={70} onZmena={(h) => uprav((x) => (x.blok.varianty!.find((v) => v.id === varianta)!.parametry![i].id = h))} />
+                      <Pole hodnota={p.vychozi} sirka={80} onZmena={(h) => uprav((x) => (x.blok.varianty!.find((v) => v.id === varianta)!.parametry![i].vychozi = h))} />
+                      <Pole hodnota={p.jednotka} sirka={50} onZmena={(h) => uprav((x) => (x.blok.varianty!.find((v) => v.id === varianta)!.parametry![i].jednotka = h))} />
+                      <Pole hodnota={p.popis ?? ''} mono={false} placeholder="Popis (např. ESR kondenzátoru)" onZmena={(h) => uprav((x) => (x.blok.varianty!.find((v) => v.id === varianta)!.parametry![i].popis = h || undefined))} />
+                      <button className="btn mal" onClick={() => uprav((x) => x.blok.varianty!.find((v) => v.id === varianta)!.parametry!.splice(i, 1))} aria-label="Odebrat parametr varianty">
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {kontrolaVariant(b.blok).filter((h) => h.zprava.includes(`„${vybranaVarianta.nazev}“`)).map((h, i) => (
+                  <div key={i} className="box-err" style={{ fontSize: 12 }}>
+                    {h.zprava} {h.reseni}
+                  </div>
+                ))}
+              </div>
+            )}
+            <NahledBloku blok={blokVarianty(b.blok, varianta)} vyska={260} />
+            <div className="dim" style={{ fontSize: 11.5, marginTop: 6 }}>
+              Všechny varianty mají stejné porty, rámeček i značku (rozhraní určuje ideální varianta), takže v obvodu jde mezi nimi přepínat bez změny drátů: u bloku ve Vlastnostech (Varianta), nebo pro celý obvod přepínačem Modely (Ideální / Reálné / Díly).
+            </div>
           </Sekce>
 
           <Sekce id="porty" hotovo={upl.casti.porty}>

@@ -9,6 +9,7 @@ import { modul, fazeStupne, mezniKmitocet, najdiAnalyzu, napetiUzlu } from './vy
 import { kontrolaERC } from './erc';
 import { zemniPortyBloku } from './zemBloku';
 import { definice } from './soucastky';
+import { kontrolaVariant, vychoziNapajeni } from './varianty';
 
 const math = create(all, {});
 math.import(
@@ -132,9 +133,13 @@ export function testovaciObvod(
     soucastky.push({ ref: `VTEST${i === 1 ? '' : i}`, typ: 'zdroj_napeti', hodnoty: { dc: b.dc ?? '0', ac: b.ac ?? '0', ...(b.prubeh ?? {}) }, piny: [`p_${port}`, '0'] });
     i++;
   }
-  // volné porty: aby nebyly plovoucí
+  // volné porty: aby nebyly plovoucí; napájecí vývody dostanou výchozí napětí (VCC 15 V, VEE −15 V)
   for (const p of blok.porty) {
     if (p.id === zem || p.id in buzeni) continue;
+    if (p.smer === 'napajeni') {
+      soucastky.push({ ref: `VNAP_${p.id}`, typ: 'zdroj_napeti', hodnoty: { dc: vychoziNapajeni(p.id) }, piny: [`p_${p.id}`, '0'] });
+      continue;
+    }
     if (zatez && zatez.port === p.id) continue;
     soucastky.push({ ref: `RVOLNY_${p.id}`, typ: 'rezistor', hodnoty: { hodnota: '1T' }, piny: [`p_${p.id}`, '0'] });
   }
@@ -297,7 +302,14 @@ export function synchronizujPorty(blok: Blok): { porty: Port[]; zmeneno: boolean
 
 /** ERC uvnitř bloku (porty se považují za připojené zvenku). */
 export function kontrolaBloku(blok: Blok, bloky?: (o: OdkazNaBlok) => Blok | undefined): Hlaseni[] {
-  const h = kontrolaERC(blok.vnitrek, { bloky, vBloku: { porty: synchronizujPorty(blok).porty.map((p) => p.id), zem: zemniPortyBloku(synchronizujPorty(blok)) } });
+  const porty = synchronizujPorty(blok).porty;
+  const vBloku = { porty: porty.map((p) => p.id), zem: zemniPortyBloku({ porty }), napajeni: porty.filter((p) => p.smer === 'napajeni').map((p) => p.id) };
+  const h = kontrolaERC(blok.vnitrek, { bloky, vBloku });
+  // každá další varianta: vlastní ERC vnitřku a stejné rozhraní (chyba 53)
+  for (const v of blok.varianty ?? []) {
+    for (const x of kontrolaERC(v.vnitrek, { bloky, vBloku })) h.push({ ...x, zprava: `Varianta „${v.nazev}“: ${x.zprava}` });
+  }
+  h.push(...kontrolaVariant({ ...blok, porty }));
   const ids = new Set<string>();
   for (const p of blok.porty) {
     if (ids.has(p.id)) h.push({ uroven: 'chyba', kod: 'duplicitni-port', zprava: `Port ${p.id} je v bloku dvakrát.` });

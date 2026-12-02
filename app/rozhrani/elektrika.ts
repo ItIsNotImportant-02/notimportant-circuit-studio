@@ -5,6 +5,7 @@ import type { Elektrika } from './komponenty/Platno';
 import type { Blok, InstanceBloku } from '../jadro/model';
 import type { MapaVysledku } from '../jadro/netlist';
 import { vnitrekSeZemniSiti } from '../jadro/zemBloku';
+import { blokVarianty } from '../jadro/varianty';
 
 /**
  * Proudy tekoucí do portů bloku: součet proudů vnitřních dvoupólů připojených k uzlu portu.
@@ -52,8 +53,9 @@ function portyVsech(bloky: InstanceBloku[], defBloku: (b: InstanceBloku) => Blok
   const portyBloku: Record<string, Array<number | undefined>> = {};
   const proudyBloku: Record<string, Record<string, number>> = {};
   for (const b of bloky) {
-    const d = defBloku(b);
+    const d0 = defBloku(b);
     const mb = mapa.bloky[b.ref];
+    const d = d0 && mb?.varianta ? blokVarianty(d0, mb.varianta) : d0;
     if (d && mb) {
       portyBloku[b.ref] = proudyPortu(d, mb, hodnota);
       proudyBloku[b.ref] = proudyVnitrku(d, mb, hodnota);

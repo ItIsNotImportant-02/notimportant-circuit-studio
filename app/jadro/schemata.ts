@@ -72,6 +72,7 @@ export const schemaInstance = z.object({
   piny: z.array(z.string()),
   umisteni: umisteni.optional(),
   rozbaleno: z.boolean().optional(),
+  varianta: z.string().optional(),
 });
 
 const rozmitani = z.enum(['dec', 'oct', 'lin']);
@@ -102,6 +103,7 @@ export const schemaObvodu = z.object({
     teplota: z.number().optional(),
     rozmitani: z.object({ ref: z.string(), parametr: z.string(), hodnoty: z.array(hodnota) }).optional(),
     monteCarlo: z.object({ behu: z.number().int().positive(), seed: z.number().int().optional() }).optional(),
+    napajeni: z.record(z.string(), z.string()).optional(),
   }),
   pristroje: z.array(z.object({ id: z.string(), typ: z.enum(['multimetr', 'osciloskop', 'generator', 'zdroj_lab', 'bode', 'wattmetr', 'logicky_analyzator']), ref: z.string().optional(), nastaveni: z.record(z.string(), z.unknown()) })).optional(),
   upraveno: z.string().optional(),
@@ -142,6 +144,18 @@ export const schemaBloku = z.object({
   porty: z.array(z.object({ id: z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/), smer: z.enum(['vstup', 'vystup', 'obousmerny', 'napajeni', 'zem']), typ: z.enum(['analog', 'digital']), popis: z.string().optional() })),
   parametry: z.array(z.object({ id: z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/), jednotka: z.string(), vychozi: z.string(), rozsah: z.tuple([z.string(), z.string()]).optional(), popis: z.string().optional(), vyraz: z.string().optional() })),
   vnitrek: z.object({ soucastky: z.array(schemaSoucastky), bloky: z.array(schemaInstance), kresba: schemaKresby.optional() }),
+  varianty: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+        nazev: z.string().min(1),
+        druh: z.enum(['idealni', 'realna', 'dil']),
+        vnitrek: z.object({ soucastky: z.array(schemaSoucastky), bloky: z.array(schemaInstance), kresba: schemaKresby.optional() }),
+        parametry: z.array(z.object({ id: z.string().regex(/^[A-Za-z][A-Za-z0-9_]*$/), jednotka: z.string(), vychozi: z.string(), rozsah: z.tuple([z.string(), z.string()]).optional(), popis: z.string().optional(), vyraz: z.string().optional() })).optional(),
+        popis: z.string().optional(),
+      }),
+    )
+    .optional(),
   vzorce: z.array(z.object({ id: z.string(), nazev: z.string(), latex: z.string(), vyraz: z.string(), jednotka: z.string().optional(), popis: z.string().optional() })),
   charakteristiky: z.array(
     z.object({
