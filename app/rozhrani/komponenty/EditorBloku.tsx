@@ -660,6 +660,59 @@ export function EditorBloku({ id }: { id: string }) {
             </div>
           </Sekce>
 
+          <section className="karta" id="sekce-veliciny" data-testid="sekce-veliciny">
+            <div className="hlava" style={{ height: 34 }}>
+              <b style={{ fontWeight: 600 }}>Živé veličiny</b>
+              <button className="btn mal" data-testid="pridat-velicinu" onClick={() => uprav((x) => (x.blok.veliciny ??= []).push({ id: `q${(x.blok.veliciny?.length ?? 0) + 1}`, nazev: '', vyraz: `V(${x.blok.porty[0]?.id ?? 'A'})`, jednotka: 'V' }))}>
+                + veličina
+              </button>
+            </div>
+            <div style={{ padding: 12 }} className="sloupec">
+              <div className="dim" style={{ fontSize: 11.5 }}>
+                Ukazují se živě na značce bloku v obvodu. Výraz: V(port), V(a, b), I(port) = proud do bloku, P(port) = V·I, parametry, vzorce a dřívější veličiny (math.js). Např. U_OUT = V(V_OUT, GND), účinnost 100 * -P(V_OUT) / P(V_IN) s jednotkou %. Barva: oranžově / červeně pod nebo nad mezí.
+              </div>
+              {(b.blok.veliciny ?? []).map((v, i) => {
+                const pr = (barva: 'warn' | 'err') => v.prahy?.find((q) => q.barva === barva);
+                const nastavPrah = (barva: 'warn' | 'err', kdyz: 'pod' | 'nad' | '', mez: string) =>
+                  uprav((x) => {
+                    const q = x.blok.veliciny![i];
+                    const ost = (q.prahy ?? []).filter((r) => r.barva !== barva);
+                    const m = Number(mez.replace(',', '.'));
+                    q.prahy = kdyz && mez.trim() && Number.isFinite(m) ? [...ost, { kdyz, mez: m, barva }] : ost;
+                    if (!q.prahy.length) delete q.prahy;
+                  });
+                return (
+                  <div key={i} style={{ borderBottom: '1px solid var(--line)', paddingBottom: 8 }} data-testid={`velicina-${i}`}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '80px 1fr 60px auto', gap: 6, alignItems: 'center' }}>
+                      <Pole hodnota={v.id} onZmena={(h) => uprav((x) => (x.blok.veliciny![i].id = h.replace(/[^A-Za-z0-9_]/g, '_')))} placeholder="id" />
+                      <Pole hodnota={v.nazev ?? ''} onZmena={(h) => uprav((x) => (x.blok.veliciny![i].nazev = h || undefined))} placeholder="popisek na značce" />
+                      <Pole hodnota={v.jednotka ?? ''} onZmena={(h) => uprav((x) => (x.blok.veliciny![i].jednotka = h || undefined))} placeholder="jedn." />
+                      <button className="btn mal" onClick={() => uprav((x) => x.blok.veliciny!.splice(i, 1))} aria-label="Odebrat veličinu">
+                        ×
+                      </button>
+                    </div>
+                    <div style={{ marginTop: 6 }}>
+                      <Pole hodnota={v.vyraz} onZmena={(h) => uprav((x) => (x.blok.veliciny![i].vyraz = h))} placeholder="výraz" test={`vyraz-veliciny-${i}`} />
+                    </div>
+                    <div className="radek" style={{ marginTop: 6, gap: 6, flexWrap: 'wrap', fontSize: 11.5 }}>
+                      {(['warn', 'err'] as const).map((barva) => (
+                        <span key={barva} className="radek" style={{ gap: 4 }}>
+                          <span className={barva}>{barva === 'warn' ? 'oranžově' : 'červeně'}</span>
+                          <select className="field" value={pr(barva)?.kdyz ?? ''} onChange={(e) => nastavPrah(barva, e.target.value as 'pod' | 'nad' | '', String(pr(barva)?.mez ?? 0))} aria-label={`Práh ${barva}`}>
+                            <option value="">nikdy</option>
+                            <option value="pod">pod</option>
+                            <option value="nad">nad</option>
+                          </select>
+                          {pr(barva) && <input className="field mono" style={{ width: 60 }} defaultValue={String(pr(barva)!.mez)} onBlur={(e) => nastavPrah(barva, pr(barva)!.kdyz, e.target.value)} aria-label={`Mez ${barva}`} />}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
           <Sekce
             id="charakteristiky"
             hotovo={upl.casti.charakteristiky}

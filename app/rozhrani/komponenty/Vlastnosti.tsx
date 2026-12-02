@@ -769,6 +769,7 @@ function SipkaPanel({ id }: { id: string }) {
   const obvod = useStav((s) => s.obvod)!;
   const zmen = useStav((s) => s.zmen);
   const set = useStav((s) => s.set);
+  const jeBlok = useStav((x) => x.dokument.druh === 'blok');
   const s = obvod.kresba?.sipky?.find((x) => x.id === id);
   if (!s) return null;
   const uprav = (f: (x: NonNullable<typeof s>) => void) => zmen((o) => (f(o.kresba!.sipky!.find((x) => x.id === id)!), o));
@@ -778,6 +779,7 @@ function SipkaPanel({ id }: { id: string }) {
       <div className="dim" style={{ fontSize: 11.5 }}>
         {s.druh === 'napeti' ? 'Ukazuje U = V(začátek) − V(hrot). Informativní, nic neměří ani nezatěžuje.' : 'Ukazuje proud ve směru šipky na vodiči nebo součástce, na které leží.'} Šipku i její popisek odtáhneš myší, body na uzlech zůstanou (vidíš je u vybrané šipky).
       </div>
+      {s.druh === 'napeti' && jeBlok && <Zaskrt popis="Zobrazit i na značce bloku (mezi vývody)" test="sipka-na-znacce" title="Když šipka vede mezi dvěma porty, ukáže se s živou hodnotou i na značce bloku v obvodu." hodnota={!!s.naZnacce} onZmena={(v) => uprav((x) => (v ? (x.naZnacce = true) : delete x.naZnacce))} />}
       <Zaskrt popis="Zamknout šipku" test="zamknout-sipku" title={TITULEK_ZAMKU} hodnota={!!s.zamceno} onZmena={(v) => uprav((x) => (v ? (x.zamceno = true) : delete x.zamceno))} />
       <div className="radek">
         <label className="mono" style={{ width: 70, fontSize: 12 }}>Označení</label>

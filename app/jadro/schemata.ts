@@ -42,6 +42,7 @@ export const schemaKresby = z.object({
         posun: bod.optional(),
         posunPopisku: bod.optional(),
         zamceno: z.boolean().optional(),
+        naZnacce: z.boolean().optional(),
       }),
     )
     .optional(),
@@ -157,6 +158,19 @@ export const schemaBloku = z.object({
     )
     .optional(),
   vzorce: z.array(z.object({ id: z.string(), nazev: z.string(), latex: z.string(), vyraz: z.string(), jednotka: z.string().optional(), popis: z.string().optional() })),
+  veliciny: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/),
+        nazev: z.string().optional(),
+        jednotka: z.string().optional(),
+        vyraz: z.string(),
+        popis: z.string().optional(),
+        desetin: z.number().int().min(0).max(6).optional(),
+        prahy: z.array(z.object({ kdyz: z.enum(['pod', 'nad']), mez: z.number(), barva: z.enum(['ok', 'warn', 'err']) })).optional(),
+      }),
+    )
+    .optional(),
   charakteristiky: z.array(
     z.object({
       id: z.string(),
@@ -190,6 +204,8 @@ export const schemaBloku = z.object({
             z.object({ id: z.string(), druh: z.literal('text'), bod, text: z.string(), velikost: z.number().optional() }),
             z.object({ id: z.string(), druh: z.literal('vzorec'), bod, latex: z.string().optional(), vzorec: z.string().optional(), velikost: z.number().optional() }),
             z.object({ id: z.string(), druh: z.literal('ikona'), bod, typ: z.string() }),
+            z.object({ id: z.string(), druh: z.literal('velicina'), bod, velicina: z.string(), popisek: z.boolean().optional(), velikost: z.number().optional() }),
+            z.object({ id: z.string(), druh: z.literal('sipka'), a: z.string(), b: z.string(), popis: z.string().optional() }),
           ]),
         )
         .optional(),

@@ -151,7 +151,7 @@ export function EditorSymbolu() {
     const pos = (q: Bod) => ({ x: q.x + dx, y: q.y + dy });
     if (p.druh === 'cara' || p.druh === 'obdelnik') Object.assign(p, { a: pos(p.a), b: pos(p.b) });
     else if (p.druh === 'kruh') p.stred = pos(p.stred);
-    else p.bod = pos(p.bod);
+    else if (p.druh !== 'sipka') p.bod = pos(p.bod);
     upravPrvek(t.id, (x) => Object.assign(x, p), true);
   };
   const nahoru = () => {

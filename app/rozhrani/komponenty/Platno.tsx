@@ -12,6 +12,7 @@ import { proudyVodicu } from '../proudy';
 import { VYCHOZI_ZOBRAZENI_SOUCASTKY, VYCHOZI_ZOBRAZENI_SYMBOLU, type Blok, type Bod, type InstanceBloku, type Obvod, type Otoceni, type Soucastka, type Vodic, type ZobrazeniSoucastky } from '../../jadro/model';
 import { Dialog } from './Dialog';
 import { KresbaSymbolu } from './KresbaSymbolu';
+import { vyhodnotVeliciny, vstupInstance, sipkyNaZnacce, formatujVelicinu } from '../../jadro/veliciny';
 import { ID_IDEALNI, blokVarianty, vyberVariantu, variantyBloku, stitekVarianty } from '../../jadro/varianty';
 import { jmenaUzlu, zobrazUzel } from '../../jadro/uzly';
 import type { Fazor } from '../../jadro/sipky';
@@ -457,6 +458,7 @@ function SymbolBloku({ b, def: defZaklad, vybran, rozbaleny, napeti, vmax, vnitr
         <rect x={-w / 2} y={-h / 2} width={w} height={h} className={naMiste ? 'zasah' : 'blk'} fill={naMiste ? 'transparent' : undefined} style={{ stroke: vybran ? 'var(--accent)' : 'var(--ink)' }} strokeWidth={vybran ? 2.5 : 1.5} strokeDasharray={rozbaleny ? '6 4' : undefined} />
         {!naMiste && hlavicka && <path d={`M${-w / 2} ${-h / 2 + 18}h${w}`} className="ink" strokeWidth={1} />}
         {!rozbaleny && def.symbol?.kresba && <KresbaSymbolu kresba={def.symbol.kresba} vzorce={def.vzorce} />}
+        {!rozbaleny && <ZiveVeliciny b={b} def={def} sym={sym} napeti={napeti} proudyPortu={proudyPortu} vnitrni={vnitrni} defBloku={defBloku} />}
         {hlavicka && <text x={-w / 2 + (naMiste ? 0 : 6)} y={naMiste ? -h / 2 - 5 : -h / 2 + 13} fontFamily="var(--font-mono)" fontSize={11}>
           {(rozbaleny || zob.oznaceni) && <tspan className="t" fontWeight={600}>
             {b.ref}
@@ -503,6 +505,64 @@ function SymbolBloku({ b, def: defZaklad, vybran, rozbaleny, napeti, vmax, vnitr
         const uz = b.piny[i];
         const v = uz === '0' ? 0 : uz ? napeti[uz] : undefined;
         return <rect key={i} x={p.x * G - 4} y={p.y * G - 4} width={8} height={8} style={{ fill: barvaNapeti(v, vmax) }} />;
+      })}
+    </g>
+  );
+}
+
+/** Živé veličiny bloku a šipky napětí mezi vývody na značce (bod 56). */
+function ZiveVeliciny({ b, def, sym, napeti, proudyPortu, vnitrni, defBloku }: { b: InstanceBloku; def: Blok; sym: ReturnType<typeof symbolBloku>; napeti: Record<string, number>; proudyPortu?: Array<number | undefined>; vnitrni?: Record<string, number>; defBloku: PropsSchema['defBloku'] }) {
+  const sipky = useMemo(() => sipkyNaZnacce(def, defBloku), [def, defBloku]);
+  if (!def.veliciny?.length && !sipky.length) return null;
+  const vstup = vstupInstance(b, def, napeti, proudyPortu, vnitrni);
+  const hodnoty = vyhodnotVeliciny(def, vstup);
+  const barva = (st?: string) => (st ? `var(--${st})` : 'var(--text)');
+  const umistene = (def.symbol?.kresba ?? []).filter((p): p is Extract<import('../../jadro/model').PrvekSymbolu, { druh: 'velicina' }> => p.druh === 'velicina');
+  const volne = umistene.length ? [] : (def.veliciny ?? []);
+  const h = sym.vyska * G;
+  const bodPortu = (id: string) => sym.porty.find((q) => q.port.id === id);
+  return (
+    <g data-testid={`veliciny-${b.ref}`} pointerEvents="none">
+      {umistene.map((p) => {
+        const v = def.veliciny?.find((x) => x.id === p.velicina);
+        const hv = hodnoty[p.velicina];
+        return (
+          <text key={p.id} x={p.bod.x * G} y={p.bod.y * G} textAnchor="middle" dominantBaseline="middle" fontFamily="var(--font-mono)" fontSize={p.velikost ?? 11} style={{ fill: barva(hv?.stav) }}>
+            {p.popisek !== false ? `${v?.nazev || p.velicina} = ` : ''}
+            {hv?.text ?? '—'}
+          </text>
+        );
+      })}
+      {volne.map((v, i) => (
+        <text key={v.id} x={0} y={-h / 2 + 32 + i * 13} textAnchor="middle" fontFamily="var(--font-mono)" fontSize={10.5} data-testid={`velicina-${b.ref}-${v.id}`} style={{ fill: barva(hodnoty[v.id]?.stav) }}>
+          <title>{v.popis ?? v.vyraz}</title>
+          {v.nazev || v.id} = {hodnoty[v.id]?.text ?? '—'}
+        </text>
+      ))}
+      {sipky.map((s) => {
+        const pa = bodPortu(s.a);
+        const pb = bodPortu(s.b);
+        if (!pa || !pb) return null;
+        // šipka uvnitř krabičky, kousek od vývodů směrem ke středu
+        const dovnitr = (q: typeof pa) => ({ x: q.bod.x * G + (q.strana === 'vlevo' ? 14 : q.strana === 'vpravo' ? -14 : 0), y: q.bod.y * G + (q.strana === 'nahore' ? 14 : q.strana === 'dole' ? -14 : 0) });
+        const a = dovnitr(pa);
+        const c = dovnitr(pb);
+        const d = Math.hypot(c.x - a.x, c.y - a.y) || 1;
+        const ux = (c.x - a.x) / d;
+        const uy = (c.y - a.y) / d;
+        const ua = vstup.napeti(s.a);
+        const ub = vstup.napeti(s.b);
+        const u = ua !== undefined && ub !== undefined ? ua - ub : undefined;
+        const hrot = `M${c.x} ${c.y}L${c.x - ux * 7 - uy * 3.5} ${c.y - uy * 7 + ux * 3.5}L${c.x - ux * 7 + uy * 3.5} ${c.y - uy * 7 - ux * 3.5}Z`;
+        return (
+          <g key={s.id} data-testid={`sipka-znacky-${b.ref}-${s.id}`}>
+            <path d={`M${a.x} ${a.y}L${c.x - ux * 6} ${c.y - uy * 6}`} style={{ stroke: 'var(--vpos)' }} strokeWidth={1.4} fill="none" />
+            <path d={hrot} style={{ fill: 'var(--vpos)' }} />
+            <text x={(a.x + c.x) / 2 + (Math.abs(ux) < 0.5 ? -6 : 0)} y={(a.y + c.y) / 2 + (Math.abs(ux) < 0.5 ? 3 : -5)} textAnchor={Math.abs(ux) < 0.5 ? 'end' : 'middle'} fontFamily="var(--font-mono)" fontSize={10} style={{ fill: 'var(--vpos)' }}>
+              {s.popis || `U_${s.a}`} = {formatujVelicinu(u, { jednotka: 'V' })}
+            </text>
+          </g>
+        );
       })}
     </g>
   );

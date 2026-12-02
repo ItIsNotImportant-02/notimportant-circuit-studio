@@ -140,6 +140,8 @@ export interface Sipka {
   /** posun popisku (U_AB = …) od výchozího místa */
   posunPopisku?: Bod;
   zamceno?: boolean;
+  /** šipka uvnitř bloku mezi porty: ukázat ji i na značce bloku mezi vývody (bod 56) */
+  naZnacce?: boolean;
 }
 
 /** Panel měřicího přístroje vložený do schématu (živý displej svázaný se součástkou). */
@@ -360,6 +362,8 @@ export interface Blok {
    * Základní `vnitrek` je vždy varianta „idealni“.
    */
   varianty?: VariantaBloku[];
+  /** živé veličiny z výsledků simulace (výstupní napětí, účinnost…), bod 56 */
+  veliciny?: VelicinaBloku[];
   /** rozmístění portů na symbolu bloku (strana) */
   symbol?: {
     sirka?: number;
@@ -374,6 +378,28 @@ export interface Blok {
     /** co krabička značky ukazuje */
     zobrazit?: ZobrazeniSymbolu;
   };
+}
+
+/**
+ * Živá veličina bloku (bod 56): výraz nad V(port), V(a, b), I(port), P(port), parametry,
+ * vzorci a dřívějšími veličinami. Počítá se z výsledků simulace pro každou instanci.
+ */
+export interface VelicinaBloku {
+  id: string;
+  nazev?: string;
+  jednotka?: string;
+  vyraz: string;
+  popis?: string;
+  /** pevný počet desetinných míst (jinak SI předpona) */
+  desetin?: number;
+  /** obarvení hodnoty: oranžově / červeně, když je pod nebo nad mezí */
+  prahy?: PrahVeliciny[];
+}
+
+export interface PrahVeliciny {
+  kdyz: 'pod' | 'nad';
+  mez: number;
+  barva: 'ok' | 'warn' | 'err';
 }
 
 /** Varianta vnitřku bloku (reálná, s konkrétními díly…). */
@@ -396,7 +422,11 @@ export type PrvekSymbolu =
   /** vzorec: LaTeX, nebo odkaz na vzorec bloku (id ze seznamu Vzorce) */
   | { id: string; druh: 'vzorec'; bod: Bod; latex?: string; vzorec?: string; velikost?: number }
   /** malá značka součástky (typ z knihovny, např. rezistor, oz) */
-  | { id: string; druh: 'ikona'; bod: Bod; typ: string };
+  | { id: string; druh: 'ikona'; bod: Bod; typ: string }
+  /** živá hodnota veličiny bloku (id ze seznamu Veličiny), s popiskem */
+  | { id: string; druh: 'velicina'; bod: Bod; velicina: string; popisek?: boolean; velikost?: number }
+  /** šipka napětí mezi dvěma vývody značky (porty) s živou hodnotou */
+  | { id: string; druh: 'sipka'; a: string; b: string; popis?: string };
 
 export interface ZobrazeniSymbolu {
   /** označení instance (B1) */
