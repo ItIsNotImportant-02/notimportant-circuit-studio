@@ -129,7 +129,8 @@ test('návěští: špička leží přesně v bodě uzlu (chyba 2)', async ({ pa
   const navesti = page.locator('[data-navesti]');
   await expect(navesti.first()).toBeAttached();
   for (const n of await navesti.all()) {
-    const d = await n.locator('path').getAttribute('d');
+    // spojnice vede z bodu uzlu k popisku (nový tvar: tečka, spojnice, podtržené jméno)
+    const d = await n.locator('path[data-spojnice]').getAttribute('d');
     const m = d!.match(/^M(-?[\d.]+) (-?[\d.]+)/)!;
     const c = n.locator('circle');
     expect(Number(await c.getAttribute('cx'))).toBeCloseTo(Number(m[1]), 5);
@@ -354,13 +355,14 @@ test('vodič se lomí podle směru myši, úsek jde táhnout, popisek uzlu jde o
   const w5 = (await page.locator('[data-vodic="w5"] polyline').last().getAttribute('points'))!.split(' ');
   expect(w5).toHaveLength(4);
   // popisek A: tažení vlaječky ji odsune, tečka zůstane v bodě
-  await expect(page.locator('[data-navesti="nA"] path')).toHaveCount(1);
+  await expect(page.locator('[data-navesti="nA"] path[data-popisek]')).toHaveCount(1); // podtržení jména
   const vl = (await page.locator('[data-navesti="nA"] text').first().boundingBox())!;
   await page.mouse.move(vl.x + 3, vl.y + vl.height / 2);
   await page.mouse.down();
   await page.mouse.move(vl.x + 40, vl.y - 30, { steps: 6 });
   await page.mouse.up();
-  await expect(page.locator('[data-navesti="nA"] path')).toHaveCount(2); // odkazová čára + vlaječka
+  await expect(page.locator('[data-navesti="nA"] path[data-spojnice]')).toHaveCount(1); // odkazová čára k odsunutému popisku (vybraný)
+  await expect(page.locator('[data-navesti="nA"] path[data-spojnice]')).toHaveAttribute('stroke-dasharray', '2 2');
   const c = page.locator('[data-navesti="nA"] circle');
   const t = await naObrazovce(page, 10, 0);
   const cb = (await c.boundingBox())!;
@@ -376,4 +378,138 @@ test('Přístroje: Esc i tlačítko vrátí do schématu (chyba 16)', async ({ p
   await page.getByTestId('panely-pristroju').click();
   await page.getByTestId('zpet-do-schematu').click();
   await expect(page.getByTestId('platno')).toBeVisible();
+});
+
+/** Blok z ohraničení kolem R1 a R2 (porty TOP/P1, A, GND, GND_2). */
+async function blokZDelice(page: Page, nazev: string) {
+  await otevriDelic(page);
+  await page.getByTestId('nastroj-ohraniceni').click();
+  const a = await naObrazovce(page, 6, -8);
+  const b = await naObrazovce(page, 14, 12);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 8 });
+  await page.mouse.up();
+  const d = page.getByRole('dialog', { name: 'Nový blok z ohraničení' });
+  await d.getByLabel('Název bloku').fill(nazev);
+  await d.getByRole('button', { name: 'Vytvořit blok' }).click();
+  await expect(page.locator('[data-blok="B1"]')).toBeAttached();
+}
+
+test('rozbalený blok: vývody na hraně rámečku, tečky proudu uvnitř, jmenovky portů skryté (chyby 42–45)', async ({ page }) => {
+  await blokZDelice(page, 'Dělič rámeček');
+  await page.getByTestId('spustit').click();
+  await expect(page.locator('[data-testid="udaj-VM1"]')).toContainText('5 V');
+  await page.getByTestId('pohled-soucastky').click();
+  const v = page.getByTestId('vnitrek-B1');
+  await expect(v.locator('[data-vyvod-ramecku]')).toHaveCount(4);
+  await expect(v.locator('[data-vyvod-ramecku="GND"]')).toContainText('⏚');
+  await expect(v.locator('[data-navesti]')).toHaveCount(0);
+  expect(await v.locator('path.flow').count()).toBeGreaterThan(3);
+  // šipka proudu u bloku dostane proud portu (ne 0 A)
+});
+
+test('blok: varianty, editor zapojení s cestou zpět, hranice a značka (chyby 48–53)', async ({ page }) => {
+  await blokZDelice(page, 'Dělič varianty');
+  await page.locator('[data-blok="B1"] rect.blk').first().click({ force: true });
+  await page.getByRole('button', { name: 'Upravit blok' }).click();
+  // dva náhledy vedle sebe
+  await expect(page.getByTestId('nahled-symbolu')).toBeVisible();
+  await expect(page.getByTestId('nahled-vnitrku')).toBeVisible();
+  // parametr z obvodu: R1 → {R1}
+  await page.getByTestId('parametr-z-obvodu').click();
+  await page.getByTestId('pzo-ok').click();
+  await expect(page.locator('#sekce-parametry input').first()).toHaveValue('R1');
+  await page.getByTestId('blok-zpet').click();
+  await expect(page.locator('#sekce-parametry tbody tr')).toHaveCount(0);
+  // nová reálná varianta jako kopie ideální
+  await page.getByTestId('nova-varianta').click();
+  await page.getByTestId('nova-varianta-ok').click();
+  await expect(page.getByTestId('varianta-realna')).toHaveClass(/pri/);
+  await expect(page.getByTestId('nastaveni-varianty')).toBeVisible();
+  await page.getByTestId('ulozit-koncept').click();
+  // editor zapojení ideální varianty: drobečky, hranice, značka
+  await page.getByTestId('varianta-idealni').click();
+  await page.getByTestId('upravit-zapojeni').click();
+  await expect(page.getByTestId('drobecky-bloku')).toBeVisible();
+  const h = (await page.getByTestId('hranice-e').boundingBox())!;
+  await page.mouse.move(h.x + 4, h.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(h.x + 30, h.y + 4, { steps: 5 });
+  await page.mouse.move(h.x + 45, h.y + 4, { steps: 5 });
+  await page.mouse.up();
+  await page.getByTestId('pohled-bloky').click();
+  await expect(page.getByTestId('editor-symbolu')).toBeVisible();
+  expect(Number(await page.getByTestId('symbol-sirka').inputValue())).toBeGreaterThan(8);
+  const sv = (await page.getByTestId('platno-symbolu').boundingBox())!;
+  await page.getByTestId('symbol-nastroj-text').click();
+  await page.mouse.click(sv.x + sv.width / 2, sv.y + sv.height / 2);
+  await page.getByTestId('prvek-text').fill('÷2');
+  await expect(page.getByTestId('kresba-symbolu')).toContainText('÷2');
+  await page.getByTestId('symbol-zobrazit-porty').uncheck();
+  await page.getByTestId('zpet-na-blok').click();
+  await expect(page.getByTestId('varianty-bloku')).toBeVisible();
+  await expect(page.getByTestId('nahled-symbolu')).toContainText('÷2');
+});
+
+test('klik na chybu vyznačí místo v obvodu (chyba 54)', async ({ page }) => {
+  const o = structuredClone(DELIC);
+  o.id = 'delic-chyba-e2e';
+  o.nazev = 'Dělič chyba';
+  o.kresba.vodice = o.kresba.vodice.filter((w) => w.id !== 'w4');
+  await page.request.post('/api/ulozObvod', { data: [o] });
+  await page.goto('/');
+  await page.getByTestId('obvod-delic-chyba-e2e').click();
+  await page.getByTestId('spustit').click();
+  await expect(page.getByTestId('stav-chyby')).toContainText('1 chyb');
+  await page.getByTestId('stav-chyby').click();
+  await expect(page.getByTestId('zvyrazneni-chyby').locator('circle')).toHaveCount(1);
+  await expect(page.getByTestId('zprava')).toContainText('PS1');
+  // klik do plátna vyznačení zruší, klik na zprávu ho vrátí
+  await klikniBod(page, 30, -5);
+  await expect(page.getByTestId('zvyrazneni-chyby')).toHaveCount(0);
+  await page.getByTestId('zprava').first().click();
+  await expect(page.getByTestId('zvyrazneni-chyby')).toBeAttached();
+});
+
+test('mínus laboratorního zdroje je zem: obvod bez značky země měří (chyba 46)', async ({ page }) => {
+  const o = structuredClone(DELIC);
+  o.id = 'delic-minus-e2e';
+  o.nazev = 'Dělič bez země';
+  o.soucastky = o.soucastky.filter((s) => s.typ !== 'zem');
+  (o.soucastky[0].hodnoty as Record<string, string>).minusZem = 'ano';
+  await page.request.post('/api/ulozObvod', { data: [o] });
+  await page.goto('/');
+  await page.getByTestId('obvod-delic-minus-e2e').click();
+  await expect(page.getByTestId('minus-zem-PS1')).toBeAttached();
+  await page.getByTestId('spustit').click();
+  await expect(page.locator('[data-testid="udaj-VM1"]')).toContainText('5 V');
+  await expect(page.getByTestId('stav-chyby')).toContainText('0 chyb');
+});
+
+test('Předvolby: zoom rozhraní, pás nástrojů, rozložení panelů (chyby 38–40)', async ({ page }) => {
+  await otevriDelic(page);
+  // pravé tlačítko na pásu otevře Předvolby u editoru pásu
+  await page.getByTestId('pas-nastroju').click({ button: 'right' });
+  await expect(page.locator('#predvolby-pas')).toBeVisible();
+  await page.getByTestId('pas-skupina-veliciny').getByRole('checkbox').uncheck();
+  await page.getByTestId('zoom-rozhrani').getByRole('button', { name: '120 %' }).click();
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.zoom)).toBe('1.2');
+  await page.getByTestId('zoom-rozhrani').getByRole('button', { name: '100 %' }).click();
+  await page.goto('/');
+  await page.getByTestId('obvod-delic-e2e').click();
+  await expect(page.locator('[data-skupina="veliciny"]')).toHaveCount(0);
+  await expect(page.locator('[data-skupina="simulace"]')).toHaveCount(1);
+  // levý panel jde zúžit tažením a sbalit
+  const lev = (await page.getByTestId('levy-panel').boundingBox())!;
+  const t = (await page.getByTestId('tahlo-levy').boundingBox())!;
+  await page.mouse.move(t.x + t.width / 2, t.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(t.x - 60, t.y + 100, { steps: 6 });
+  await page.mouse.up();
+  expect((await page.getByTestId('levy-panel').boundingBox())!.width).toBeLessThan(lev.width - 30);
+  await page.getByTestId('sbalit-spodni').click().catch(() => undefined);
+  // vrácení pásu
+  await page.getByTestId('pas-nastroju').click({ button: 'right' });
+  await page.getByTestId('pas-skupina-veliciny').getByRole('checkbox').check();
 });

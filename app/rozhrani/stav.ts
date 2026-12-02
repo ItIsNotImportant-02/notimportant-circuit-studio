@@ -188,6 +188,9 @@ export const useStav = create<Stav>((set, get) => ({
   },
 
   async ulozPredvolby(z) {
+    // hned ukázat (zaškrtávátka, přepínače), uložení na disk doběhne na pozadí
+    const p = get().predvolby;
+    if (p) set({ predvolby: { ...p, ...z } });
     set({ predvolby: await api.ulozPredvolby(z) });
   },
 
