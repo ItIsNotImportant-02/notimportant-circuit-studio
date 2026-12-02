@@ -134,3 +134,12 @@ Testy: `testy/simulace/opravy-10-28.test.ts` (tvar vodiče, jména uzlů, šipky
 
 **Formát.** `blok.json` dostane pole `varianty`. Dnešní `vnitrek` se při načtení převede na variantu `idealni` (schéma bloku v2, staré soubory se otevřou bez ztráty). Netlist generuje `.subckt` pro každou použitou variantu zvlášť (`blk_<id>_<verze>_<varianta>`).
 
+**Napájecí vývody (53a).**
+- Porty se směrem `napajeni` (VCC, VEE, V+, V−) patří do společného rozhraní, takže rámeček i vývody jsou u všech variant stejné.
+- Ideální varianta je uvnitř nepoužívá. ERC je u ní nehlásí jako nepřipojené a symbol je kreslí ztlumeně, nebo je skryje (přepínač „zobrazit napájecí vývody“ v Předvolbách i u instance).
+- Reálná varianta a varianta s díly je používá (saturace výstupu u napájení, odběr proudu).
+- V obvodu se nezapojený napájecí vývod sám připojí na globální síť stejného jména (VCC, VEE). Když ji nic nebudí, simulace přidá výchozí zdroj podle nastavení obvodu (např. ±15 V) a ukáže informační hlášku. Zapojit jde vždy i ručně.
+- Nastavení obvodu „Napájení“: seznam pojmenovaných větví a jejich napětí (VCC = 15 V, VEE = −15 V…).
+
+**Uživatel tvoří varianty sám (53b).** Reálné varianty primárně připraví Claude, ale všechno musí jít i ručně v rozhraní, stejně jako u ideální varianty: záložky „Ideální | Reálná | + varianta“, stejný editor zapojení, výběr dílů z katalogu, parametry, vzorce a testy. Nic nesmí být dostupné jen přes MCP.
+
