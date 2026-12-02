@@ -14,6 +14,7 @@ import { najdiAnalyzu, napetiPracovnihoBodu, proudyPracovnihoBodu } from '../../
 import { proudyVodicu } from '../../rozhrani/proudy';
 import { novyObvod, type Blok, type Obvod, type Soucastka } from '../../jadro/model';
 import { sim } from '../sim';
+import { kontrolaBloku } from '../../jadro/bloky';
 
 describe('tvar vodiče (chyba 28)', () => {
   it('posun prostředního úseku srovná schody na jeden roh', () => {
@@ -224,6 +225,8 @@ describe('blok z ohraničení (chyby 26 a 27)', () => {
     expect(blok.porty.filter((p) => p.smer === 'zem').map((p) => p.id)).toEqual(['GND', 'GND_2']);
     const def = (b: { id: string }) => (b.id === 'delic-napeti' ? blok : undefined);
     expect(await napetiVoltmetru(r.obvod, def)).toBeCloseTo(5, 6);
+    // uložení konceptu: zemní porty nejsou „nikam nepřipojené“
+    expect(kontrolaBloku(blok).filter((h) => h.kod === 'port-bez-zapojeni')).toEqual([]);
   });
 
   it('součástka na hranici a vodič po hranici dají srozumitelnou chybu', () => {

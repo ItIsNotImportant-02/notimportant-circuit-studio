@@ -7,6 +7,7 @@ import { parsujHodnotu, zkusParsovat } from './jednotky';
 import { simulujObvod, type KontextKnihovny, type Simulator } from './simulace';
 import { modul, fazeStupne, mezniKmitocet, najdiAnalyzu, napetiUzlu } from './vysledky';
 import { kontrolaERC } from './erc';
+import { zemniPortyBloku } from './zemBloku';
 
 const math = create(all, {});
 math.import(
@@ -295,7 +296,7 @@ export function synchronizujPorty(blok: Blok): { porty: Port[]; zmeneno: boolean
 
 /** ERC uvnitř bloku (porty se považují za připojené zvenku). */
 export function kontrolaBloku(blok: Blok, bloky?: (o: OdkazNaBlok) => Blok | undefined): Hlaseni[] {
-  const h = kontrolaERC(blok.vnitrek, { bloky, vBloku: { porty: synchronizujPorty(blok).porty.map((p) => p.id) } });
+  const h = kontrolaERC(blok.vnitrek, { bloky, vBloku: { porty: synchronizujPorty(blok).porty.map((p) => p.id), zem: zemniPortyBloku(synchronizujPorty(blok)) } });
   const ids = new Set<string>();
   for (const p of blok.porty) {
     if (ids.has(p.id)) h.push({ uroven: 'chyba', kod: 'duplicitni-port', zprava: `Port ${p.id} je v bloku dvakrát.` });

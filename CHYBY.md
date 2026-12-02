@@ -44,7 +44,7 @@ Sběr chyb z testování. **2. 12. Jakub dal pokyn opravit všechny** (1–9 dop
 | 38 | 2. 12. | Levý panel (struktura, uzly), pravý (Vlastnosti) i spodní (Pracovní bod, Grafy, Průběhy, Netlist, Zprávy) mají jít zúžit a rozšířit tažením, sbalit a velikosti si pamatovat. | Šířky jsou pevné (240 px vlevo, Vlastnosti), spodní panel má jen tažení výšky bez uložení. Přidat táhla, sbalení a uložení do předvoleb. | nahlášeno – neopravovat |
 | 39 | 2. 12. | Předvolby vzhledu: zoom celé aplikace (100, 120, 130 %), velikost textu a velikost ikon. | Předvolby mají jen velikost písma a hustotu. Doplnit zoom rozhraní (`webContents.setZoomFactor` / CSS) a velikost ikon v pásu nástrojů. | nahlášeno – neopravovat |
 | 40 | 2. 12. | Přizpůsobitelný horní pás nástrojů: vybrat, které součástky a nástroje tam jsou, a v jakém pořadí. Uložit v předvolbách. | Pás má pevný seznam `ZAKLADNI` v `Editor.tsx`. Seznam brát z předvoleb, úprava v Předvolbách (případně pravým klikem na pás). | nahlášeno – neopravovat |
-| 41 | 2. 12. | Blok z ohraničení se dvěma zemními průchody (GND, GND_2): voltmetr připojený venku jen na GND_2 hlásil „plovoucí uzel N_VM1_n“ a simulace spadla. | Uvnitř bloku byla zem globální uzel 0 a porty GND, GND_2 visely naprázdno. Nově (`jadro/zemBloku.ts`) se vnitřní zem připojí k síti prvního zemního portu a ostatní zemní porty se s ní spojí nulovým zdrojem; stejně počítá i kontrola ERC. Platí i pro už uložené bloky. Opraven i překlep „Uzlel“ v hlášce. Test: dva zemní porty, voltmetr jen na GND_2, op dá 5 V. | opraveno |
+| 41 | 2. 12. | Blok z ohraničení se dvěma zemními průchody (GND, GND_2): voltmetr připojený venku jen na GND_2 hlásil „plovoucí uzel N_VM1_n“ a simulace spadla. | Uvnitř bloku byla zem globální uzel 0 a porty GND, GND_2 visely naprázdno. Nově (`jadro/zemBloku.ts`) se vnitřní zem připojí k síti prvního zemního portu a ostatní zemní porty se s ní spojí nulovým zdrojem; stejně počítá i kontrola ERC. Platí i pro už uložené bloky. Opraven i překlep „Uzlel“ v hlášce. Doplněno: kontrola při „Uložit koncept“ už nehlásí „Port GND / GND_2 bloku není uvnitř nikam připojený“ (zemní port se počítá jako připojený, když je uvnitř zem). Test: dva zemní porty, voltmetr jen na GND_2, op dá 5 V. | opraveno |
 | 42 | 2. 12. | Porty na čárkovaném rámečku bloku (pohled Součástky i Bloky) se kreslí jako cedulka s nápisem nad ní mimo rámeček. Nelíbí se. Chce hezčí řešení: malý čtvereček nebo tečka přesně na hraně rámečku a jméno uvnitř rámečku vedle, jako vývody IO. | Kreslení portů rámečkového bloku v `Platno.tsx` / `symboly.tsx` (tvary portů). Pro `symbol.ramecek` kreslit značku vývodu na hraně a popis dovnitř podle `stranaRamecku`. | nahlášeno – neopravovat |
 | 43 | 2. 12. | Zemní porty GND a GND_2 dostávají pod vývody celé značky země. Nechce je. Zobrazit jako běžný vývod pojmenovaný GND, případně malý ⏚ ve jméně. | Tvar portu „zem“ v `symboly.tsx` u rámečkového bloku nahradit běžným vývodem. | nahlášeno – neopravovat |
 | 44 | 2. 12. | Uvnitř otevřeného bloku jmenovky uzlů V_IN a V_OUT duplikují jména portů. Skrýt je, nebo sloučit s popisem vývodu. | Při rozbalení (`vnitrek-<ref>`) a v editoru bloku nekreslit název uzlu, který leží na portu stejného jména. | nahlášeno – neopravovat |
@@ -56,6 +56,7 @@ Sběr chyb z testování. **2. 12. Jakub dal pokyn opravit všechny** (1–9 dop
 | 50 | 2. 12. | V editoru zapojení bloku chybí nebo nefunguje přepínač Bloky / Součástky. Musí jít upravovat vnitřek i vnější vzhled bloku. | Při `dokument.druh === 'blok'` v pohledu Bloky ukázat a upravovat symbol bloku (rámeček, porty, kresbu podle bodu 52). | nahlášeno – neopravovat |
 | 51 | 2. 12. | Hranici bloku (čárkovaný rámeček) jde po vytvoření měnit. Porty zůstávají na hraně a posouvají se s ní nebo po ní. | Táhla na rohách a hranách rámečku, při změně přepočítat polohy portů (`obnovSymbolRamecku`), porty jde posunout po hraně. | nahlášeno – neopravovat |
 | 52 | 2. 12. | Vlastní symbol bloku: kreslit na ploše symbolu volně, přidat text, LaTeX vzorec (ideálně navázaný na Vzorce bloku), značku nebo ikonu, čáry a tvary. Zvolit, co krabička ukáže (název, parametry s hodnotami, vzorec, označení). Uloženo a verzováno s blokem. | Nové pole `symbol.kresba` (prvky čára, obdélník, text, vzorec, ikona) + `symbol.zobrazit` v modelu a zod; editor symbolu v pohledu Bloky; vykreslení v `symbolBloku`. | nahlášeno – neopravovat |
+| 53 | 2. 12. | **Ideální a reálné varianty bloku** (velký bod, návrh níže). Blok má jít postavit jako ideální i reálný (skutečné díly, parazitní prvky, různé OZ s vlastními parametry), se stejně velkým ohraničením a stejnými vývody, a v obvodu mezi nimi přepínat. Reálné varianty bude stavět Claude. | Viz oddíl „Návrh: varianty bloku (bod 53)“. | nahlášeno – neopravovat |
 
 ## Jak jsou opravy udělané (2. 12.)
 
@@ -104,3 +105,32 @@ Testy: `testy/jadro/opravy.test.ts` (porty, úpravy, orientace textů), E2E `tes
 Živé MCP má nové úpravy `pridej_sipku`, `smaz_sipku`, `pridej_panel`, `smaz_panel` a `posun_popisek`. Souhrn obvodu obsahuje čitelná jména uzlů, šipky a panely.
 
 Testy: `testy/simulace/opravy-10-28.test.ts` (tvar vodiče, jména uzlů, šipky, úpravy, blok z ohraničení se simulací před a po nahrazení), E2E `rozhrani.spec.ts` (dělič s šipkami a panelem, blok z ohraničení, lomení a tažení vodiče, popisek uzlu, Přístroje a Esc) a `electron.spec.ts` (šipka přes MCP, přepnutí na domov).
+
+## Návrh: varianty bloku (bod 53)
+
+**Princip.** Blok = jedno společné **rozhraní** + 1 až N **variant** vnitřku.
+
+- **Rozhraní** (společné všem variantám): porty (id, směr, typ), rámeček a polohy vývodů (stejná velikost i pozice, takže v obvodu jde variantu přepnout bez změny drátů), společné parametry (např. `R1`, `Uvst`, zesílení), vzhled symbolu (body 49–52).
+- **Varianta** = `{ id, nazev, druh: 'idealni' | 'realna' | 'dil', vnitrek, parametry navíc, provedeni, vzorce, testy }`.
+  - `idealni`: ideální součástky, jak je to dnes.
+  - `realna`: obecně reálné chování (cívka se sériovým odporem, kondenzátor s ESR, tolerance odporů, OZ s konečným zesílením a GBW).
+  - `dil`: konkrétní díly z katalogu (LM358, TL072, rezistory řady E24 1 %). Může mít parametr „typ dílu“ s výběrem z katalogu, každý s vlastním modelem.
+- Vnitřní zapojení se smí lišit (cívka = L + R, OZ = makromodel). Editor hlídá, že každá varianta má **přesně porty rozhraní**. Jinak varianta nejde uložit a hláška řekne, který port chybí nebo přebývá.
+
+**Práce v editoru bloku.**
+- Nahoře přepínač variant (záložky „Ideální | Reálná | LM358 …“) a tlačítko **„Duplikovat variantu“**. Reálná varianta vznikne kopií ideální a pak se upraví.
+- Parametry: společné pro všechny varianty, plus parametry jen dané varianty (ESR, typ dílu).
+- Vzorce: u každého vzorce je vidět, pro které varianty platí. Typicky ideální vzorec platí pro ideální variantu přesně a pro reálnou s tolerancí.
+- Testy běží pro každou variantu. Reálná se porovnává s tolerancí, volitelně Monte Carlo (rozptyl výstupu při tolerancích dílů).
+- **„Porovnat varianty“**: jedna analýza, průběhy všech variant v jednom grafu (např. přenos ideálního a reálného filtru).
+- Úplnost „Provedení“ = aspoň jedna varianta `dil` s přiřazenými díly a zelenými testy.
+
+**Použití v obvodu.**
+- Instance bloku má vlastnost **„Varianta“**: `auto` (podle globálního přepínače v pásu nástrojů Ideální / Reálné / Díly) nebo pevná volba. Dráty zůstanou, protože rozhraní je stejné.
+- Globální přepínač přepne celý obvod najednou. Na symbolu je malý štítek varianty (I / R / díl).
+- Úrovně modelu součástek (ideální / reálná) zůstávají. Jednoduchý dělič variantu nepotřebuje a funguje jako dnes.
+
+**Claude (MCP).** Reálné varianty bude tvořit Claude, takže přibudou nástroje: vypsat varianty, vytvořit a duplikovat variantu, upravit vnitřek varianty, hledat díly v katalogu, spustit testy pro variantu a porovnat varianty. Návrh jde k uživateli přes `navrhni_zmenu`, uživatel ho schválí.
+
+**Formát.** `blok.json` dostane pole `varianty`. Dnešní `vnitrek` se při načtení převede na variantu `idealni` (schéma bloku v2, staré soubory se otevřou bez ztráty). Netlist generuje `.subckt` pro každou použitou variantu zvlášť (`blk_<id>_<verze>_<varianta>`).
+

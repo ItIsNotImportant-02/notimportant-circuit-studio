@@ -61,7 +61,8 @@ interface VodivostBloku {
 export interface MoznostiERC {
   bloky?: (odkaz: OdkazNaBlok) => Blok | undefined;
   /** uvnitř bloku: porty jsou připojené zvenku, zem není povinná */
-  vBloku?: { porty: string[] };
+  /** porty bloku; `zem` = zemní porty (GND…), uvnitř je jejich síť uzel 0 */
+  vBloku?: { porty: string[]; zem?: string[] };
 }
 
 /** Vodivé cesty mezi porty bloku (rekurzivně přes vnořené bloky). */
@@ -280,7 +281,8 @@ export function kontrolaERC(
 
   if (moznosti.vBloku) {
     for (const p of moznosti.vBloku.porty) {
-      if (!pripojeni.has(norm(p))) hlaseni.push({ uroven: 'chyba', kod: 'port-bez-zapojeni', zprava: `Port ${p} bloku není uvnitř nikam připojený.`, ref: [] });
+      const zemni = moznosti.vBloku.zem?.includes(p) && pripojeni.has('0');
+      if (!zemni && !pripojeni.has(norm(p))) hlaseni.push({ uroven: 'chyba', kod: 'port-bez-zapojeni', zprava: `Port ${p} bloku není uvnitř nikam připojený.`, ref: [] });
     }
   }
 
