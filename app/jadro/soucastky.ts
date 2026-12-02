@@ -1208,11 +1208,14 @@ const laboratorniZdroj: DefiniceSoucastky = {
     const I = parsujHodnotu(hodnota(s, laboratorniZdroj, 'omezeni'));
     // CV/CC: zdroj napětí v sérii s (zdroj proudu ∥ téměř ideální dioda).
     // Pokud zátěž odebírá méně než I_lim, přebytek teče diodou → CV. Jinak dioda nevede → CC.
+    // Úbytek na vedoucí diodě (v CV) vyrovná řízený zdroj B_…_kor, takže výstup je přesně U
+    // (jako regulace skutečného zdroje). V CC dioda nevede, V(x,p) > 0 a korekce je nulová.
     const x = vnitrniUzel(s.ref, 'cv');
+    const u = vnitrniUzel(s.ref, 'u');
     const mod = 'NICS_DLIM';
     pridejModel(ctx, mod, `.model ${mod} D(IS=1e-12 N=0.01)`);
     return {
-      radky: [`${jm} ${x} ${n} DC ${F(U)}`, `I_${jm}_lim ${x} ${p} DC ${F(I)}`, `D_${jm}_lim ${p} ${x} ${mod}`, `R_${jm}_min ${p} ${n} 1G`],
+      radky: [`${jm} ${u} ${n} DC ${F(U)}`, `B_${jm}_kor ${x} ${u} V=min(V(${x},${p}),0)`, `I_${jm}_lim ${x} ${p} DC ${F(I)}`, `D_${jm}_lim ${p} ${x} ${mod}`, `R_${jm}_min ${p} ${n} 1G`],
       proud: `i(${jm.toLowerCase()})`,
       vektory: { dioda: `@d_${jm.toLowerCase()}_lim[id]` },
     };

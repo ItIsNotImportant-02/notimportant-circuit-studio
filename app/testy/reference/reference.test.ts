@@ -239,6 +239,14 @@ describe('referenční obvody', () => {
   it('laboratorní zdroj: CV při malé zátěži, CC při překročení limitu', async () => {
     const cv = await op([S('PS1', 'zdroj_lab', ['P', '0'], { napeti: '5', omezeni: '100m' }), S('RL', 'rezistor', ['P', '0'], { hodnota: '1k' })]);
     expect(cv.U('P')).toBeCloseTo(5, 1);
+    // chyba 19: v CV dává přesně nastavené napětí (dřív 10,00667 V na 20 kΩ)
+    const deset = await op([S('PS1', 'zdroj_lab', ['P', '0'], { napeti: '10', omezeni: '100m' }), S('RL', 'rezistor', ['P', '0'], { hodnota: '20k' })]);
+    expect(Math.abs(deset.U('P') - 10)).toBeLessThan(1e-6);
+    expect(Math.abs(cv.U('P') - 5)).toBeLessThan(1e-6);
+    const t = await simulujObvod(obvod([S('PS1', 'zdroj_lab', ['P', '0'], { napeti: '10', omezeni: '100m' }), S('R1', 'rezistor', ['P', 'M'], { hodnota: '10k' }), S('R2', 'rezistor', ['M', '0'], { hodnota: '10k' })], [{ typ: 'tran', krok: '10u', konec: '1m' }]), sim, k);
+    expect(t.ok).toBe(true);
+    const m = napetiUzlu(najdiAnalyzu(t, 'tran')!, t.mapa!, 'M')!.re;
+    expect(Math.abs(m[m.length - 1] - 5)).toBeLessThan(1e-6);
     const cc = await op([S('PS1', 'zdroj_lab', ['P', '0'], { napeti: '5', omezeni: '10m' }), S('RL', 'rezistor', ['P', '0'], { hodnota: '100' })]);
     expect(cc.U('P')).toBeCloseTo(1, 3);
   });
