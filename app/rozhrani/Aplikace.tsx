@@ -156,7 +156,7 @@ function Nabidka() {
   );
 }
 
-/** Indikace, že Claude právě ovládá aplikaci přes MCP (požadavek v poslední minutě). */
+/** Indikace, že Claude ovládá aplikaci přes MCP. Svítí 30 minut od posledního požadavku, po 2 minutách klidu zešedne. */
 function ClaudeAktivni() {
   const [posledni, setPosledni] = useState(0);
   const [, setTik] = useState(0);
@@ -165,9 +165,11 @@ function ClaudeAktivni() {
     const t = setInterval(() => setTik((x) => x + 1), 10_000);
     return () => clearInterval(t);
   }, []);
-  if (!posledni || Date.now() - posledni > 60_000) return null;
+  const ticho = Date.now() - posledni;
+  if (!posledni || ticho > 30 * 60_000) return null;
+  const cas = new Date(posledni).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
   return (
-    <span className="stitek claude" style={{ marginLeft: 10 }} title="Claude ovládá aplikaci přes MCP. Jeho úpravy vrátíš Ctrl+Z." data-testid="claude-aktivni">
+    <span className="stitek claude" style={{ marginLeft: 10, opacity: ticho > 120_000 ? 0.55 : 1 }} title={`Claude ovládá aplikaci přes MCP (poslední požadavek v ${cas}). Jeho úpravy vrátíš Ctrl+Z.`} data-testid="claude-aktivni">
       Claude připojen
     </span>
   );
@@ -217,7 +219,14 @@ export function Aplikace() {
       if (useStav.getState().neulozeno) e.preventDefault();
     };
     window.addEventListener('beforeunload', pred);
+    // po návratu do okna obnovit přehled prostoru (soubory se mohly změnit mimo aplikaci)
+    const fokus = () => {
+      const s = useStav.getState();
+      if (s.prehled) s.obnovPrehled().catch(() => undefined);
+    };
+    window.addEventListener('focus', fokus);
     return () => {
+      window.removeEventListener('focus', fokus);
       window.removeEventListener('keydown', klavesa);
       window.removeEventListener('beforeunload', pred);
     };

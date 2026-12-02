@@ -337,16 +337,29 @@ export function Pristroje() {
   const simuluj = useStav((s) => s.simuluj);
   const pocitam = useStav((s) => s.pocitam);
   const navigace = useStav((s) => s.navigace);
+  useEffect(() => {
+    // Esc = zpět do schématu (když není rozepsané pole)
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !(e.target as HTMLElement)?.closest('input,textarea,select')) navigace({ typ: obvod ? 'editor' : 'domov' });
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [navigace, obvod]);
   if (!obvod) return <div style={{ padding: 20 }}>Nejdřív otevři obvod.</div>;
   return (
     <div className="scroll" style={{ flex: 1 }}>
       <div style={{ padding: '14px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div className="radek" style={{ justifyContent: 'space-between' }}>
+        <div className="radek" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <div className="radek">
+            <button className="btn pri" onClick={() => navigace({ typ: 'editor' })} data-testid="zpet-do-schematu" title="Zpět do schématu (Esc)">
+              ← Zpět do schématu
+            </button>
           <div>
             <div className="lbl">Přístroje · {obvod.nazev}</div>
             <div className="muted" style={{ fontSize: 12 }}>
-              Přístroje čtou poslední simulaci. Všechny analýzy obvodu se spustí tlačítkem vpravo.
+              Přístroje čtou poslední simulaci. Všechny analýzy obvodu se spustí tlačítkem vpravo. Esc = zpět.
             </div>
+          </div>
           </div>
           <div className="radek">
             <div className="seg">
@@ -358,9 +371,6 @@ export function Pristroje() {
             </div>
             <button className="btn pri" onClick={() => simuluj({ analyzy: obvod.analyzy.length ? obvod.analyzy : undefined })} data-testid="merit">
               {pocitam ? 'Počítám…' : 'Měřit (spustit simulaci)'}
-            </button>
-            <button className="btn" onClick={() => navigace({ typ: 'editor' })}>
-              Zpět do schématu
             </button>
           </div>
         </div>

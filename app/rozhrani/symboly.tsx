@@ -162,9 +162,31 @@ function ZnackaBezOrientace({ typ, hodnoty }: { typ: string; hodnoty: Record<str
       return <path d="M0 0v7M-10 7h20M-6 11h12M-2 15h4" className="ink" {...s} />;
     case 'port': {
       const smer = hodnoty.smer ?? 'vstup';
+      if (smer === 'zem') {
+        // vývod nahoře (0,0), pod ním značka země a jméno vpravo
+        return (
+          <g>
+            <path d="M0 0v8M-9 8h18M-5.5 12h11M-2 16h4" className="ink" {...s} />
+            <Txt x={12} y={11} className="t" fontSize={11} fontWeight={600} fontFamily="var(--font-mono)">
+              {hodnoty.nazev ?? '?'}
+            </Txt>
+          </g>
+        );
+      }
+      if (smer === 'napajeni') {
+        // vývod dole (0,0), nad ním vodorovná čára napájení a jméno nad ní
+        return (
+          <g>
+            <path d="M0 0v-10M-9 -10h18" className="ink" {...s} strokeWidth={1.8} />
+            <Txt x={0} y={-16} textAnchor="middle" className="t" fontSize={11} fontWeight={600} fontFamily="var(--font-mono)">
+              {hodnoty.nazev ?? '?'}
+            </Txt>
+          </g>
+        );
+      }
       return (
         <g>
-          <path d="M0 0l-6 -6h-22v12h22z" className="sym" strokeWidth={1.4} transform={smer === 'vystup' ? 'scale(-1,1)' : undefined} />
+          <path d={smer === 'obousmerny' ? 'M0 0l-6 -6h-16l-6 6l6 6h16z' : 'M0 0l-6 -6h-22v12h22z'} className="sym" strokeWidth={1.4} transform={smer === 'vystup' ? 'scale(-1,1)' : undefined} />
           <Txt x={smer === 'vystup' ? 10 : -10} y={-9} textAnchor={smer === 'vystup' ? 'start' : 'end'} className="t" fontSize={11} fontWeight={600} fontFamily="var(--font-mono)">
             {hodnoty.nazev ?? '?'}
           </Txt>
@@ -256,6 +278,20 @@ function ZnackaBezOrientace({ typ, hodnoty }: { typ: string; hodnoty: Record<str
           <Txt y={typ === 'sonda_osc' ? 4 : 6} textAnchor="middle" className="t" fontSize={typ === 'sonda_osc' ? 10 : 16} fontWeight={600}>
             {pismeno}
           </Txt>
+          {/* polarita: + na vývodu 1, − na vývodu 2; ampérmetr navíc šipkou směr měřeného proudu */}
+          {typ === 'voltmetr' && (
+            <g data-polarita="">
+              <Txt x={6} y={-21} className="t" fontSize={12} fontWeight={700} fontFamily="var(--font-mono)">+</Txt>
+              <Txt x={6} y={24} className="t" fontSize={12} fontWeight={700} fontFamily="var(--font-mono)">−</Txt>
+            </g>
+          )}
+          {typ === 'ampermetr' && (
+            <g data-polarita="">
+              <Txt x={-25} y={-8} className="t" fontSize={12} fontWeight={700} fontFamily="var(--font-mono)">+</Txt>
+              <path d="M-8 -20h16" className="ink" strokeWidth={1.3} />
+              <path d="M8 -20l-6 -3.5v7z" style={{ fill: 'var(--ink)' }} />
+            </g>
+          )}
         </g>
       );
     }
@@ -329,6 +365,14 @@ export const IKONY: Record<string, ReactNode> = {
   spustit: <path d="M4 2.5l9.5 5.5L4 13.5z" fill="currentColor" />,
   blok: <path d="M4 1h10v14H4zM0 5h4M0 11h4M14 8h4M7 5h4" />,
   zvyberu: <path d="M1 1h14v14H1z" strokeDasharray="2 2" />,
+  ohraniceni: <path d="M2 2h12v12H2zM0 8h4M12 5h4M12 11h4" strokeDasharray="2.5 1.5" />,
+  sipkaU: <path d="M2 14L13 3M8 3h5v5" />,
+  sipkaI: (
+    <g>
+      <path d="M1 8h14" />
+      <path d="M6 4.5l5 3.5-5 3.5z" fill="currentColor" />
+    </g>
+  ),
   voltmetr: (
     <g>
       <circle cx={8} cy={8} r={6.5} />

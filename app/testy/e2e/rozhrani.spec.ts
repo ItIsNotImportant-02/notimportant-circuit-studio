@@ -207,3 +207,173 @@ test('Soubor: otevřít a uložit jako (chyba 8)', async ({ page }) => {
   await page.keyboard.press('Control+h');
   await expect(page.getByTestId('obvod-kopie-delicu')).toBeVisible();
 });
+
+// ------------------------------------------------------------ chyby 10–28
+
+/** Dělič 10 V : 2 × 10 kΩ nakreslený ve schématu (stejný jako v jednotkových testech). */
+const DELIC = {
+  schema: 'nics-obvod/1',
+  id: 'delic-e2e',
+  nazev: 'Dělič E2E',
+  soucastky: [
+    { ref: 'PS1', typ: 'zdroj_lab', hodnoty: { napeti: '10', omezeni: '100m', vystup: 'zapnuto' }, piny: [], umisteni: { x: 0, y: 0 } },
+    { ref: 'R1', typ: 'rezistor', hodnoty: { hodnota: '10k' }, piny: [], umisteni: { x: 10, y: -4, rot: 90 } },
+    { ref: 'R2', typ: 'rezistor', hodnoty: { hodnota: '10k' }, piny: [], umisteni: { x: 10, y: 4, rot: 90 } },
+    { ref: 'GND1', typ: 'zem', hodnoty: {}, piny: [], umisteni: { x: 0, y: 9 } },
+    { ref: 'VM1', typ: 'voltmetr', hodnoty: {}, piny: [], umisteni: { x: 20, y: 3 } },
+  ],
+  bloky: [],
+  kresba: {
+    vodice: [
+      { id: 'w1', body: [{ x: 0, y: -3 }, { x: 0, y: -10 }, { x: 10, y: -10 }, { x: 10, y: -7 }] },
+      { id: 'w2', body: [{ x: 10, y: -1 }, { x: 10, y: 1 }] },
+      { id: 'w3', body: [{ x: 10, y: 7 }, { x: 10, y: 9 }, { x: 0, y: 9 }] },
+      { id: 'w4', body: [{ x: 0, y: 3 }, { x: 0, y: 9 }] },
+      { id: 'w5', body: [{ x: 10, y: 0 }, { x: 20, y: 0 }] },
+      { id: 'w6', body: [{ x: 20, y: 6 }, { x: 20, y: 9 }, { x: 10, y: 9 }] },
+    ],
+    navesti: [{ id: 'nA', nazev: 'A', bod: { x: 10, y: 0 } }],
+  },
+  analyzy: [{ typ: 'op' }],
+  simulace: { uroven: 'idealni' },
+  pristroje: [],
+};
+
+async function otevriDelic(page: Page) {
+  const r = await page.request.post('/api/ulozObvod', { data: [DELIC] });
+  expect(r.ok()).toBe(true);
+  await page.goto('/');
+  await page.getByTestId('obvod-delic-e2e').click();
+  await expect(page.locator('[data-ref="R1"]')).toBeAttached();
+}
+
+/** Obrazovková poloha bodu mřížky (z transformace plátna). */
+async function naObrazovce(page: Page, x: number, y: number) {
+  const box = (await page.getByTestId('platno').boundingBox())!;
+  const t = (await page.locator('[data-testid="platno"] svg > g').first().getAttribute('transform'))!;
+  const m = t.match(/translate\((-?[\d.]+),(-?[\d.]+)\) scale\(([\d.]+)\)/)!;
+  const [px, py, z] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return { x: box.x + px + x * 10 * z, y: box.y + py + y * 10 * z };
+}
+
+async function klikniBod(page: Page, x: number, y: number) {
+  const p = await naObrazovce(page, x, y);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.click(p.x, p.y);
+}
+
+test('dělič: GND a PS1+ v uzlech, šipky U_A a I, panel voltmetru, polarita (chyby 17, 18, 19, 23, 25)', async ({ page }) => {
+  await otevriDelic(page);
+  await page.getByTestId('spustit').click();
+  await expect.poll(() => napetiUzlu(page, 'A')).toBeCloseTo(5, 6); // přesně 5 V (chyba 19)
+  await expect(page.getByTestId('uzel-0')).toContainText('GND');
+  await expect(page.getByTestId('uzel-N_PS1_p')).toContainText('PS1+');
+  await expect(page.locator('[data-ref="VM1"] [data-polarita]')).toBeAttached();
+  // tečky proudu jdou přes rezistory (nad značkou) a za tělem zdroje (chyba 20)
+  await expect(page.getByTestId('tok-skrz').locator('path.flow')).toHaveCount(2);
+  await expect(page.getByTestId('tok-pod-znackou').locator('path.flow')).toHaveCount(1);
+  // popisek zdroje PS1 stojí vpravo od těla značky, ne přes něj (chyba 15)
+  const telo = (await page.locator('[data-ref="PS1"] rect.sym').boundingBox())!;
+  const popis = (await page.locator('[data-ref="PS1"] > text').boundingBox())!;
+  expect(popis.x).toBeGreaterThanOrEqual(telo.x + telo.width);
+  // šipka napětí z A na GND
+  await page.getByTestId('nastroj-sipka-u').click();
+  await klikniBod(page, 10, 0);
+  await klikniBod(page, 0, 9);
+  const sipkaU = page.locator('[data-sipka]').first();
+  await expect(sipkaU.locator('[data-hrot="otevreny"]')).toBeAttached();
+  await expect(sipkaU).toContainText('A');
+  await expect(sipkaU.locator('[data-testid^="hodnota-sipky"]')).toContainText('5 V');
+  // šipka proudu na R1 shora dolů: 0,5 mA
+  await page.getByTestId('nastroj-sipka-i').click();
+  await klikniBod(page, 10, -6);
+  await klikniBod(page, 10, -2);
+  const sipkaI = page.locator('[data-sipka]').nth(1);
+  await expect(sipkaI.locator('[data-hrot="plny"]')).toBeAttached();
+  await expect(sipkaI).toContainText('R1');
+  await expect(sipkaI.locator('[data-testid^="hodnota-sipky"]')).toContainText('500 µA');
+  await page.keyboard.press('Escape');
+  // panel voltmetru ve schématu
+  await page.locator('[data-ref="VM1"] .zasah').first().click({ force: true });
+  await page.getByTestId('panel-do-schematu').click();
+  await expect(page.getByTestId('panel-udaj-VM1-0')).toContainText('5 V');
+});
+
+test('blok z ohraničení: porty na průchodech, obvod dál měří 5 V, pohled Součástky ukáže vnitřek (chyby 26, 27)', async ({ page }) => {
+  await otevriDelic(page);
+  await page.getByTestId('nastroj-ohraniceni').click();
+  const a = await naObrazovce(page, 6, -8);
+  const b = await naObrazovce(page, 14, 8);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 8 });
+  await page.mouse.up();
+  const d = page.getByRole('dialog', { name: 'Nový blok z ohraničení' });
+  await expect(d).toBeVisible();
+  await expect(d.getByTestId('vysvetleni-portu')).toContainText('Port bloku');
+  await d.getByLabel('Název bloku').fill('Dělič test');
+  await expect(d.getByLabel(/Port vpravo/)).toHaveValue('A');
+  await d.getByLabel(/Port nahoře/).fill('VIN');
+  await d.getByRole('button', { name: 'Vytvořit blok' }).click();
+  await expect(page.locator('[data-blok="B1"]')).toBeAttached();
+  await expect(page.locator('[data-ref="R1"]')).toHaveCount(0);
+  await page.getByTestId('spustit').click();
+  await expect(page.locator('[data-testid="udaj-VM1"]')).toContainText('5 V');
+  await page.getByTestId('pohled-soucastky').click();
+  await expect(page.getByTestId('vnitrek-B1')).toBeAttached();
+  await expect(page.getByTestId('vnitrek-B1').locator('[data-ref="R1"]')).toBeAttached();
+});
+
+test('vodič se lomí podle směru myši, úsek jde táhnout, popisek uzlu jde odsunout (chyby 21, 22, 28)', async ({ page }) => {
+  await otevriDelic(page);
+  // kreslení: z bodu (30, 0) nejdřív dolů, pak doleva → první úsek svislý
+  await page.getByTestId('nastroj-vodic').click();
+  const s = await naObrazovce(page, 30, 0);
+  await page.mouse.move(s.x, s.y);
+  await page.mouse.click(s.x, s.y);
+  const dolu = await naObrazovce(page, 30, 5);
+  await page.mouse.move(dolu.x, dolu.y, { steps: 5 });
+  const cil = await naObrazovce(page, 25, 5);
+  await page.mouse.move(cil.x, cil.y, { steps: 5 });
+  const body = (await page.getByTestId('rozkresleny-vodic').getAttribute('points'))!.split(' ');
+  expect(body).toHaveLength(3);
+  const [x0] = body[0].split(',').map(Number);
+  const [x1, y1] = body[1].split(',').map(Number);
+  const [, y2] = body[2].split(',').map(Number);
+  expect(x1).toBeCloseTo(x0, 5); // roh pod startem = nejdřív svisle
+  expect(y1).toBeCloseTo(y2, 5);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  // tažení vodorovného úseku w5 dolů: konce zůstanou na A a VM1, přibudou rohy
+  const u = await naObrazovce(page, 15, 0);
+  const u2 = await naObrazovce(page, 15, -3);
+  await page.mouse.move(u.x, u.y);
+  await page.mouse.down();
+  await page.mouse.move(u2.x, u2.y, { steps: 6 });
+  await page.mouse.up();
+  const w5 = (await page.locator('[data-vodic="w5"] polyline').last().getAttribute('points'))!.split(' ');
+  expect(w5).toHaveLength(4);
+  // popisek A: tažení vlaječky ji odsune, tečka zůstane v bodě
+  await expect(page.locator('[data-navesti="nA"] path')).toHaveCount(1);
+  const vl = (await page.locator('[data-navesti="nA"] text').first().boundingBox())!;
+  await page.mouse.move(vl.x + 3, vl.y + vl.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(vl.x + 40, vl.y - 30, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('[data-navesti="nA"] path')).toHaveCount(2); // odkazová čára + vlaječka
+  const c = page.locator('[data-navesti="nA"] circle');
+  const t = await naObrazovce(page, 10, 0);
+  const cb = (await c.boundingBox())!;
+  expect(cb.x + cb.width / 2).toBeCloseTo(t.x, 0);
+});
+
+test('Přístroje: Esc i tlačítko vrátí do schématu (chyba 16)', async ({ page }) => {
+  await otevriDelic(page);
+  await page.getByTestId('panely-pristroju').click();
+  await expect(page.getByTestId('zpet-do-schematu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('platno')).toBeVisible();
+  await page.getByTestId('panely-pristroju').click();
+  await page.getByTestId('zpet-do-schematu').click();
+  await expect(page.getByTestId('platno')).toBeVisible();
+});

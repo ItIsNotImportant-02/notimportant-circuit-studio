@@ -129,16 +129,39 @@ function SoucastkaPanel({ refId, el }: { refId: string; el?: Elektrika }) {
               Rozmítat…
             </button>
           )}
+          {(s.typ === 'voltmetr' || s.typ === 'ampermetr' || s.typ === 'zdroj_lab') && (
+            <button
+              className="btn mal"
+              data-testid="panel-do-schematu"
+              title="Vloží do schématu velký displej přístroje, který ukazuje hodnotu po každé simulaci (živě průběžně). Přesuneš ho tažením."
+              onClick={() => {
+                const ma = obvod.kresba?.panely?.find((p) => p.ref === refId);
+                zmen((o) => {
+                  o.kresba = o.kresba ?? { vodice: [], navesti: [] };
+                  if (ma) o.kresba.panely = (o.kresba.panely ?? []).filter((p) => p.ref !== refId);
+                  else (o.kresba.panely = o.kresba.panely ?? []).push({ id: `p${Date.now().toString(36)}`, ref: refId, bod: { x: (s.umisteni?.x ?? 0) + 4, y: (s.umisteni?.y ?? 0) - 3 } });
+                  return o;
+                });
+              }}
+            >
+              {obvod.kresba?.panely?.some((p) => p.ref === refId) ? 'Odebrat panel' : 'Panel do schématu'}
+            </button>
+          )}
           <button
             className="btn mal"
             onClick={() => {
-              zmen((o) => ({ ...o, soucastky: o.soucastky.filter((y) => y.ref !== refId) }));
+              zmen((o) => ({ ...o, soucastky: o.soucastky.filter((y) => y.ref !== refId), kresba: o.kresba && { ...o.kresba, panely: o.kresba.panely?.filter((p) => p.ref !== refId) } }));
               set({ vyber: [] });
             }}
           >
             Smazat
           </button>
         </div>
+        {(s.typ === 'voltmetr' || s.typ === 'ampermetr') && (
+          <div className="dim" style={{ fontSize: 11.5, marginTop: 6 }}>
+            {s.typ === 'voltmetr' ? 'Měří U = V(+) − V(−): + je vývod 1, − vývod 2 (vyznačené u značky). Záporný údaj = vývody jsou obráceně.' : 'Měří proud tekoucí od + (vývod 1) ve směru šipky k vývodu 2. Záporný údaj = proud teče opačně.'}
+          </div>
+        )}
       </div>
       <div className="scroll" style={{ flex: 1, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div className="sloupec">
@@ -544,13 +567,31 @@ export function Vlastnosti({ el }: { el?: Elektrika }) {
         </button>
       </div>
     );
+  } else if (jeden?.startsWith('a:')) {
+    obsah = <SipkaPanel id={jeden.slice(2)} />;
+  } else if (jeden?.startsWith('p:')) {
+    const p = obvod.kresba?.panely?.find((x) => `p:${x.id}` === jeden);
+    obsah = p && (
+      <div style={{ padding: '10px 12px' }} className="sloupec">
+        <div className="mono muted" style={{ fontSize: 11 }}>panel přístroje {p.ref}</div>
+        <div className="dim" style={{ fontSize: 11.5 }}>Ukazuje hodnotu z poslední simulace, v režimu „živě“ průběžně. Přesuneš ho tažením, Delete ho odebere (přístroj zůstane).</div>
+        <button className="btn mal" onClick={() => useStav.getState().set({ vyber: [`s:${p.ref}`] })}>
+          Vybrat přístroj {p.ref}
+        </button>
+      </div>
+    );
   } else if (jeden?.startsWith('n:')) {
     const n = obvod.kresba?.navesti.find((x) => `n:${x.id}` === jeden);
     obsah = n && (
       <div style={{ padding: '10px 12px' }} className="sloupec">
-        <div className="mono muted" style={{ fontSize: 11 }}>návěští (jméno uzlu)</div>
+        <div className="mono muted" style={{ fontSize: 11 }}>název uzlu</div>
         <PoleHodnoty hodnota={n.nazev} popis="Jméno uzlu" sirka={160} text onZmena={(h) => h.trim() && zmen((o) => ((o.kresba!.navesti.find((x) => x.id === n.id)!.nazev = h.trim()), o))} />
-        <div className="dim" style={{ fontSize: 11.5 }}>Návěští se stejným jménem jsou spojená. GND = zem.</div>
+        <div className="dim" style={{ fontSize: 11.5 }}>Místa se stejným názvem jsou spojená. GND = zem. Popisek odtáhneš myší, bod připojení (tečka) zůstane.</div>
+        {n.posun && (
+          <button className="btn mal" onClick={() => zmen((o) => (delete o.kresba!.navesti.find((x) => x.id === n.id)!.posun, o))}>
+            Vrátit popisek k bodu
+          </button>
+        )}
       </div>
     );
   } else if (vyber.length > 1) {
@@ -568,5 +609,55 @@ export function Vlastnosti({ el }: { el?: Elektrika }) {
       </div>
       {obsah}
     </aside>
+  );
+}
+
+function SipkaPanel({ id }: { id: string }) {
+  const obvod = useStav((s) => s.obvod)!;
+  const zmen = useStav((s) => s.zmen);
+  const set = useStav((s) => s.set);
+  const s = obvod.kresba?.sipky?.find((x) => x.id === id);
+  if (!s) return null;
+  const uprav = (f: (x: NonNullable<typeof s>) => void) => zmen((o) => (f(o.kresba!.sipky!.find((x) => x.id === id)!), o));
+  return (
+    <div style={{ padding: '10px 12px' }} className="sloupec">
+      <div className="mono muted" style={{ fontSize: 11 }}>{s.druh === 'napeti' ? 'šipka napětí' : 'šipka proudu'}</div>
+      <div className="dim" style={{ fontSize: 11.5 }}>
+        {s.druh === 'napeti' ? 'Ukazuje U = V(začátek) − V(hrot). Informativní, nic neměří ani nezatěžuje.' : 'Ukazuje proud ve směru šipky na vodiči nebo součástce, na které leží.'}
+      </div>
+      <div className="radek">
+        <label className="mono" style={{ width: 70, fontSize: 12 }}>Označení</label>
+        <PoleHodnoty hodnota={s.popis ?? ''} popis="Označení (prázdné = podle uzlů)" text sirka={120} onZmena={(h) => uprav((x) => (h.trim() ? (x.popis = h.trim()) : delete x.popis))} />
+      </div>
+      <div className="radek">
+        <label className="mono" style={{ width: 70, fontSize: 12 }}>AC</label>
+        <select className="field" value={s.zobrazeni ?? 'auto'} onChange={(e) => uprav((x) => (x.zobrazeni = e.target.value as typeof x.zobrazeni))} aria-label="Zobrazení AC">
+          <option value="auto">jako ostatní</option>
+          <option value="amp_faze">amplituda ∠ fáze</option>
+          <option value="re_im">Re + j·Im</option>
+          <option value="ef">efektivní hodnota</option>
+        </select>
+      </div>
+      <div className="radek">
+        <label className="mono" style={{ width: 70, fontSize: 12 }}>Režim</label>
+        <select className="field" value={s.rezim ?? 'auto'} onChange={(e) => uprav((x) => (x.rezim = e.target.value as typeof x.rezim))} aria-label="Režim šipky">
+          <option value="auto">jako ostatní</option>
+          <option value="okamzita">okamžitá / DC</option>
+          <option value="fazor">fázor z AC analýzy</option>
+        </select>
+      </div>
+      <div className="radek">
+        <button className="btn mal" onClick={() => uprav((x) => Object.assign(x, { a: x.b, b: x.a }))}>Obrátit směr</button>
+        <button
+          className="btn mal"
+          onClick={() => {
+            zmen((o) => ((o.kresba!.sipky = o.kresba!.sipky!.filter((x) => x.id !== id)), o));
+            set({ vyber: [] });
+          }}
+        >
+          Smazat
+        </button>
+      </div>
+    </div>
   );
 }

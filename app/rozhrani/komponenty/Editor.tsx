@@ -2,13 +2,18 @@
  * Hlavní okno editoru: pás nástrojů, struktura obvodu, plátno, výsledky, vlastnosti a stavový řádek.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useStav } from '../stav';
+import { useStav, useNazvyUzlu } from '../stav';
+import { normalizujRamecek, pruchodyHranici, blokZOhraniceni } from '../../jadro/ohraniceni';
+import { jmenaUzlu } from '../../jadro/uzly';
+import { idZNazvu } from '../../jadro/bloky';
+import { symbolBloku } from '../../jadro/geometrie';
+import { zobrazUzel } from '../../jadro/uzly';
 import { api } from '../api';
 import { Ikona, MiniZnacka } from '../symboly';
 import { SOUCASTKY, NAZVY_KATEGORII, definice, type Kategorie } from '../../jadro/soucastky';
 import { formatujHodnotu, zkusParsovat } from '../../jadro/jednotky';
 import { NAZVY_ANALYZ, NAZVY_UROVNI, type Uroven, type OdkazNaBlok } from '../../jadro/model';
-import { Platno, barvaNapeti } from './Platno';
+import { Platno, barvaNapeti, obrys } from './Platno';
 import { Vysledky } from './Vysledky';
 import { Vlastnosti } from './Vlastnosti';
 import { Dialog } from './Dialog';
@@ -184,9 +189,10 @@ function Struktura({ el }: { el?: ReturnType<typeof elektrikaZVysledku> }) {
   const vysledek = useStav((s) => s.vysledek);
   const analyza = useStav((s) => s.analyza);
   const [otevreneStromy, setOtevrene] = useState<string[]>([]);
+  const nazvy = useNazvyUzlu();
   const napeti = el?.napeti ?? {};
   const vmax = Math.max(1e-12, ...Object.values(napeti).filter(Number.isFinite).map(Math.abs));
-  const uzly = Object.keys(napeti).sort((a, b) => Number(a.startsWith('N_')) - Number(b.startsWith('N_')) || a.localeCompare(b));
+  const uzly = Object.keys(napeti).filter((u) => u !== '0').sort((a, b) => Number(a.startsWith('N_')) - Number(b.startsWith('N_')) || a.localeCompare(b));
   const hodnota = (typ: string, h: Record<string, string>) => {
     try {
       const d = definice(typ);
@@ -263,13 +269,22 @@ function Struktura({ el }: { el?: ReturnType<typeof elektrikaZVysledku> }) {
         </div>
         <div style={{ padding: '6px 0' }}>
           {uzly.length === 0 && <div className="tr dim">spusť simulaci (F5)</div>}
+          {uzly.length > 0 && (
+            <div className="tr" data-testid="uzel-0" title="Zem obvodu (uzel 0), vztažný bod všech napětí">
+              <svg width={10} height={10} aria-hidden="true">
+                <rect width={10} height={10} style={{ fill: 'var(--wire0)' }} />
+              </svg>
+              <span className="mono" style={{ fontSize: 12 }}>GND</span>
+              <span className="v">0 V</span>
+            </div>
+          )}
           {uzly.map((u) => (
-            <div key={u} className="tr" data-testid={`uzel-${u}`}>
+            <div key={u} className="tr" data-testid={`uzel-${u}`} title={nazvy[u] && nazvy[u] !== u ? `interní jméno pro SPICE: ${u}` : undefined}>
               <svg width={10} height={10} aria-hidden="true">
                 <rect width={10} height={10} style={{ fill: barvaNapeti(napeti[u], vmax) }} />
               </svg>
               <span className="mono" style={{ fontSize: 12 }}>
-                {u}
+                {zobrazUzel(u, nazvy)}
               </span>
               <span className="v">{formatujHodnotu(napeti[u], 'V', { cislic: 4 })}</span>
             </div>
@@ -303,7 +318,7 @@ export function Editor() {
   const [zVyberu, setZVyberu] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const [vyskaPanelu, setVyskaPanelu] = useState(230);
-  const el = useMemo(() => elektrikaZVysledku(vysledek, cas, obvod?.bloky ?? [], s.defBloku), [vysledek, cas, obvod?.bloky, s.defBloku]);
+  const el = useMemo(() => elektrikaZVysledku(vysledek, cas, obvod?.bloky ?? [], s.defBloku, s.frekvenceAC), [vysledek, cas, obvod?.bloky, s.defBloku, s.frekvenceAC]);
 
   useEffect(() => {
     const klavesa = (e: KeyboardEvent) => {
@@ -333,7 +348,7 @@ export function Editor() {
       } else if (ctrl && e.key.toLowerCase() === 'a') {
         e.preventDefault();
         const o = st.obvod!;
-        st.set({ vyber: [...o.soucastky.map((x) => `s:${x.ref}`), ...o.bloky.map((x) => `b:${x.ref}`), ...(o.kresba?.vodice ?? []).map((w) => `w:${w.id}`), ...(o.kresba?.navesti ?? []).map((n) => `n:${n.id}`)] });
+        st.set({ vyber: [...o.soucastky.map((x) => `s:${x.ref}`), ...o.bloky.map((x) => `b:${x.ref}`), ...(o.kresba?.vodice ?? []).map((w) => `w:${w.id}`), ...(o.kresba?.navesti ?? []).map((n) => `n:${n.id}`), ...(o.kresba?.sipky ?? []).map((x) => `a:${x.id}`), ...(o.kresba?.panely ?? []).map((x) => `p:${x.id}`)] });
       } else if (e.key === 'Delete' || (e.key === 'Backspace' && st.nastroj.typ === 'vyber')) {
         smazVyber();
       } else if (!ctrl && !e.altKey) {
@@ -343,6 +358,8 @@ export function Editor() {
         else if (k === 'l') st.set({ nastroj: { typ: 'navesti' } });
         else if (k === 't') st.set({ nastroj: { typ: 'text' } });
         else if (k === 'p') st.set({ nastroj: { typ: 'sonda' } });
+        else if (k === 'u') st.set({ nastroj: { typ: 'sipkaU' } });
+        else if (k === 'i') st.set({ nastroj: { typ: 'sipkaI' } });
       }
     };
     window.addEventListener('keydown', klavesa);
@@ -365,6 +382,8 @@ export function Editor() {
         o.kresba.vodice = o.kresba.vodice.filter((w) => !v.includes(`w:${w.id}`));
         o.kresba.navesti = o.kresba.navesti.filter((n) => !v.includes(`n:${n.id}`));
         o.kresba.texty = (o.kresba.texty ?? []).filter((t) => !v.includes(`t:${t.id}`));
+        if (o.kresba.sipky) o.kresba.sipky = o.kresba.sipky.filter((x) => !v.includes(`a:${x.id}`));
+        if (o.kresba.panely) o.kresba.panely = o.kresba.panely.filter((x) => !v.includes(`p:${x.id}`) && !v.includes(`s:${x.ref}`));
       }
       return o;
     });
@@ -386,7 +405,7 @@ export function Editor() {
           <div className="grp-row">
             <Tb ikona="vyber" popis="Výběr" on={nastroj.typ === 'vyber'} onClick={() => set({ nastroj: { typ: 'vyber' } })} title="Výběr (V)" />
             <Tb ikona="vodic" popis="Vodič" on={nastroj.typ === 'vodic'} onClick={() => set({ nastroj: { typ: 'vodic' } })} test="nastroj-vodic" title="Vodič (W): klikej body, ukonči na pinu nebo dvojklikem" />
-            <Tb ikona="navesti" popis="Návěští" on={nastroj.typ === 'navesti'} onClick={() => set({ nastroj: { typ: 'navesti' } })} title="Návěští = jméno uzlu (L). Stejné jméno spojí místa i bez vodiče." />
+            <Tb ikona="navesti" popis="Název uzlu" on={nastroj.typ === 'navesti'} onClick={() => set({ nastroj: { typ: 'navesti' } })} title="Název uzlu (L): klikni na vodič nebo vývod a pojmenuj ho (A, VOUT…). Stejný název spojí místa i bez vodiče. Popisek jde odtáhnout." test="nastroj-nazev-uzlu" />
             <Tb ikona="text" popis="Text" on={nastroj.typ === 'text'} onClick={() => set({ nastroj: { typ: 'text' } })} title="Poznámka (T)" />
             <Tb ikona="sonda" popis="Sonda" on={nastroj.typ === 'sonda'} onClick={() => set({ nastroj: { typ: 'sonda' } })} title="Sonda (P): klik na vodič = napětí, na součástku = U, I, P" />
             <Tb ikona="otocit" popis="Otočit" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r' }))} disabled={!s.vyber.length && nastroj.typ !== 'vlozit' && nastroj.typ !== 'blok'} title="Otočit (R)" />
@@ -411,7 +430,8 @@ export function Editor() {
         <div className="grp" role="group" aria-label="Bloky">
           <div className="grp-row">
             <Tb ikona="blok" popis="Vložit blok ▾" on={nabidka === 'bloky' || nastroj.typ === 'blok'} onClick={() => setNabidka(nabidka === 'bloky' ? '' : 'bloky')} test="vlozit-blok" />
-            <Tb ikona="zvyberu" popis="Z výběru" onClick={() => setZVyberu(true)} disabled={!vyberSoucastek.length || jeBlok} title="Vytvořit blok z vybraných součástek" />
+            <Tb ikona="ohraniceni" popis="Ohraničení" on={nastroj.typ === 'ohraniceni'} onClick={() => set({ nastroj: { typ: 'ohraniceni' } })} disabled={jeBlok} test="nastroj-ohraniceni" title="Nový blok: táhni čárkovaný rámeček kolem části schématu. Vodiče, které rámeček protnou, budou vstupy a výstupy (porty) bloku." />
+            <Tb ikona="zvyberu" popis="Z výběru" onClick={() => setZVyberu(true)} disabled={!vyberSoucastek.length || jeBlok} test="z-vyberu" title="Nový blok z vybraných součástek (rámeček se nakreslí kolem nich)" />
           </div>
           <div className="grp-t">Bloky</div>
         </div>
@@ -425,6 +445,25 @@ export function Editor() {
             <Tb ikona="osciloskop" popis="Panely" onClick={() => s.navigace({ typ: 'pristroje' })} title="Přední panely přístrojů" test="panely-pristroju" />
           </div>
           <div className="grp-t">Přístroje</div>
+        </div>
+        <div className="grp" role="group" aria-label="Veličiny">
+          <div className="grp-row">
+            <Tb ikona="sipkaU" popis="Šipka U" on={nastroj.typ === 'sipkaU'} onClick={() => set({ nastroj: { typ: 'sipkaU' } })} test="nastroj-sipka-u" title="Šipka napětí (U): klikni na uzel A a pak na uzel B (nebo GND). Ukáže U_AB = V(A) − V(B)." />
+            <Tb ikona="sipkaI" popis="Šipka I" on={nastroj.typ === 'sipkaI'} onClick={() => set({ nastroj: { typ: 'sipkaI' } })} test="nastroj-sipka-i" title="Šipka proudu (I): klikni na vodič nebo součástku a pak o kus dál ve směru proudu." />
+            <div className="sloupec" style={{ gap: 2, justifyContent: 'center' }}>
+              <select aria-label="Zobrazení střídavých veličin" className="field" style={{ width: 118, height: 20, fontSize: 11 }} value={s.zobrazeniAC} onChange={(e) => set({ zobrazeniAC: e.target.value as typeof s.zobrazeniAC })} title="Jak ukazovat fázory z AC analýzy" data-testid="zobrazeni-ac">
+                <option value="amp_faze">amplituda ∠ fáze</option>
+                <option value="re_im">Re + j·Im</option>
+                <option value="ef">efektivní hodnota</option>
+              </select>
+              <select aria-label="Režim hodnot" className="field" style={{ width: 118, height: 20, fontSize: 11 }} value={s.rezimSipek} onChange={(e) => set({ rezimSipek: e.target.value as typeof s.rezimSipek })} title="auto: fázor při AC analýze, okamžitá hodnota při přechodovém ději" data-testid="rezim-sipek">
+                <option value="auto">auto</option>
+                <option value="okamzita">okamžitá / DC</option>
+                <option value="fazor">fázor (AC)</option>
+              </select>
+            </div>
+          </div>
+          <div className="grp-t">Veličiny</div>
         </div>
         <div className="grp" role="group" aria-label="Simulace">
           <div className="grp-row" style={{ gap: 6 }}>
@@ -492,34 +531,7 @@ export function Editor() {
       {nabidka === 'bloky' && <NabidkaBloku onZavrit={() => setNabidka('')} />}
       {nabidka === 'soucastky' && <NabidkaSoucastek onZavrit={() => setNabidka('')} />}
       {rychle && <RychleVlozeni onZavrit={() => setRychle(false)} />}
-      {zVyberu && (
-        <Dialog
-          titulek="Nový blok z výběru"
-          pole={[
-            { id: 'nazev', popis: 'Název bloku', vychozi: 'Nový blok' },
-            { id: 'id', popis: 'Identifikátor (složka)', vychozi: 'novy-blok', napoveda: 'Malá písmena, číslice a pomlčky. Porty se vytvoří z vodičů, které vedou přes hranici výběru.' },
-          ]}
-          onZrusit={() => setZVyberu(false)}
-          onOk={async (h) => {
-            setZVyberu(false);
-            try {
-              const r = await api.blokZVyberu(obvod, vyberSoucastek, h.id.trim(), h.nazev.trim());
-              await s.obnovBloky();
-              await s.obnovPrehled();
-              s.zmen(() => {
-                const a = aktualizujPiny(r.obvod, (b) => useStav.getState().defBloku(b));
-                const { site: _x, ...bez } = a;
-                void _x;
-                return bez;
-              });
-              set({ vyber: [] });
-              s.hlaska(`Blok „${h.nazev}“ vytvořen jako koncept. Doplň vzorce a testy v editoru bloku.`, 'ok');
-            } catch (e) {
-              s.hlaska((e as Error).message, 'chyba');
-            }
-          }}
-        />
-      )}
+      {(zVyberu || s.ohraniceni) && <DialogBlokuZOhraniceni zVyberu={zVyberu} onKonec={() => (setZVyberu(false), set({ ohraniceni: undefined }))} />}
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
         <Struktura el={el} />
         <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
@@ -592,5 +604,80 @@ export function Editor() {
         <span>motiv: {s.predvolby?.motiv}</span>
       </footer>
     </div>
+  );
+}
+
+/**
+ * Nový blok z ohraničení (nebo z výběru – rámeček kolem vybraných součástek). Ukáže, kde vodiče
+ * protínají hranici, a nechá pojmenovat porty. Obsah rámečku pak nahradí blok se stejným tvarem.
+ */
+function DialogBlokuZOhraniceni({ zVyberu, onKonec }: { zVyberu: boolean; onKonec: () => void }) {
+  const st = useStav();
+  const obvod = st.obvod!;
+  const defBloku = st.defBloku;
+  const ramecek = useMemo(() => {
+    if (st.ohraniceni) return normalizujRamecek(st.ohraniceni);
+    // z výběru: rámeček kolem vybraných součástek s okrajem jeden dílek
+    const vybrane = obvod.soucastky.filter((x) => st.vyber.includes(`s:${x.ref}`));
+    const o = vybrane.map(obrys);
+    for (const b of obvod.bloky.filter((x) => st.vyber.includes(`b:${x.ref}`))) {
+      const d = defBloku(b);
+      if (d && b.umisteni) {
+        const sym = symbolBloku(d);
+        o.push({ x1: b.umisteni.x - sym.sirka / 2 - 2, y1: b.umisteni.y - sym.vyska / 2 - 2, x2: b.umisteni.x + sym.sirka / 2 + 2, y2: b.umisteni.y + sym.vyska / 2 + 2 });
+      }
+    }
+    if (!o.length) return undefined;
+    return normalizujRamecek({ x1: Math.floor(Math.min(...o.map((x) => x.x1))) - 1, y1: Math.floor(Math.min(...o.map((x) => x.y1))) - 1, x2: Math.ceil(Math.max(...o.map((x) => x.x2))) + 1, y2: Math.ceil(Math.max(...o.map((x) => x.y2))) + 1 });
+  }, [st.ohraniceni, obvod, st.vyber, defBloku]);
+  const { pruchody, chyba } = useMemo(() => {
+    if (!ramecek) return { pruchody: [], chyba: 'Vyber součástky nebo nakresli ohraničení.' };
+    try {
+      return { pruchody: pruchodyHranici(obvod, st.site, ramecek, (b) => defBloku(b)), chyba: undefined };
+    } catch (e) {
+      return { pruchody: [], chyba: (e as Error).message };
+    }
+  }, [ramecek, obvod, st.site, defBloku]);
+  useEffect(() => {
+    // ukázat rámeček na plátně i při vytváření z výběru
+    if (zVyberu && ramecek && !st.ohraniceni) st.set({ ohraniceni: ramecek });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zVyberu, ramecek]);
+  const STRANY = { vlevo: 'vlevo', vpravo: 'vpravo', nahore: 'nahoře', dole: 'dole' } as const;
+  return (
+    <Dialog
+      titulek="Nový blok z ohraničení"
+      ok="Vytvořit blok"
+      pole={[
+        { id: 'nazev', popis: 'Název bloku', vychozi: 'Dělič napětí' },
+        { id: 'id', popis: 'Identifikátor (složka)', vychozi: '', napoveda: 'Prázdné = odvodí se z názvu (např. delic-napeti). Malá písmena, číslice a pomlčky.' },
+        ...pruchody.map((p, i) => ({ id: `port${i}`, popis: `Port ${STRANY[p.strana]} (${p.uzel === '0' ? 'zem' : jmenaUzlu(obvod.soucastky, obvod.bloky)[p.uzel] ?? p.uzel})`, vychozi: p.navrh })),
+      ]}
+      onZrusit={onKonec}
+      onOk={async (h) => {
+        if (!ramecek) return onKonec();
+        const nazev = h.nazev.trim() || 'Nový blok';
+        const id = h.id.trim() || idZNazvu(nazev);
+        try {
+          const r = blokZOhraniceni(obvod, st.site, ramecek, id, nazev, (b) => defBloku(b), pruchody.map((_, i) => h[`port${i}`]));
+          await api.novyBlok(id, nazev);
+          await api.ulozKoncept(r.balik, 'vytvořen z ohraničení v obvodu');
+          await st.obnovBloky();
+          await st.obnovPrehled();
+          st.zmen(() => r.obvod);
+          st.set({ vyber: [`b:${r.ref}`], nastroj: { typ: 'vyber' } });
+          st.hlaska(`Blok „${nazev}“ vytvořen jako ${r.ref}. Pohled Součástky ukáže jeho vnitřek na místě, dvojklik ho rozbalí.`, 'ok');
+          onKonec();
+        } catch (e) {
+          st.hlaska((e as Error).message, 'chyba');
+        }
+      }}
+    >
+      <div className="vysvetleni" style={{ fontSize: 12 }} data-testid="vysvetleni-portu">
+        <b>Port bloku</b> je vstup nebo výstup bloku: místo, kde vodič vstupuje do rámečku nebo z něj vystupuje. Na značce bloku z něj bude vývod přesně na tom místě hrany. Jména portů si můžeš upravit.
+      </div>
+      {chyba && <div className="box-err">{chyba}</div>}
+      {!chyba && !pruchody.length && <div className="box-err">Rámeček neprotíná žádný vodič – blok by neměl vývody.</div>}
+    </Dialog>
   );
 }

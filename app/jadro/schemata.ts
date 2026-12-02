@@ -15,8 +15,22 @@ const bod = z.object({ x: z.number(), y: z.number() });
 
 export const schemaKresby = z.object({
   vodice: z.array(z.object({ id: z.string(), body: z.array(bod).min(2) })),
-  navesti: z.array(z.object({ id: z.string(), nazev: z.string(), bod })),
+  navesti: z.array(z.object({ id: z.string(), nazev: z.string(), bod, posun: bod.optional() })),
   texty: z.array(z.object({ id: z.string(), text: z.string(), bod })).optional(),
+  sipky: z
+    .array(
+      z.object({
+        id: z.string(),
+        druh: z.enum(['napeti', 'proud']),
+        a: bod,
+        b: bod,
+        popis: z.string().optional(),
+        zobrazeni: z.enum(['auto', 'amp_faze', 're_im', 'ef']).optional(),
+        rezim: z.enum(['auto', 'okamzita', 'fazor']).optional(),
+      }),
+    )
+    .optional(),
+  panely: z.array(z.object({ id: z.string(), ref: z.string(), bod })).optional(),
 });
 
 export const schemaSoucastky = z.object({
@@ -127,7 +141,15 @@ export const schemaBloku = z.object({
     }),
   ),
   provedeni: z.object({ dily: z.array(z.object({ ref: z.string(), dil: z.string().optional(), poznamka: z.string().optional() })), poznamka: z.string().optional() }).optional(),
-  symbol: z.object({ sirka: z.number().optional(), vyska: z.number().optional(), porty: z.record(z.string(), z.enum(['vlevo', 'vpravo', 'nahore', 'dole'])).optional() }).optional(),
+  symbol: z
+    .object({
+      sirka: z.number().optional(),
+      vyska: z.number().optional(),
+      porty: z.record(z.string(), z.enum(['vlevo', 'vpravo', 'nahore', 'dole'])).optional(),
+      polohy: z.record(z.string(), bod).optional(),
+      ramecek: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export const schemaNavrhu = z.object({

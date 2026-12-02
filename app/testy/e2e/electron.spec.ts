@@ -95,6 +95,15 @@ test('Electron: jedna nabídka (bez nativní lišty) a Claude ovládá aplikaci 
 
     // chybná úprava nic nezmění a vrátí srozumitelnou chybu
     await expect(volej('aplikace_uprav', { upravy: [{ op: 'nastav', ref: 'NENI', parametr: 'hodnota', hodnota: '1' }] })).rejects.toThrow(/neexistuje/);
+
+    // nové prvky přes živé MCP: šipka napětí, čitelná jména uzlů; obrazovka domov se opravdu přepne (chyba 10)
+    const s = await json('aplikace_uprav', { upravy: [{ op: 'pridej_sipku', druh: 'napeti', a: { x: 0, y: 0 }, b: { x: 0, y: 5 } }] });
+    expect(s.obvod.sipky).toHaveLength(1);
+    expect(s.obvod.nazvyUzlu['0']).toBe('GND');
+    await expect(okno.locator('[data-sipka]')).toHaveCount(1);
+    await json('aplikace_zpet');
+    expect((await json('aplikace_otevri', { obrazovka: 'domov' })).obrazovka.typ).toBe('domov');
+    await expect(okno.getByTestId('obvod-dva-delice')).toBeVisible();
   } finally {
     await klient.close().catch(() => undefined);
     await aplikace.close();

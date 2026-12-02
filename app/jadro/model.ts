@@ -81,6 +81,36 @@ export interface Navesti {
   id: string;
   nazev: string;
   bod: Bod;
+  /** posun popisku (vlaječky) od bodu připojení; bez posunu leží špička přímo v bodě */
+  posun?: Bod;
+}
+
+/** Jak ukázat střídavou veličinu: amplituda a fáze, reálná a imaginární část, efektivní hodnota. */
+export type ZobrazeniAC = 'amp_faze' | 're_im' | 'ef';
+
+/**
+ * Šipka napětí nebo proudu ve schématu (informativní, nic neměří ani nezatěžuje).
+ * Napětí: od bodu a k bodu b, hodnota U = V(a) − V(b). Proud: na vodiči nebo součástce, směr a → b.
+ */
+export interface Sipka {
+  id: string;
+  druh: 'napeti' | 'proud';
+  a: Bod;
+  b: Bod;
+  /** vlastní označení (jinak se odvodí ze jmen uzlů: U_A, U_AB, I_R1) */
+  popis?: string;
+  zobrazeni?: 'auto' | ZobrazeniAC;
+  /** okamžitá hodnota z přechodového děje, nebo ustálený fázor z AC analýzy */
+  rezim?: 'auto' | 'okamzita' | 'fazor';
+}
+
+/** Panel měřicího přístroje vložený do schématu (živý displej svázaný se součástkou). */
+export interface PanelVeSchematu {
+  id: string;
+  /** ref voltmetru, ampérmetru nebo laboratorního zdroje */
+  ref: string;
+  /** levý horní roh panelu */
+  bod: Bod;
 }
 
 export interface Schema {
@@ -88,6 +118,8 @@ export interface Schema {
   navesti: Navesti[];
   /** textové poznámky na plátně */
   texty?: Array<{ id: string; text: string; bod: Bod }>;
+  sipky?: Sipka[];
+  panely?: PanelVeSchematu[];
 }
 
 // ---------------------------------------------------------------- analýzy
@@ -283,7 +315,15 @@ export interface Blok {
   charakteristiky: Charakteristika[];
   provedeni?: { dily: DoporucenyDil[]; poznamka?: string };
   /** rozmístění portů na symbolu bloku (strana) */
-  symbol?: { sirka?: number; vyska?: number; porty?: Record<string, 'vlevo' | 'vpravo' | 'nahore' | 'dole'> };
+  symbol?: {
+    sirka?: number;
+    vyska?: number;
+    porty?: Record<string, 'vlevo' | 'vpravo' | 'nahore' | 'dole'>;
+    /** přesné polohy vývodů vůči středu značky (blok z ohraničení: místo, kde vodič protnul rámeček) */
+    polohy?: Record<string, Bod>;
+    /** blok vznikl z ohraničení: vnitřek je kreslený ve stejných souřadnicích jako značka (střed = 0,0) */
+    ramecek?: boolean;
+  };
 }
 
 /** Celý blok načtený z disku: definice + testy + poznámky. */

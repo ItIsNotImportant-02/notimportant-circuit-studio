@@ -5,12 +5,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { G, Znacka } from '../symboly';
 import { useStav } from '../stav';
-import { polohyPinuSoucastky, polohyPinuBloku, symbolBloku, pravouhlaTrasa, aktualizujPiny, type OdvozeneSite } from '../../jadro/geometrie';
+import { polohyPinuSoucastky, polohyPinuBloku, symbolBloku, pravouhlaTrasa, aktualizujPiny, transformuj, type OdvozeneSite } from '../../jadro/geometrie';
 import { definice, vychoziHodnoty, dalsiRef } from '../../jadro/soucastky';
 import { formatujHodnotu, zkusParsovat } from '../../jadro/jednotky';
 import { proudyVodicu } from '../proudy';
 import type { Blok, Bod, InstanceBloku, Obvod, Otoceni, Soucastka, Vodic } from '../../jadro/model';
 import { Dialog } from './Dialog';
+import { jmenaUzlu, zobrazUzel } from '../../jadro/uzly';
+import type { Fazor } from '../../jadro/sipky';
+import { useHodnotySipek, SipkaSchematu, PanelSchematu, VYCHOZI_NASTAVENI, type NastaveniVelicin } from './Veliciny';
+import { zjednodus, srovnejSchody, posunUsek, posunRoh, nejblizsiUsek, nejblizsiRoh } from '../../jadro/vodice';
 
 export interface Elektrika {
   napeti: Record<string, number>;
@@ -20,9 +24,16 @@ export interface Elektrika {
   /** proud tekoucí do portů bloků (podle pořadí portů); undefined = neznámý */
   portyBloku?: Record<string, Array<number | undefined>>;
   logika?: boolean;
+  /** ustálené fázory z AC analýzy na jedné frekvenci (pro šipky a panely) */
+  ac?: { f: number; napeti: Record<string, Fazor>; proudy: Record<string, Fazor> };
+  /** hodnoty jsou okamžité (přechodový děj v čase t) */
+  okamzite?: boolean;
 }
 
 const rotace = (r?: Otoceni) => r ?? 0;
+
+/** Součástky bez textu v těle: tečky proudu jdou přímo přes značku. Ostatní (zdroje, přístroje) je skryjí pod tělem. */
+const PRES_TELO = new Set(['rezistor', 'kondenzator', 'civka', 'spinac', 'dioda', 'zenerova_dioda', 'led']);
 
 export function barvaNapeti(v: number | undefined, vmax: number): string {
   if (v === undefined || !Number.isFinite(v) || vmax <= 0) return 'var(--wire0)';
@@ -46,14 +57,40 @@ function popisek(s: Soucastka): string {
   }
 }
 
+/** Tělo značky, které přesahuje okolí vývodů (v dílcích, neotočené): x1, y1, x2, y2. */
+const TELO: Record<string, [number, number, number, number]> = {
+  zdroj_lab: [-1.8, -1.4, 1.8, 1.4],
+  generator: [-1.6, -1.8, 1.6, 1.4],
+  voltmetr: [-1.4, -1.4, 1.4, 1.4],
+  ampermetr: [-1.4, -1.4, 1.4, 1.4],
+  sonda_osc: [-1.4, -1.4, 1.4, 1.4],
+  zdroj_napeti: [-2.2, -2.4, 1.2, 1.2],
+  zdroj_proudu: [-1.2, -1.2, 2.1, 1.2],
+  oz: [-2.8, -3, 3, 3],
+  klopny_d: [-2.8, -2.2, 2.8, 2.2],
+  led: [-1, -2.4, 1.7, 1],
+};
+
 /** Ohraničení součástky (pro výběr rámečkem a umístění popisku) v dílcích. */
-function obrys(s: Soucastka): { x1: number; y1: number; x2: number; y2: number } {
+export function obrys(s: Soucastka): { x1: number; y1: number; x2: number; y2: number } {
   const pp = polohyPinuSoucastky(s);
   const u = s.umisteni ?? { x: 0, y: 0 };
   const xs = [...pp.map((p) => p.x), u.x];
   const ys = [...pp.map((p) => p.y), u.y];
   const okraj = 1.5;
-  return { x1: Math.min(...xs) - okraj, y1: Math.min(...ys) - okraj, x2: Math.max(...xs) + okraj, y2: Math.max(...ys) + okraj };
+  let o = { x1: Math.min(...xs) - okraj, y1: Math.min(...ys) - okraj, x2: Math.max(...xs) + okraj, y2: Math.max(...ys) + okraj };
+  const t = TELO[s.typ];
+  if (t) {
+    const rohy = [transformuj({ x: t[0], y: t[1] }, u), transformuj({ x: t[2], y: t[3] }, u)];
+    const m = 0.4;
+    o = {
+      x1: Math.min(o.x1, u.x + Math.min(rohy[0].x, rohy[1].x) - m),
+      y1: Math.min(o.y1, u.y + Math.min(rohy[0].y, rohy[1].y) - m),
+      x2: Math.max(o.x2, u.x + Math.max(rohy[0].x, rohy[1].x) + m),
+      y2: Math.max(o.y2, u.y + Math.max(rohy[0].y, rohy[1].y) + m),
+    };
+  }
+  return o;
 }
 
 function obrysBloku(b: InstanceBloku, def: Blok) {
@@ -75,10 +112,14 @@ interface PropsSchema {
   animace?: boolean;
   /** vnořená úroveň (vnitřek bloku) – bez popisků napětí */
   vnoreny?: boolean;
+  /** jak ukazovat hodnoty šipek a panelů */
+  nastaveni?: NastaveniVelicin;
 }
 
 /** Vykreslení schématu do SVG (bez interakce). Používá ho plátno, karta bloku i náhledy. */
-export function Schema({ obvod, site, elektrika, vyber = [], rozbalene = [], defBloku, animace = true, vnoreny }: PropsSchema) {
+export function Schema({ obvod, site, elektrika, vyber = [], rozbalene = [], defBloku, animace = true, vnoreny, nastaveni = VYCHOZI_NASTAVENI }: PropsSchema) {
+  const hodnotySipek = useHodnotySipek({ obvod, site, elektrika, nastaveni, defBloku });
+  const sPanelem = new Set((obvod.kresba?.panely ?? []).map((p) => p.ref));
   const napeti = elektrika?.napeti ?? {};
   const vmax = Math.max(1e-12, ...Object.values(napeti).filter(Number.isFinite).map(Math.abs));
   const uzelVodice = (w: Vodic) => site?.vodice[w.id];
@@ -88,8 +129,34 @@ export function Schema({ obvod, site, elektrika, vyber = [], rozbalene = [], def
     return d ? polohyPinuBloku(b, d).map((bod, i) => ({ bod, i: elektrika?.portyBloku?.[b.ref]?.[i] })) : [];
   }), [obvod.bloky, defBloku, elektrika]);
   const toky = useMemo(() => (elektrika && animace ? proudyVodicu(obvod, elektrika.proudy, pinyBloku) : []), [obvod, elektrika, animace, pinyBloku]);
-  const imax = Math.max(1e-15, ...toky.map((t) => Math.abs(t.i)));
+  // proud skrz dvoupólové součástky: tečky pokračují z vodiče přes součástku dál
+  const tokySoucastek = useMemo(() => {
+    if (!elektrika || !animace) return [];
+    const out: Array<{ a: Bod; b: Bod; i: number; nahore: boolean }> = [];
+    for (const s of obvod.soucastky) {
+      const i = elektrika.proudy[s.ref];
+      if (i === undefined || !Number.isFinite(i) || !s.umisteni) continue;
+      let pp: Bod[];
+      try {
+        pp = polohyPinuSoucastky(s);
+      } catch {
+        continue;
+      }
+      if (pp.length !== 2) continue;
+      out.push({ a: pp[0], b: pp[1], i, nahore: PRES_TELO.has(s.typ) });
+    }
+    return out;
+  }, [obvod.soucastky, elektrika, animace]);
+  const imax = Math.max(1e-15, ...toky.map((t) => Math.abs(t.i)), ...tokySoucastek.map((t) => Math.abs(t.i)));
   const prah = imax * 1e-3;
+  const tecky = (seznam: Array<{ a: Bod; b: Bod; i: number }>, klic: string) =>
+    seznam
+      .filter((t) => Math.abs(t.i) > prah)
+      .map((t, i) => {
+        const [a, b] = t.i > 0 ? [t.a, t.b] : [t.b, t.a];
+        const rel = Math.abs(t.i) / imax;
+        return <path key={`${klic}${i}`} className="flow" d={`M${a.x * G} ${a.y * G}L${b.x * G} ${b.y * G}`} strokeWidth={3.5} style={{ animationDuration: `${(0.5 / Math.max(0.08, rel)).toFixed(2)}s` }} />;
+      });
 
   return (
     <g>
@@ -107,15 +174,9 @@ export function Schema({ obvod, site, elektrika, vyber = [], rozbalene = [], def
           </g>
         );
       })}
-      {/* animace proudu */}
-      {animace &&
-        toky
-          .filter((t) => Math.abs(t.i) > prah)
-          .map((t, i) => {
-            const [a, b] = t.i > 0 ? [t.a, t.b] : [t.b, t.a];
-            const rel = Math.abs(t.i) / imax;
-            return <path key={i} className="flow" d={`M${a.x * G} ${a.y * G}L${b.x * G} ${b.y * G}`} strokeWidth={3.5} style={{ animationDuration: `${(0.5 / Math.max(0.08, rel)).toFixed(2)}s` }} />;
-          })}
+      {/* animace proudu: vodiče a (pod značkou) součástky s textem v těle – tečky zajdou za tělo a vyjdou na druhé straně */}
+      {animace && tecky(toky, 'w')}
+      {animace && <g data-testid="tok-pod-znackou">{tecky(tokySoucastek.filter((t) => !t.nahore), 's')}</g>}
       {/* spoje */}
       {(site?.spoje ?? []).map((p, i) => (
         <circle key={i} cx={p.x * G} cy={p.y * G} r={3.2} style={{ fill: 'var(--ink)' }} />
@@ -157,7 +218,7 @@ export function Schema({ obvod, site, elektrika, vyber = [], rozbalene = [], def
               const v = uz ? nap(uz) : undefined;
               return <rect key={i} x={p.x * G - 2.5} y={p.y * G - 2.5} width={5} height={5} style={{ fill: v !== undefined ? barvaNapeti(v, vmax) : 'var(--wire0)' }} opacity={uz ? 0.9 : 0.5} />;
             })}
-            {(s.typ === 'voltmetr' || s.typ === 'ampermetr') && elektrika && !vnoreny && (() => {
+            {(s.typ === 'voltmetr' || s.typ === 'ampermetr') && elektrika && !vnoreny && !sPanelem.has(s.ref) && (() => {
               const hodn = s.typ === 'voltmetr' ? (nap(s.piny[0]) ?? NaN) - (nap(s.piny[1]) ?? NaN) : (prouds ?? NaN);
               return (
                 <g transform={`translate(${(o.x2 + 0.5) * G},${u.y * G + 6})`}>
@@ -174,6 +235,8 @@ export function Schema({ obvod, site, elektrika, vyber = [], rozbalene = [], def
           </g>
         );
       })}
+      {/* proud přímo skrz jednoduché součástky (rezistor, kondenzátor…) – nad značkou */}
+      {animace && <g data-testid="tok-skrz">{tecky(tokySoucastek.filter((t) => t.nahore), 'p')}</g>}
       {/* bloky */}
       {obvod.bloky.map((b) => (
         <SymbolBloku key={b.ref} b={b} def={defBloku(b)} vybran={vyber.includes(`b:${b.ref}`)} rozbaleny={rozbalene.includes(b.ref)} napeti={napeti} vmax={vmax} vnitrni={elektrika?.bloky?.[b.ref]} defBloku={defBloku} />
@@ -183,22 +246,30 @@ export function Schema({ obvod, site, elektrika, vyber = [], rozbalene = [], def
         const vybran = vyber.includes(`n:${n.id}`);
         const v = nap(n.nazev === 'GND' || n.nazev === 'gnd' || n.nazev === '0' ? '0' : n.nazev);
         const sirka = n.nazev.length * 7 + 10;
+        // vlaječka může být odsunutá od bodu připojení (tažením); pak ji s bodem spojí tenká čára
+        const fx = (n.bod.x + (n.posun?.x ?? 0)) * G;
+        const fy = (n.bod.y + (n.posun?.y ?? 0)) * G;
         return (
           <g key={n.id} data-navesti={n.id} className="prvek">
-            {/* špička vlaječky leží přesně v bodě uzlu, tečka ukazuje místo připojení */}
-            <path d={`M${n.bod.x * G} ${n.bod.y * G}l6 -5h${sirka}v-14h${-sirka}v5z`} style={{ fill: 'var(--panel2)', stroke: vybran ? 'var(--accent)' : barvaNapeti(v, vmax) }} strokeWidth={vybran ? 2 : 1.2} strokeLinejoin="round" className="zasah" />
+            {n.posun && <path d={`M${n.bod.x * G} ${n.bod.y * G}L${fx} ${fy}`} style={{ stroke: barvaNapeti(v, vmax) }} strokeWidth={1} strokeDasharray="2 2" />}
+            {/* špička vlaječky leží v bodě uzlu (nebo na konci odsunuté čáry), tečka ukazuje místo připojení */}
+            <path data-popisek="" d={`M${fx} ${fy}l6 -5h${sirka}v-14h${-sirka}v5z`} style={{ fill: 'var(--panel2)', stroke: vybran ? 'var(--accent)' : barvaNapeti(v, vmax), cursor: 'move' }} strokeWidth={vybran ? 2 : 1.2} strokeLinejoin="round" className="zasah" />
             <circle cx={n.bod.x * G} cy={n.bod.y * G} r={2.6} style={{ fill: barvaNapeti(v, vmax) }} />
-            <text x={n.bod.x * G + 10} y={n.bod.y * G - 8.5} className="t" fontFamily="var(--font-mono)" fontSize={11} fontWeight={600}>
+            <text data-popisek="" x={fx + 10} y={fy - 8.5} className="t" fontFamily="var(--font-mono)" fontSize={11} fontWeight={600}>
               {n.nazev}
             </text>
             {!vnoreny && v !== undefined && Number.isFinite(v) && (
-              <text x={n.bod.x * G + sirka + 12} y={n.bod.y * G - 8.5} className="m" fontFamily="var(--font-mono)" fontSize={10.5}>
+              <text x={fx + sirka + 12} y={fy - 8.5} className="m" fontFamily="var(--font-mono)" fontSize={10.5}>
                 {formatujHodnotu(v, 'V', { cislic: 4 })}
               </text>
             )}
           </g>
         );
       })}
+      {/* šipky napětí a proudu */}
+      {!vnoreny && (obvod.kresba?.sipky ?? []).map((s) => <SipkaSchematu key={s.id} s={s} h={hodnotySipek[s.id]} vybrana={vyber.includes(`a:${s.id}`)} />)}
+      {/* panely přístrojů */}
+      {!vnoreny && (obvod.kresba?.panely ?? []).map((p) => <PanelSchematu key={p.id} id={p.id} refSoucastky={p.ref} bod={p.bod} obvod={obvod} elektrika={elektrika} nastaveni={nastaveni} vybrany={vyber.includes(`p:${p.id}`)} />)}
       {/* texty */}
       {(obvod.kresba?.texty ?? []).map((t) => (
         <text key={t.id} data-text={t.id} x={t.bod.x * G} y={t.bod.y * G} className="t prvek" fontSize={12} style={{ outline: vyber.includes(`t:${t.id}`) ? '1px dashed var(--accent)' : undefined }}>
@@ -227,7 +298,16 @@ function SymbolBloku({ b, def, vybran, rozbaleny, napeti, vmax, vnitrni, defBlok
   const pp = polohyPinuBloku(b, def);
   const parametry = def.parametry.filter((p) => !p.vyraz).slice(0, 3);
   let vnitrek: ReactNode = null;
-  if (rozbaleny) {
+  const naMiste = rozbaleny && !!def.symbol?.ramecek;
+  if (naMiste) {
+    // blok z ohraničení: vnitřek ve stejných souřadnicích jako značka (střed = 0,0), měřítko 1:1
+    const a = aktualizujPiny(def.vnitrek, defBloku);
+    vnitrek = (
+      <g data-testid={`vnitrek-${b.ref}`}>
+        <Schema obvod={a} site={a.site} elektrika={vnitrni ? { napeti: vnitrni, proudy: {} } : undefined} defBloku={defBloku} animace={false} vnoreny />
+      </g>
+    );
+  } else if (rozbaleny) {
     const v = def.vnitrek;
     const vse: Bod[] = [...v.soucastky.flatMap((s) => polohyPinuSoucastky(s)), ...(v.kresba?.vodice ?? []).flatMap((x) => x.body)];
     if (vse.length) {
@@ -251,9 +331,9 @@ function SymbolBloku({ b, def, vybran, rozbaleny, napeti, vmax, vnitrni, defBlok
           const k = { vlevo: [bod.x * G, bod.y * G, -w / 2, bod.y * G], vpravo: [bod.x * G, bod.y * G, w / 2, bod.y * G], nahore: [bod.x * G, bod.y * G, bod.x * G, -h / 2], dole: [bod.x * G, bod.y * G, bod.x * G, h / 2] }[strana];
           return <path key={port.id} d={`M${k[0]} ${k[1]}L${k[2]} ${k[3]}`} className="ink" strokeWidth={1.6} />;
         })}
-        <rect x={-w / 2} y={-h / 2} width={w} height={h} className="blk" style={{ stroke: vybran ? 'var(--accent)' : 'var(--ink)' }} strokeWidth={vybran ? 2.5 : 1.5} strokeDasharray={rozbaleny ? '6 4' : undefined} />
-        <path d={`M${-w / 2} ${-h / 2 + 18}h${w}`} className="ink" strokeWidth={1} />
-        <text x={-w / 2 + 6} y={-h / 2 + 13} fontFamily="var(--font-mono)" fontSize={11}>
+        <rect x={-w / 2} y={-h / 2} width={w} height={h} className={naMiste ? 'zasah' : 'blk'} fill={naMiste ? 'transparent' : undefined} style={{ stroke: vybran ? 'var(--accent)' : 'var(--ink)' }} strokeWidth={vybran ? 2.5 : 1.5} strokeDasharray={rozbaleny ? '6 4' : undefined} />
+        {!naMiste && <path d={`M${-w / 2} ${-h / 2 + 18}h${w}`} className="ink" strokeWidth={1} />}
+        <text x={-w / 2 + (naMiste ? 0 : 6)} y={naMiste ? -h / 2 - 5 : -h / 2 + 13} fontFamily="var(--font-mono)" fontSize={11}>
           <tspan className="t" fontWeight={600}>
             {b.ref}
           </tspan>
@@ -269,12 +349,12 @@ function SymbolBloku({ b, def, vybran, rozbaleny, napeti, vmax, vnitrni, defBlok
               {p.id} {b.parametry[p.id] ?? p.vychozi}
             </text>
           ))}
-        {sym.porty.map(({ port, bod, strana }) => (
+        {!naMiste && sym.porty.map(({ port, bod, strana }) => (
           <text key={port.id} x={strana === 'vlevo' ? -w / 2 + 4 : strana === 'vpravo' ? w / 2 - 4 : bod.x * G} y={strana === 'nahore' ? -h / 2 + 30 : strana === 'dole' ? h / 2 - 4 : bod.y * G + 3.5} textAnchor={strana === 'vlevo' ? 'start' : strana === 'vpravo' ? 'end' : 'middle'} className="m" fontFamily="var(--font-mono)" fontSize={9.5}>
             {!rozbaleny || strana === 'vlevo' || strana === 'vpravo' ? port.id : ''}
           </text>
         ))}
-        <text x={w / 2 - 6} y={-h / 2 + 13} textAnchor="end" className="m" fontFamily="var(--font-mono)" fontSize={9.5}>
+        <text x={w / 2 - (naMiste ? 0 : 6)} y={naMiste ? -h / 2 - 5 : -h / 2 + 13} textAnchor="end" className="m" fontFamily="var(--font-mono)" fontSize={9.5}>
           {b.blok.verze === 'koncept' ? 'koncept' : `v${b.blok.verze}`}
         </text>
       </g>
@@ -292,10 +372,16 @@ function SymbolBloku({ b, def, vybran, rozbaleny, napeti, vmax, vnitrni, defBlok
 type Tah =
   | { typ: 'presun'; start: Bod; puvodni: Obvod; posunuto: boolean }
   | { typ: 'posun'; sx: number; sy: number; px: number; py: number }
-  | { typ: 'ramecek'; a: Bod; b: Bod };
+  | { typ: 'ramecek'; a: Bod; b: Bod }
+  /** kreslení ohraničení budoucího bloku (v celých dílcích) */
+  | { typ: 'ohraniceni'; a: Bod; b: Bod }
+  /** tažení úseku (i) nebo rohu (roh) vodiče */
+  | { typ: 'usek'; id: string; i: number; roh: boolean; start: Bod; puvodni: Obvod; posunuto: boolean }
+  /** tažení popisku návěští (jen vlaječka, bod připojení zůstává) */
+  | { typ: 'popisek'; id: string; start: Bod; puvodni: Obvod; posunuto: boolean };
 
 function vybraneId(e: Element | null): string | undefined {
-  const g = e?.closest('[data-ref],[data-blok],[data-vodic],[data-navesti],[data-text]');
+  const g = e?.closest('[data-ref],[data-blok],[data-vodic],[data-navesti],[data-text],[data-sipka],[data-panel]');
   if (!g) return undefined;
   const d = (g as HTMLElement).dataset;
   if (d.ref) return `s:${d.ref}`;
@@ -303,6 +389,8 @@ function vybraneId(e: Element | null): string | undefined {
   if (d.vodic) return `w:${d.vodic}`;
   if (d.navesti) return `n:${d.navesti}`;
   if (d.text) return `t:${d.text}`;
+  if (d.sipka) return `a:${d.sipka}`;
+  if (d.panel) return `p:${d.panel}`;
   return undefined;
 }
 
@@ -320,6 +408,8 @@ export function posunVyber(o: Obvod, vyber: string[], dx: number, dy: number, de
   const k = o.kresba!;
   for (const n of k.navesti) if (vyber.includes(`n:${n.id}`)) n.bod = { x: n.bod.x + dx, y: n.bod.y + dy };
   for (const t of k.texty ?? []) if (vyber.includes(`t:${t.id}`)) t.bod = { x: t.bod.x + dx, y: t.bod.y + dy };
+  for (const s of k.sipky ?? []) if (vyber.includes(`a:${s.id}`)) Object.assign(s, { a: { x: s.a.x + dx, y: s.a.y + dy }, b: { x: s.b.x + dx, y: s.b.y + dy } });
+  for (const p of k.panely ?? []) if (vyber.includes(`p:${p.id}`)) p.bod = { x: p.bod.x + dx, y: p.bod.y + dy };
   for (const w of k.vodice) {
     if (vyber.includes(`w:${w.id}`)) {
       w.body = w.body.map((b) => ({ x: b.x + dx, y: b.y + dy }));
@@ -327,9 +417,11 @@ export function posunVyber(o: Obvod, vyber: string[], dx: number, dy: number, de
     }
     // natažení konců
     const n = w.body.length;
+    let natazeno = false;
     for (const idx of [0, n - 1]) {
       const p = w.body[idx];
       if (!stare.has(kb(p))) continue;
+      natazeno = true;
       const novy = { x: p.x + dx, y: p.y + dy };
       const soused = w.body[idx === 0 ? 1 : n - 2];
       const zbytek = idx === 0 ? w.body.slice(1) : w.body.slice(0, -1);
@@ -340,27 +432,14 @@ export function posunVyber(o: Obvod, vyber: string[], dx: number, dy: number, de
         w.body = idx === 0 ? [novy, ...zbytek] : [...zbytek, novy];
       }
     }
-    w.body = zjednodus(w.body);
+    // natažený vodič, který jde jen jedním směrem, srovnat na jeden roh (žádné schody)
+    w.body = natazeno ? srovnejSchody(w.body) : zjednodus(w.body);
   }
   k.vodice = k.vodice.filter((w) => w.body.length >= 2 && !(w.body.length === 2 && w.body[0].x === w.body[1].x && w.body[0].y === w.body[1].y));
   return o;
 }
 
-/** Odstraní zdvojené body a body uprostřed přímého úseku. */
-export function zjednodus(body: Bod[]): Bod[] {
-  const out: Bod[] = [];
-  for (const b of body) {
-    const p = out[out.length - 1];
-    if (p && p.x === b.x && p.y === b.y) continue;
-    out.push(b);
-    while (out.length >= 3) {
-      const [a, m, c] = out.slice(-3);
-      if ((a.x === m.x && m.x === c.x) || (a.y === m.y && m.y === c.y)) out.splice(out.length - 2, 1);
-      else break;
-    }
-  }
-  return out;
-}
+export { zjednodus };
 
 export function Platno({ elektrika }: { elektrika?: Elektrika }) {
   const obvod = useStav((s) => s.obvod)!;
@@ -384,7 +463,22 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
   /** dvojklik: přejmenování / úprava hlavní hodnoty prvku (s:ref, n:id, t:id) */
   const [prejmenovat, setPrejmenovat] = useState<string>();
   const stiskVodice = useRef<Bod | undefined>(undefined);
+  /**
+   * Kterým směrem rozkreslený úsek vodiče vyrazil z posledního bodu: 'h' = nejdřív vodorovně,
+   * 'v' = nejdřív svisle. Určí se z prvního pohybu myši, návrat k bodu volbu zruší.
+   */
+  const osaVodice = useRef<'h' | 'v' | undefined>(undefined);
+  const trasa = (a: Bod, b: Bod) => pravouhlaTrasa(a, b, osaVodice.current === 'v');
   const [sonda, setSonda] = useState<{ bod: Bod; text: string[] }>();
+  /** první bod rozkreslené šipky napětí nebo proudu */
+  const [startSipky, setStartSipky] = useState<Bod>();
+  const ohraniceni = useStav((s) => s.ohraniceni);
+  const dokument = useStav((s) => s.dokument);
+  const ramecekBloku = dokument.druh === 'blok' && dokument.balik.blok.symbol?.ramecek ? dokument.balik.blok.symbol : undefined;
+  const zobrazeniAC = useStav((s) => s.zobrazeniAC);
+  const rezimSipek = useStav((s) => s.rezimSipek);
+  const vybranaAnalyza = useStav((s) => s.analyza);
+  const nastaveniVelicin = useMemo<NastaveniVelicin>(() => ({ zobrazeni: zobrazeniAC, rezim: rezimSipek, acAnalyza: obvod.analyzy[Math.max(0, vybranaAnalyza)]?.typ === 'ac' }), [zobrazeniAC, rezimSipek, obvod.analyzy, vybranaAnalyza]);
 
   const vsechnyRozbalene = pohled === 'soucastky' ? obvod.bloky.map((b) => b.ref) : rozbalene;
 
@@ -428,6 +522,7 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
 
   useEffect(() => {
     setVodic(undefined);
+    setStartSipky(undefined);
   }, [nastroj]);
 
   useEffect(() => {
@@ -435,6 +530,7 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
       if ((e.target as HTMLElement)?.closest('input,textarea,select')) return;
       if (e.key === 'Escape') {
         if (vodic) setVodic(undefined);
+        else if (startSipky) setStartSipky(undefined);
         else if (nastroj.typ !== 'vyber') set({ nastroj: { typ: 'vyber' } });
         else set({ vyber: [] });
         setSonda(undefined);
@@ -496,12 +592,14 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
    */
   function klikVodice(bod: Bod, dvoj: boolean) {
     if (!vodic) {
+      osaVodice.current = undefined;
       setVodic([bod]);
       return;
     }
     const posl = vodic[vodic.length - 1];
     const stejne = posl.x === bod.x && posl.y === bod.y;
-    const nove = [...vodic.slice(0, -1), ...pravouhlaTrasa(posl, bod)];
+    const nove = [...vodic.slice(0, -1), ...trasa(posl, bod)];
+    osaVodice.current = undefined;
     if (dvoj || (stejne && vodic.length >= 2) || (!stejne && jeKoncovyBod(bod))) {
       dokonciVodic(nove);
       setVodic(undefined);
@@ -565,7 +663,7 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
       const uzel = site?.vodice[id.slice(2)];
       if (!uzel) return [];
       const v = uzel === '0' ? 0 : el.napeti[uzel];
-      return [`uzel ${uzel === '0' ? 'GND' : uzel}`, v === undefined ? '—' : formatujHodnotu(v, 'V', { cislic: 5 })];
+      return [`uzel ${zobrazUzel(uzel, jmenaUzlu(st.obvod?.soucastky ?? [], st.obvod?.bloky ?? []))}`, v === undefined ? '—' : formatujHodnotu(v, 'V', { cislic: 5 })];
     }
     if (id.startsWith('s:')) {
       const s = st.obvod?.soucastky.find((x) => `s:${x.ref}` === id);
@@ -603,13 +701,36 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
     if (nastroj.typ === 'vyber' && !e.shiftKey) {
       const pin = pinUBodu(naMrizku(e.clientX, e.clientY, true));
       if (pin) {
+        osaVodice.current = undefined;
         setVodic([pin]);
         stiskVodice.current = pin;
         return;
       }
     }
+    if (nastroj.typ === 'ohraniceni') {
+      setTah({ typ: 'ohraniceni', a: bod, b: bod });
+      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+      return;
+    }
+    if (nastroj.typ === 'sipkaU' || nastroj.typ === 'sipkaI') {
+      if (!startSipky) setStartSipky(bod);
+      else if (startSipky.x !== bod.x || startSipky.y !== bod.y) {
+        const druh = nastroj.typ === 'sipkaU' ? 'napeti' : 'proud';
+        const a = startSipky;
+        let id = '';
+        zmen((o) => {
+          o.kresba = o.kresba ?? { vodice: [], navesti: [] };
+          id = `a${Date.now().toString(36)}`;
+          (o.kresba.sipky = o.kresba.sipky ?? []).push({ id, druh, a, b: bod });
+          return o;
+        });
+        setStartSipky(undefined);
+        set({ vyber: [`a:${id}`] });
+      }
+      return;
+    }
     if (nastroj.typ === 'navesti' || nastroj.typ === 'text') {
-      setDotaz({ titulek: nastroj.typ === 'navesti' ? 'Jméno uzlu (návěští)' : 'Text poznámky', bod, druh: nastroj.typ });
+      setDotaz({ titulek: nastroj.typ === 'navesti' ? 'Název uzlu' : 'Text poznámky', bod, druh: nastroj.typ });
       return;
     }
     const id = vybraneId(e.target as Element);
@@ -617,6 +738,28 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
       if (id) setSonda({ bod: naMrizku(e.clientX, e.clientY, true), text: textSondy(id) });
       else setSonda(undefined);
       return;
+    }
+    // tažení popisku návěští: posune jen vlaječku
+    if (id?.startsWith('n:') && (e.target as Element).closest?.('[data-popisek]') && !e.shiftKey) {
+      set({ vyber: [id] });
+      setTah({ typ: 'popisek', id: id.slice(2), start: bod, puvodni: obvod, posunuto: false });
+      (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+      return;
+    }
+    // tažení úseku nebo rohu vodiče (když není vybráno víc prvků najednou)
+    if (id?.startsWith('w:') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !(vyber.length > 1 && vyber.includes(id))) {
+      const w = obvod.kresba?.vodice.find((x) => x.id === id.slice(2));
+      const p = naMrizku(e.clientX, e.clientY, true);
+      if (w) {
+        const roh = nejblizsiRoh(w.body, p);
+        const i = roh >= 0 ? roh : nejblizsiUsek(w.body, p, 0.8);
+        if (i >= 0) {
+          set({ vyber: [id] });
+          setTah({ typ: 'usek', id: w.id, i, roh: roh >= 0, start: bod, puvodni: obvod, posunuto: false });
+          (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+          return;
+        }
+      }
     }
     if (id) {
       let novy = vyber;
@@ -635,10 +778,41 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
 
   const mysPohyb = (e: React.PointerEvent) => {
     const bod = naMrizku(e.clientX, e.clientY);
+    if (vodic) {
+      // směr lomení podle toho, kam se myš z posledního bodu vydala
+      const posl = vodic[vodic.length - 1];
+      const p = naMrizku(e.clientX, e.clientY, true);
+      const dx = p.x - posl.x;
+      const dy = p.y - posl.y;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 0.5) osaVodice.current = undefined;
+      else if (!osaVodice.current) osaVodice.current = Math.abs(dx) >= Math.abs(dy) ? 'h' : 'v';
+    }
     if (!kurzor || kurzor.x !== bod.x || kurzor.y !== bod.y) setKurzor(bod);
     if (!tah) return;
     if (tah.typ === 'posun') set({ posun: { x: tah.px + e.clientX - tah.sx, y: tah.py + e.clientY - tah.sy } });
     else if (tah.typ === 'ramecek') setTah({ ...tah, b: naMrizku(e.clientX, e.clientY, true) });
+    else if (tah.typ === 'ohraniceni') {
+      if (bod.x !== tah.b.x || bod.y !== tah.b.y) setTah({ ...tah, b: bod });
+    }
+    else if (tah.typ === 'usek' || tah.typ === 'popisek') {
+      const dx = bod.x - tah.start.x;
+      const dy = bod.y - tah.start.y;
+      if (!dx && !dy && !tah.posunuto) return;
+      const n = structuredClone(tah.puvodni);
+      if (tah.typ === 'usek') {
+        const w = n.kresba!.vodice.find((x) => x.id === tah.id)!;
+        w.body = tah.roh ? posunRoh(w.body, tah.i, dx, dy) : posunUsek(w.body, tah.i, dx, dy);
+      } else {
+        const nv = n.kresba!.navesti.find((x) => x.id === tah.id)!;
+        const p0 = nv.posun ?? { x: 0, y: 0 };
+        nv.posun = { x: p0.x + dx, y: p0.y + dy };
+        if (!nv.posun.x && !nv.posun.y) delete nv.posun;
+      }
+      const a = aktualizujPiny(n, defBloku);
+      const { site: s2, ...bez } = a;
+      set({ obvod: bez, site: s2 });
+      if (!tah.posunuto) setTah({ ...tah, posunuto: true });
+    }
     else if (tah.typ === 'presun') {
       const dx = bod.x - tah.start.x;
       const dy = bod.y - tah.start.y;
@@ -660,11 +834,13 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
       const bod = naMrizku(e.clientX, e.clientY);
       if (bod.x !== stisk.x || bod.y !== stisk.y) klikVodice(bod, false);
     }
-    if (tah?.typ === 'presun' && tah.posunuto) {
+    if ((tah?.typ === 'presun' || tah?.typ === 'usek' || tah?.typ === 'popisek') && tah.posunuto) {
       // zápis do historie: vrátit původní a provést změnu přes zmen()
       const konecny = useStav.getState().obvod!;
       set({ obvod: tah.puvodni });
       zmen(() => structuredClone(konecny));
+    } else if (tah?.typ === 'ohraniceni') {
+      if (Math.abs(tah.a.x - tah.b.x) >= 2 && Math.abs(tah.a.y - tah.b.y) >= 2) set({ ohraniceni: { x1: tah.a.x, y1: tah.a.y, x2: tah.b.x, y2: tah.b.y } });
     } else if (tah?.typ === 'ramecek') {
       const x1 = Math.min(tah.a.x, tah.b.x);
       const x2 = Math.max(tah.a.x, tah.b.x);
@@ -722,8 +898,14 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
     <div ref={ref} className={`paper ${podklad} platno ${nastroj.typ}`} style={{ position: 'absolute', inset: 0, overflow: 'hidden', ...styl }} onPointerDown={mysDolu} onPointerMove={mysPohyb} onPointerUp={mysNahoru} onWheel={kolecko} onDoubleClick={dvojklik} onPointerLeave={() => setKurzor(undefined)} data-testid="platno">
       <svg width="100%" height="100%" role="img" aria-label={`Schéma: ${obvod.soucastky.length} součástek, ${obvod.bloky.length} bloků`} style={{ fontFamily: 'var(--font-ui)' }}>
         <g transform={`translate(${posun.x},${posun.y}) scale(${zoom})`}>
-          <Schema obvod={obvod} site={site} elektrika={elektrika} vyber={vyber} rozbalene={vsechnyRozbalene} defBloku={defBloku} animace={predvolby?.animaceProudu !== false} />
-          {vodic && kurzor && <polyline points={[...vodic, ...pravouhlaTrasa(vodic[vodic.length - 1], kurzor).slice(1)].map((b) => `${b.x * G},${b.y * G}`).join(' ')} fill="none" style={{ stroke: 'var(--accent)' }} strokeWidth={2} strokeDasharray="5 3" />}
+          <Schema obvod={obvod} site={site} elektrika={elektrika} vyber={vyber} rozbalene={vsechnyRozbalene} defBloku={defBloku} animace={predvolby?.animaceProudu !== false} nastaveni={nastaveniVelicin} />
+          {startSipky && kurzor && (
+            <g pointerEvents="none">
+              <path d={`M${startSipky.x * G} ${startSipky.y * G}L${kurzor.x * G} ${kurzor.y * G}`} style={{ stroke: nastroj.typ === 'sipkaU' ? 'var(--accent)' : 'var(--current)' }} strokeWidth={1.5} strokeDasharray="5 3" />
+              <circle cx={startSipky.x * G} cy={startSipky.y * G} r={3} style={{ fill: nastroj.typ === 'sipkaU' ? 'var(--accent)' : 'var(--current)' }} />
+            </g>
+          )}
+          {vodic && kurzor && <polyline data-testid="rozkresleny-vodic" points={[...vodic, ...trasa(vodic[vodic.length - 1], kurzor).slice(1)].map((b) => `${b.x * G},${b.y * G}`).join(' ')} fill="none" style={{ stroke: 'var(--accent)' }} strokeWidth={2} strokeDasharray="5 3" />}
           {nastroj.typ === 'vodic' && kurzor && <circle cx={kurzor.x * G} cy={kurzor.y * G} r={4} fill="none" style={{ stroke: 'var(--accent)' }} />}
           {duch && nastroj.typ === 'vlozit' && (
             <g opacity={0.55} transform={`translate(${kurzor.x * G},${kurzor.y * G}) rotate(${rotDuchu})`} pointerEvents="none">
@@ -735,6 +917,18 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
               <SymbolBloku b={{ ref: '?', blok: nastroj.odkaz, parametry: {}, piny: [], umisteni: { x: kurzor.x, y: kurzor.y, rot: rotDuchu } }} def={defDucha} vybran={false} rozbaleny={false} napeti={{}} vmax={1} defBloku={defBloku} />
             </g>
           )}
+          {ramecekBloku && (
+            <g pointerEvents="none" data-testid="ramecek-bloku">
+              <rect x={(-(ramecekBloku.sirka ?? 0) / 2) * G} y={(-(ramecekBloku.vyska ?? 0) / 2) * G} width={(ramecekBloku.sirka ?? 0) * G} height={(ramecekBloku.vyska ?? 0) * G} fill="none" style={{ stroke: 'var(--muted)' }} strokeWidth={1.2} strokeDasharray="8 5" />
+              <text x={(-(ramecekBloku.sirka ?? 0) / 2) * G} y={(-(ramecekBloku.vyska ?? 0) / 2) * G - 6} className="m" fontFamily="var(--font-mono)" fontSize={10}>
+                hranice bloku · porty na hraně jsou vývody značky
+              </text>
+            </g>
+          )}
+          {(tah?.typ === 'ohraniceni' || ohraniceni) && (() => {
+            const r = tah?.typ === 'ohraniceni' ? { x1: tah.a.x, y1: tah.a.y, x2: tah.b.x, y2: tah.b.y } : ohraniceni!;
+            return <rect data-testid="ohraniceni" x={Math.min(r.x1, r.x2) * G} y={Math.min(r.y1, r.y2) * G} width={Math.abs(r.x2 - r.x1) * G} height={Math.abs(r.y2 - r.y1) * G} fill="none" style={{ stroke: 'var(--accent)' }} strokeWidth={1.6} strokeDasharray="8 5" pointerEvents="none" />;
+          })()}
           {tah?.typ === 'ramecek' && <rect x={Math.min(tah.a.x, tah.b.x) * G} y={Math.min(tah.a.y, tah.b.y) * G} width={Math.abs(tah.a.x - tah.b.x) * G} height={Math.abs(tah.a.y - tah.b.y) * G} style={{ fill: 'var(--accent-soft)', stroke: 'var(--accent)' }} fillOpacity={0.4} strokeDasharray="4 3" />}
           {sonda && (
             <g transform={`translate(${sonda.bod.x * G + 12},${sonda.bod.y * G - 10})`} pointerEvents="none">
@@ -751,7 +945,7 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
       {dotaz && (
         <Dialog
           titulek={dotaz.titulek}
-          pole={[{ id: 'text', popis: dotaz.druh === 'navesti' ? 'Jméno' : 'Text', vychozi: '', napoveda: dotaz.druh === 'navesti' ? 'Návěští pojmenuje uzel, na kterém leží (špička musí být na vodiči nebo vývodu). Všechna místa se stejným jménem jsou spojená, i bez nakresleného vodiče. GND nebo 0 = zem.' : undefined }]}
+          pole={[{ id: 'text', popis: dotaz.druh === 'navesti' ? 'Jméno' : 'Text', vychozi: '', napoveda: dotaz.druh === 'navesti' ? 'Pojmenuje uzel, na kterém leží (tečka musí být na vodiči nebo vývodu), např. A, B nebo VOUT. Místa se stejným názvem jsou spojená i bez vodiče. GND nebo 0 = zem. Popisek pak můžeš odtáhnout, aby nic nepřekrýval.' : undefined }]}
           onZrusit={() => setDotaz(undefined)}
           onOk={(h) => {
             const t = h.text.trim();
@@ -767,6 +961,22 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
             setDotaz(undefined);
           }}
         />
+      )}
+      {nastroj.typ === 'ohraniceni' && !ohraniceni && (
+        <div className="mono" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 4, padding: '3px 8px', fontSize: 11, color: 'var(--muted)', pointerEvents: 'none' }} data-testid="napoveda-ohraniceni">
+          táhni rámeček kolem části schématu · vodiče, které ho protnou, budou vstupy a výstupy bloku
+        </div>
+      )}
+      {(nastroj.typ === 'sipkaU' || nastroj.typ === 'sipkaI') && (
+        <div className="mono" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 4, padding: '3px 8px', fontSize: 11, color: 'var(--muted)', pointerEvents: 'none' }} data-testid="napoveda-sipky">
+          {nastroj.typ === 'sipkaU'
+            ? startSipky
+              ? 'klikni na druhý bod (uzel B nebo GND) · šipka ukáže U = V(A) − V(B) · Esc zruší'
+              : 'šipka napětí: klikni na první bod (uzel A na vodiči nebo vývodu)'
+            : startSipky
+              ? 'klikni o kus dál ve směru proudu · Esc zruší'
+              : 'šipka proudu: klikni na vodič nebo součástku, kde začíná šipka'}
+        </div>
       )}
       {(vodic || nastroj.typ === 'vodic') && (
         <div className="mono" style={{ position: 'absolute', left: '50%', top: 8, transform: 'translateX(-50%)', background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 4, padding: '3px 8px', fontSize: 11, color: 'var(--muted)', pointerEvents: 'none' }} data-testid="napoveda-vodice">
@@ -791,7 +1001,7 @@ function DialogPrejmenovani({ id, obvod, onKonec }: { id: string; obvod: Obvod; 
     const puvodni = navesti ? (prvek as { nazev: string }).nazev : (prvek as { text: string }).text;
     return (
       <Dialog
-        titulek={navesti ? 'Přejmenovat návěští' : 'Upravit text'}
+        titulek={navesti ? 'Přejmenovat uzel' : 'Upravit text'}
         pole={[{ id: 't', popis: navesti ? 'Jméno uzlu' : 'Text', vychozi: puvodni }]}
         onZrusit={onKonec}
         onOk={(h) => {

@@ -1,4 +1,5 @@
-import { najdiAnalyzu, napetiPracovnihoBodu, proudyPracovnihoBodu, stavVCase, interpoluj } from '../jadro/vysledky';
+import { najdiAnalyzu, napetiPracovnihoBodu, proudyPracovnihoBodu, stavVCase, interpoluj, napetiUzlu, proudSoucastky } from '../jadro/vysledky';
+import type { Fazor } from '../jadro/sipky';
 import type { VysledekObvodu } from '../jadro/simulace';
 import type { Elektrika } from './komponenty/Platno';
 import type { Blok, InstanceBloku } from '../jadro/model';
@@ -44,8 +45,37 @@ function portyVsech(bloky: InstanceBloku[], defBloku: (b: InstanceBloku) => Blok
 }
 
 
+/** Fázory napětí uzlů a proudů součástek z AC analýzy na frekvenci nejbližší `f` (výchozí 1 kHz). */
+export function fazoryAC(v: VysledekObvodu | undefined, f = 1000): Elektrika['ac'] {
+  const a = najdiAnalyzu(v, 'ac');
+  if (!a || !v?.mapa) return undefined;
+  const osa = a.vektory[a.osa ?? 'frequency']?.re ?? [];
+  if (!osa.length) return undefined;
+  let k = 0;
+  for (let i = 1; i < osa.length; i++) if (Math.abs(Math.log(osa[i] / f)) < Math.abs(Math.log(osa[k] / f))) k = i;
+  const napeti: Record<string, Fazor> = {};
+  for (const u of Object.keys(v.mapa.uzly)) {
+    const x = napetiUzlu(a, v.mapa, u);
+    if (x) napeti[u] = { re: x.re[k] ?? 0, im: x.im?.[k] ?? 0 };
+  }
+  napeti['0'] = { re: 0, im: 0 };
+  const proudy: Record<string, Fazor> = {};
+  for (const ref of Object.keys(v.mapa.proudy)) {
+    const x = proudSoucastky(a, v.mapa, ref);
+    if (x) proudy[ref] = { re: x.re[k] ?? 0, im: x.im?.[k] ?? 0 };
+  }
+  return { f: osa[k], napeti, proudy };
+}
+
 /** Napětí a proudy pro plátno: pracovní bod, nebo stav přechodového děje v čase `cas`. */
-export function elektrikaZVysledku(v: VysledekObvodu | undefined, cas?: number, instanceBloku: InstanceBloku[] = [], defBloku: (b: InstanceBloku) => Blok | undefined = () => undefined): Elektrika | undefined {
+export function elektrikaZVysledku(v: VysledekObvodu | undefined, cas?: number, instanceBloku: InstanceBloku[] = [], defBloku: (b: InstanceBloku) => Blok | undefined = () => undefined, fAC?: number): Elektrika | undefined {
+  const e = elektrikaBezAC(v, cas, instanceBloku, defBloku);
+  if (!e) return e;
+  const ac = fazoryAC(v, fAC);
+  return ac ? { ...e, ac } : e;
+}
+
+function elektrikaBezAC(v: VysledekObvodu | undefined, cas: number | undefined, instanceBloku: InstanceBloku[], defBloku: (b: InstanceBloku) => Blok | undefined): Elektrika | undefined {
   if (!v?.mapa || !v.ok) return undefined;
   const mapa = v.mapa;
   const bloky_ = () => instanceBloku;
@@ -65,7 +95,7 @@ export function elektrikaZVysledku(v: VysledekObvodu | undefined, cas?: number, 
       const x = tran.vektory[vec];
       return x ? interpoluj(t, x.re, cas) : undefined;
     };
-    return { napeti: s.napeti, proudy: s.proudy, bloky, portyBloku: portyVsech(bloky_(), defBloku, mapa, hodnota), logika: Object.keys(mapa.vektory).length > 0 };
+    return { napeti: s.napeti, proudy: s.proudy, bloky, portyBloku: portyVsech(bloky_(), defBloku, mapa, hodnota), logika: Object.keys(mapa.vektory).length > 0, okamzite: true };
   }
   const op = najdiAnalyzu(v, 'op');
   if (!op) return undefined;

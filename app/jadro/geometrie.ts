@@ -179,6 +179,22 @@ export function symbolBloku(blok: Pick<Blok, 'porty' | 'symbol'>): { sirka: numb
     const s = blok.symbol?.porty?.[p.id] ?? (p.smer === 'vystup' ? 'vpravo' : p.smer === 'zem' ? 'dole' : p.smer === 'napajeni' ? 'nahore' : 'vlevo');
     strany[s].push(p);
   }
+  if (blok.symbol?.polohy) {
+    // blok z ohraničení: vývody přesně tam, kde vodiče protnuly rámeček
+    const s = blok.symbol.sirka ?? 14;
+    const v = blok.symbol.vyska ?? 8;
+    const out: Array<{ port: Port; bod: Bod; strana: 'vlevo' | 'vpravo' | 'nahore' | 'dole' }> = [];
+    for (const p of blok.porty) {
+      const bod = blok.symbol.polohy[p.id];
+      if (!bod) continue;
+      const strana = blok.symbol.porty?.[p.id] ?? stranaRamecku(bod, s, v);
+      out.push({ port: p, bod, strana });
+    }
+    // port bez polohy (přidaný později) dostane místo na levé straně
+    const bez = blok.porty.filter((p) => !blok.symbol!.polohy![p.id]);
+    bez.forEach((p, i) => out.push({ port: p, bod: { x: -s / 2, y: -v / 2 + 2 + i * 2 }, strana: 'vlevo' }));
+    return { sirka: s, vyska: v, porty: out };
+  }
   const svisle = Math.max(strany.vlevo.length, strany.vpravo.length);
   const vodorovne = Math.max(strany.nahore.length, strany.dole.length);
   const vyska = blok.symbol?.vyska ?? Math.max(8, 2 * svisle + 4);
@@ -193,6 +209,17 @@ export function symbolBloku(blok: Pick<Blok, 'porty' | 'symbol'>): { sirka: numb
   rozloz(strany.nahore.length, s).forEach((x, i) => out.push({ port: strany.nahore[i], bod: { x, y: -v / 2 - 2 }, strana: 'nahore' }));
   rozloz(strany.dole.length, s).forEach((x, i) => out.push({ port: strany.dole[i], bod: { x, y: v / 2 + 2 }, strana: 'dole' }));
   return { sirka: s, vyska: v, porty: out };
+}
+
+/** Na které straně rámečku (šířka s, výška v, střed 0,0) leží bod. */
+export function stranaRamecku(b: Bod, s: number, v: number): 'vlevo' | 'vpravo' | 'nahore' | 'dole' {
+  const vz = [
+    ['vlevo', Math.abs(b.x + s / 2)],
+    ['vpravo', Math.abs(b.x - s / 2)],
+    ['nahore', Math.abs(b.y + v / 2)],
+    ['dole', Math.abs(b.y - v / 2)],
+  ] as const;
+  return [...vz].sort((a, c) => a[1] - c[1])[0][0];
 }
 
 export function polohyPinuBloku(b: InstanceBloku, blok: Pick<Blok, 'porty' | 'symbol'>): Bod[] {
@@ -329,7 +356,12 @@ export function odvodSite(
     const p = polohySoucastek.get(s.ref);
     if (!p) continue;
     if (s.typ === 'zem') kandidat(p[0], '0', 3);
-    if (s.typ === 'port') kandidat(p[0], sanitizuj(s.hodnoty.nazev ?? s.ref), 2);
+    if (s.typ === 'port') {
+      // port zemi (GND) uvnitř bloku = zem, ne další jméno téhož uzlu
+      const jm = s.hodnoty.nazev ?? s.ref;
+      if (/^(0|gnd)$/i.test(jm)) kandidat(p[0], '0', 3);
+      else kandidat(p[0], sanitizuj(jm), 2);
+    }
   }
   for (const n of navesti) kandidat(n.bod, jmenoNavesti(n), jmenoNavesti(n) === '0' ? 3 : 1);
   const finalni = new Map<string, { jmeno: string; p: number }>();

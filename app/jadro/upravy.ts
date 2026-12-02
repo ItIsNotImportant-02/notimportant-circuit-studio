@@ -5,6 +5,7 @@
  */
 import type { Analyza, Bod, Obvod, Otoceni, Umisteni } from './model';
 import { definice, vychoziHodnoty, dalsiRef } from './soucastky';
+import { jmenaUzlu } from './uzly';
 
 export type Uprava =
   | { op: 'pridej_soucastku'; typ: string; ref?: string; x: number; y: number; rot?: number; zrcadlo?: boolean; hodnoty?: Record<string, string> }
@@ -18,7 +19,12 @@ export type Uprava =
   | { op: 'smaz_navesti'; id: string }
   | { op: 'vloz_blok'; id: string; verze?: number | 'koncept'; ref?: string; x: number; y: number; rot?: number; parametry?: Record<string, string> }
   | { op: 'nastav_analyzy'; analyzy: Analyza[] }
-  | { op: 'nastav_obvod'; nazev?: string; popis?: string; predmet?: string };
+  | { op: 'nastav_obvod'; nazev?: string; popis?: string; predmet?: string }
+  | { op: 'pridej_sipku'; druh: 'napeti' | 'proud'; a: Bod; b: Bod; popis?: string }
+  | { op: 'smaz_sipku'; id: string }
+  | { op: 'pridej_panel'; ref: string; x: number; y: number }
+  | { op: 'smaz_panel'; ref: string }
+  | { op: 'posun_popisek'; id: string; dx: number; dy: number };
 
 const ROTACE = [0, 90, 180, 270];
 const rot = (r?: number): Otoceni | undefined => {
@@ -86,7 +92,8 @@ export function aplikujUpravy(vstup: Obvod, upravy: Uprava[]): { obvod: Obvod; z
         if (u.rot !== undefined) um.rot = rot(u.rot);
         if (u.zrcadlo !== undefined) um.zrcadlo = u.zrcadlo || undefined;
         x.umisteni = um;
-        zmeny.push(`${u.ref} přesunut na (${um.x}, ${um.y})`);
+        const doplnek = [u.rot !== undefined ? `otočen o ${um.rot ?? 0}°` : '', u.zrcadlo !== undefined ? (um.zrcadlo ? 'zrcadlen' : 'bez zrcadlení') : ''].filter(Boolean);
+        zmeny.push(`${u.ref} přesunut na (${um.x}, ${um.y})${doplnek.length ? `, ${doplnek.join(', ')}` : ''}`);
         break;
       }
       case 'smaz': {
@@ -146,6 +153,43 @@ export function aplikujUpravy(vstup: Obvod, upravy: Uprava[]): { obvod: Obvod; z
         if (u.predmet !== undefined) o.predmet = u.predmet;
         zmeny.push('vlastnosti obvodu');
         break;
+      case 'pridej_sipku': {
+        if (u.druh !== 'napeti' && u.druh !== 'proud') throw new Error(`${kde}: druh šipky je napeti nebo proud.`);
+        const a = { x: cele(u.a?.x, kde), y: cele(u.a?.y, kde) };
+        const b = { x: cele(u.b?.x, kde), y: cele(u.b?.y, kde) };
+        if (a.x === b.x && a.y === b.y) throw new Error(`${kde}: začátek a konec šipky musí být různé body.`);
+        const id = noveId('a');
+        (o.kresba!.sipky = o.kresba!.sipky ?? []).push({ id, druh: u.druh, a, b, ...(u.popis ? { popis: u.popis } : {}) });
+        zmeny.push(`šipka ${u.druh === 'napeti' ? 'napětí' : 'proudu'} ${id}: (${a.x},${a.y}) → (${b.x},${b.y})`);
+        break;
+      }
+      case 'smaz_sipku': {
+        const pred = o.kresba!.sipky?.length ?? 0;
+        o.kresba!.sipky = (o.kresba!.sipky ?? []).filter((x) => x.id !== u.id);
+        if (o.kresba!.sipky.length === pred) throw new Error(`${kde}: šipka ${u.id} neexistuje.`);
+        zmeny.push(`smazána šipka ${u.id}`);
+        break;
+      }
+      case 'pridej_panel': {
+        const s = soucastka(u.ref);
+        if (!s || !['voltmetr', 'ampermetr', 'zdroj_lab'].includes(s.typ)) throw new Error(`${kde}: panel jde jen k voltmetru, ampérmetru nebo laboratornímu zdroji.`);
+        o.kresba!.panely = (o.kresba!.panely ?? []).filter((p) => p.ref !== u.ref);
+        o.kresba!.panely.push({ id: noveId('p'), ref: u.ref, bod: { x: cele(u.x, kde), y: cele(u.y, kde) } });
+        zmeny.push(`panel ${u.ref} na (${u.x}, ${u.y})`);
+        break;
+      }
+      case 'smaz_panel':
+        o.kresba!.panely = (o.kresba!.panely ?? []).filter((p) => p.ref !== u.ref);
+        zmeny.push(`odebrán panel ${u.ref}`);
+        break;
+      case 'posun_popisek': {
+        const n = o.kresba!.navesti.find((x) => x.id === u.id || x.nazev === u.id);
+        if (!n) throw new Error(`${kde}: název uzlu ${u.id} neexistuje.`);
+        n.posun = { x: cele(u.dx, kde), y: cele(u.dy, kde) };
+        if (!n.posun.x && !n.posun.y) delete n.posun;
+        zmeny.push(`popisek ${n.nazev} posunut o (${u.dx}, ${u.dy})`);
+        break;
+      }
       default:
         throw new Error(`${kde}: neznámá úprava.`);
     }
@@ -163,5 +207,9 @@ export function souhrnObvodu(o: Obvod) {
     vodice: (o.kresba?.vodice ?? []).map((w) => ({ id: w.id, body: w.body })),
     navesti: (o.kresba?.navesti ?? []).map((n) => ({ id: n.id, nazev: n.nazev, bod: n.bod })),
     analyzy: o.analyzy,
+    /** čitelná jména uzlů, jak je vidí uživatel (interní jméno → zobrazené) */
+    nazvyUzlu: jmenaUzlu(o.soucastky, o.bloky),
+    sipky: o.kresba?.sipky ?? [],
+    panely: o.kresba?.panely ?? [],
   };
 }

@@ -51,6 +51,11 @@ const uprava = z.discriminatedUnion('op', [
   z.object({ op: z.literal('vloz_blok'), id: z.string(), verze: z.union([z.number().int().positive(), z.literal('koncept')]).optional(), ref: z.string().optional(), x: z.number(), y: z.number(), rot: z.number().optional(), parametry: z.record(z.string(), z.string()).optional() }),
   z.object({ op: z.literal('nastav_analyzy'), analyzy: z.array(z.record(z.string(), z.unknown())) }),
   z.object({ op: z.literal('nastav_obvod'), nazev: z.string().optional(), popis: z.string().optional(), predmet: z.string().optional() }),
+  z.object({ op: z.literal('pridej_sipku'), druh: z.enum(['napeti', 'proud']), a: bod.describe('napětí: uzel A (začátek); proud: bod na vodiči/součástce'), b: bod.describe('napětí: uzel B nebo GND (hrot), U = V(a) − V(b); proud: bod dál ve směru proudu'), popis: z.string().optional() }),
+  z.object({ op: z.literal('smaz_sipku'), id: z.string() }),
+  z.object({ op: z.literal('pridej_panel'), ref: z.string().describe('voltmetr, ampérmetr nebo laboratorní zdroj'), x: z.number(), y: z.number() }),
+  z.object({ op: z.literal('smaz_panel'), ref: z.string() }),
+  z.object({ op: z.literal('posun_popisek'), id: z.string().describe('id nebo název návěští (názvu uzlu)'), dx: z.number(), dy: z.number() }),
 ]);
 
 export async function vytvorZivyServer(m: MoznostiZivehoMcp): Promise<McpServer> {
@@ -62,7 +67,7 @@ export async function vytvorZivyServer(m: MoznostiZivehoMcp): Promise<McpServer>
   server.registerTool('aplikace_obvod', { description: 'Otevřený obvod tak, jak je teď v editoru (i neuložený): součástky s hodnotami, polohou a uzly na vývodech, bloky, vodiče, návěští, analýzy a souhrn posledního výsledku simulace.', inputSchema: {} }, () => akce('obvod'));
   server.registerTool(
     'aplikace_uprav',
-    { description: 'Upraví otevřené schéma (jeden krok Zpět): přidá/přesune/smaže součástky a bloky, nastaví hodnoty, kreslí vodiče a návěští, mění analýzy. Úpravy se provedou všechny, nebo žádná. Vrací nový stav obvodu s uzly.', inputSchema: { upravy: z.array(uprava).min(1) } },
+    { description: 'Upraví otevřené schéma (jeden krok Zpět): přidá/přesune/smaže součástky a bloky, nastaví hodnoty, kreslí vodiče a názvy uzlů (návěští), šipky napětí a proudu, panely přístrojů, mění analýzy. Úpravy se provedou všechny, nebo žádná. Vrací nový stav obvodu s uzly.', inputSchema: { upravy: z.array(uprava).min(1) } },
     ({ upravy }) => akce('uprav', { upravy }),
   );
   server.registerTool('aplikace_simuluj', { description: 'Spustí simulaci otevřeného obvodu v aplikaci (jako F5) a vrátí hlášení, napětí uzlů, proudy a přehled analýz. Výsledek uvidí i uživatel.', inputSchema: {} }, () => akce('simuluj'));
@@ -70,6 +75,15 @@ export async function vytvorZivyServer(m: MoznostiZivehoMcp): Promise<McpServer>
     'aplikace_otevri',
     { description: 'Otevře v aplikaci obvod (id), editor bloku (id) nebo obrazovku (domov, katalog, pristroje, predvolby, editor).', inputSchema: { obvod: z.string().optional(), blok: z.string().optional(), obrazovka: z.enum(['domov', 'editor', 'katalog', 'pristroje', 'predvolby']).optional() } },
     (a) => akce('otevri', a),
+  );
+  server.registerTool(
+    'aplikace_blok_z_ohraniceni',
+    {
+      description:
+        'Udělá z části otevřeného obvodu nový blok: obdélník (x1, y1, x2, y2 v dílcích) ohraničí součástky, vodiče protínající hranici se stanou porty přesně v místě průsečíku. Obsah se nahradí instancí bloku stejného tvaru. Bez `porty` se jména navrhnou z názvů uzlů (GND u země, IN vlevo, OUT vpravo). Jen když o to uživatel požádá.',
+      inputSchema: { x1: z.number(), y1: z.number(), x2: z.number(), y2: z.number(), id: z.string().describe('id bloku, např. delic-napeti'), nazev: z.string(), porty: z.array(z.string()).optional().describe('jména portů v pořadí: vlevo shora, nahoře zleva, vpravo shora, dole zleva') },
+    },
+    (a) => akce('blok_z_ohraniceni', a),
   );
   server.registerTool('aplikace_uloz', { description: 'Uloží otevřený obvod (nebo zapojení bloku do konceptu) jako Ctrl+S. Jen když o to uživatel požádá.', inputSchema: {} }, () => akce('uloz'));
   server.registerTool('aplikace_zpet', { description: 'Vrátí poslední úpravu (Ctrl+Z).', inputSchema: {} }, () => akce('zpet'));

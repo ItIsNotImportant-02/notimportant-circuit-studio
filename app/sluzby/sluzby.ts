@@ -6,6 +6,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { PracovniProstor, type Knihovna } from '../jadro/prostor';
+import { obnovSymbolRamecku } from '../jadro/ohraniceni';
 import { DiskoveSoubory } from './soubory-node';
 import { simulujObvod, rozmitej, porovnejUrovne, monteCarlo, kontrolaMeznichHodnot, type Simulator, type KontextKnihovny, type VysledekObvodu } from '../jadro/simulace';
 import { testujBlok, vypoctiVzorce, zmerBlok, testovaciObvod, kontrolaBloku, synchronizujPorty, rozdilBloku, blokZVyberu, uplnost, hodnotyParametru, type VysledekTestu, type Navrh, type Pozadavek } from '../jadro/bloky';
@@ -245,6 +246,8 @@ export class Sluzby {
 
   async ulozKoncept(b: BalikBloku, popis?: string): Promise<{ hlaseni: ReturnType<typeof kontrolaBloku>; uplnost: ReturnType<typeof uplnost>; porty: BalikBloku['blok']['porty'] }> {
     b = { ...b, blok: { ...b.blok, porty: synchronizujPorty(b.blok).porty } };
+    // blok z ohraničení: vývody na značce tam, kde jsou porty ve vnitřním schématu
+    if (b.blok.symbol?.ramecek) b.blok.symbol = obnovSymbolRamecku(b.blok);
     await this.p().ulozKoncept(b, popis);
     this.zneplatni();
     const kn = await this.knihovna();

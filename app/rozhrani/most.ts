@@ -7,6 +7,8 @@ import { useStav, type Obrazovka } from './stav';
 import { aplikujUpravy, souhrnObvodu, type Uprava } from '../jadro/upravy';
 import { najdiAnalyzu, napetiPracovnihoBodu } from '../jadro/vysledky';
 import { elektrikaZVysledku } from './elektrika';
+import { blokZOhraniceni } from '../jadro/ohraniceni';
+import { api } from './api';
 
 type Argumenty = Record<string, unknown>;
 
@@ -51,6 +53,8 @@ export async function provedAkciMostu(akce: string, a: Argumenty): Promise<unkno
   const s = useStav.getState();
   switch (akce) {
     case 'stav':
+      // přehled prostoru čerstvě z disku (složky mohly zmizet nebo přibýt mimo aplikaci)
+      await s.obnovPrehled().catch(() => undefined);
       return stavAplikace();
     case 'obvod': {
       if (!s.obvod) throw new Error('Není otevřený žádný obvod. Otevři ho akcí otevri.');
@@ -75,20 +79,43 @@ export async function provedAkciMostu(akce: string, a: Argumenty): Promise<unkno
       return souhrnVysledku();
     }
     case 'otevri': {
-      if (typeof a.obvod === 'string') {
+      const neprazdne = (x: unknown): x is string => typeof x === 'string' && x.trim() !== '';
+      if (neprazdne(a.obrazovka) && !neprazdne(a.obvod) && !neprazdne(a.blok)) {
+        const cil = { typ: a.obrazovka } as Obrazovka;
+        s.navigace(cil);
+        // počkat na překreslení; kdyby obrazovku něco přepsalo zpět, nastavit znovu
+        await pockej(150);
+        if (useStav.getState().obrazovka.typ !== cil.typ) {
+          useStav.getState().navigace(cil);
+          await pockej(150);
+        }
+        return stavAplikace();
+      }
+      if (neprazdne(a.obvod)) {
         await s.otevriObvod(a.obvod);
         return stavAplikace();
       }
-      if (typeof a.blok === 'string') {
+      if (neprazdne(a.blok)) {
         s.navigace({ typ: 'editorBloku', id: a.blok });
         await pockej(300);
         return stavAplikace();
       }
-      if (typeof a.obrazovka === 'string') {
-        s.navigace({ typ: a.obrazovka } as Obrazovka);
-        return stavAplikace();
-      }
       throw new Error('Zadej obvod, blok nebo obrazovku.');
+    }
+    case 'blok_z_ohraniceni': {
+      if (!s.obvod || s.dokument.druh !== 'obvod') throw new Error('Blok z ohraničení jde vytvořit jen v otevřeném obvodu.');
+      const r = { x1: Number(a.x1), y1: Number(a.y1), x2: Number(a.x2), y2: Number(a.y2) };
+      const id = String(a.id ?? '');
+      const nazev = String(a.nazev ?? id);
+      const v = blokZOhraniceni(s.obvod, s.site, r, id, nazev, (b) => s.defBloku(b), Array.isArray(a.porty) ? (a.porty as string[]) : undefined);
+      await api.novyBlok(id, nazev);
+      await api.ulozKoncept(v.balik, 'vytvořen z ohraničení (Claude)');
+      await s.obnovBloky();
+      await s.obnovPrehled();
+      useStav.getState().zmen(() => v.obvod);
+      useStav.getState().set({ vyber: [`b:${v.ref}`] });
+      s.hlaska(`Claude: blok „${nazev}“ vytvořen jako ${v.ref}`, 'info');
+      return { ref: v.ref, porty: v.balik.blok.porty, symbol: v.balik.blok.symbol, obvod: souhrnObvodu(useStav.getState().obvod!) };
     }
     case 'uloz':
       await s.uloz();

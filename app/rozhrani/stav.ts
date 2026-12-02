@@ -2,9 +2,11 @@
  * Stav rozhraní (zustand): obrazovka, předvolby, otevřený obvod s historií úprav, výběr, výsledky.
  */
 import { create } from 'zustand';
+import { useMemo } from 'react';
+import { jmenaUzlu } from '../jadro/uzly';
 import { api } from './api';
 import { aktualizujPiny, type OdvozeneSite } from '../jadro/geometrie';
-import type { Analyza, BalikBloku, Blok, InstanceBloku, Obvod, OdkazNaBlok, Uroven, Rozmitani } from '../jadro/model';
+import type { ZobrazeniAC, Analyza, BalikBloku, Blok, InstanceBloku, Obvod, OdkazNaBlok, Uroven, Rozmitani } from '../jadro/model';
 import type { Predvolby } from '../sluzby/sluzby';
 import type { VysledekObvodu } from '../jadro/simulace';
 import type { PolozkaBloku, PolozkaObvodu } from '../jadro/prostor';
@@ -18,7 +20,7 @@ export type Obrazovka =
   | { typ: 'pristroje' }
   | { typ: 'predvolby' };
 
-export type Nastroj = { typ: 'vyber' } | { typ: 'vodic' } | { typ: 'navesti' } | { typ: 'text' } | { typ: 'sonda' } | { typ: 'vlozit'; soucastka: string } | { typ: 'blok'; odkaz: OdkazNaBlok };
+export type Nastroj = { typ: 'vyber' } | { typ: 'vodic' } | { typ: 'navesti' } | { typ: 'text' } | { typ: 'sonda' } | { typ: 'sipkaU' } | { typ: 'sipkaI' } | { typ: 'ohraniceni' } | { typ: 'vlozit'; soucastka: string } | { typ: 'blok'; odkaz: OdkazNaBlok };
 
 export interface Prehled {
   obvody: PolozkaObvodu[];
@@ -71,6 +73,14 @@ interface Stav {
   souborDialog: '' | 'novyObvod' | 'novyBlok' | 'otevrit' | 'ulozitJako' | 'prostor';
   zoom: number;
   posun: { x: number; y: number };
+  /** jak ukazovat střídavé veličiny na šipkách a panelech */
+  zobrazeniAC: ZobrazeniAC;
+  /** auto = fázor při AC analýze, okamžitá hodnota při přechodovém ději, jinak stejnosměrná */
+  rezimSipek: 'auto' | 'okamzita' | 'fazor';
+  /** frekvence, na které se čtou fázory z AC analýzy [Hz] */
+  frekvenceAC: number;
+  /** nakreslené ohraničení budoucího bloku (otevře dialog vytvoření bloku) */
+  ohraniceni?: { x1: number; y1: number; x2: number; y2: number };
 
   navigace(o: Obrazovka): void;
   hlaska(text: string, druh?: Hlaska['druh']): void;
@@ -124,6 +134,9 @@ export const useStav = create<Stav>((set, get) => ({
   souborDialog: '',
   zoom: 1,
   posun: { x: 0, y: 0 },
+  zobrazeniAC: 'amp_faze',
+  rezimSipek: 'auto',
+  frekvenceAC: 1000,
   set: (c) => set(c),
 
   navigace(o) {
@@ -281,4 +294,10 @@ function naplanujZivy(get: () => Stav) {
   if (!get().zivy || get().dokument.druh === 'blok') return;
   if (casovacZiveho) clearTimeout(casovacZiveho);
   casovacZiveho = setTimeout(() => get().simuluj({ tichy: true }), 120);
+}
+
+/** Čitelná jména uzlů otevřeného obvodu (GND, A, PS1+, R1–R2). */
+export function useNazvyUzlu(): Record<string, string> {
+  const obvod = useStav((s) => s.obvod);
+  return useMemo(() => (obvod ? jmenaUzlu(obvod.soucastky, obvod.bloky) : { '0': 'GND' }), [obvod]);
 }
