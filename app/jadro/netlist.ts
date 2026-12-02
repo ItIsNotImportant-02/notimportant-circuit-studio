@@ -10,6 +10,7 @@ import type { Analyza, Blok, Hlaseni, InstanceBloku, Obvod, OdkazNaBlok, Soucast
 import { definice, spiceJmeno, type KontextNetlistu } from './soucastky';
 import { hodnotaProSpice, formatujSpice, zkusParsovat } from './jednotky';
 import type { Dil } from './katalog';
+import { vnitrekSeZemniSiti } from './zemBloku';
 
 export class ChybaNetlistu extends Error {
   constructor(
@@ -171,11 +172,13 @@ function generujUroven(
       // vnitřní uzly a proudy bloku (pro rozbalené zobrazení)
       const vnitrniMapa = { uzly: {} as Record<string, string>, proudy: {} as Record<string, string>, vektory: {}, prvky: {} } as MapaVysledku;
       const pomocnyCtx = novyKontext(stav, true);
-      generujUroven(blok.vnitrek.soucastky, [], { ...stav, hlaseni: [] }, pomocnyCtx, vnitrniMapa, undefined);
+      const vnitrek = vnitrekSLokalniZemi(blok);
+      generujUroven(vnitrek.soucastky, [], { ...stav, hlaseni: [] }, pomocnyCtx, vnitrniMapa, undefined);
       const pre = instance.toLowerCase();
       const porty = new Map(blok.porty.map((p, i) => [p.id, piny[i].toLowerCase()]));
       const uzly: Record<string, string> = {};
       for (const [u, sp] of Object.entries(vnitrniMapa.uzly)) uzly[u] = porty.get(u) ?? (sp === '0' ? '0' : `${pre}.${sp}`);
+      if (vnitrek.lokalni && porty.has(vnitrek.lokalni)) uzly['0'] = porty.get(vnitrek.lokalni)!;
       const proudy: Record<string, string> = {};
       for (const [ref, v] of Object.entries(vnitrniMapa.proudy)) proudy[ref] = vektorVPodobvodu(v, pre);
       mapaBloku[b.ref] = { instance: pre, subckt, uzly, proudy };
@@ -201,6 +204,18 @@ function nactiBlok(odkaz: OdkazNaBlok, stav: Stav): Blok {
   return blok;
 }
 
+/** Vnitřek bloku s lokální zemí a nulové zdroje, které spojí ostatní zemní porty s prvním. */
+function vnitrekSLokalniZemi(blok: Blok): ReturnType<typeof vnitrekSeZemniSiti> & { spojky: string[] } {
+  const v = vnitrekSeZemniSiti(blok);
+  if (!v.lokalni) return { ...v, spojky: [] };
+  const l = jmenoUzlu(v.lokalni, true);
+  const spojky = v.zemniPorty.slice(1).map((id) => {
+    const u = jmenoUzlu(id, true);
+    return `V_zem_${u} ${u} ${l} DC 0`;
+  });
+  return { ...v, spojky };
+}
+
 function generujPodobvod(blok: Blok, odkaz: OdkazNaBlok, stav: Stav): string {
   const jmeno = jmenoPodobvodu(odkaz);
   if (stav.podobvody.has(jmeno)) return jmeno;
@@ -211,7 +226,8 @@ function generujPodobvod(blok: Blok, odkaz: OdkazNaBlok, stav: Stav): string {
   const ctx = novyKontext(stav, true);
   const porty = blok.porty.map((p) => jmenoUzlu(p.id, true));
   // vnitřní uzly portů: součástky odkazují na porty jejich jménem
-  const telo = generujUroven(blok.vnitrek.soucastky, blok.vnitrek.bloky, stav, ctx, undefined, undefined);
+  const vnitrek = vnitrekSLokalniZemi(blok);
+  const telo = [...generujUroven(vnitrek.soucastky, vnitrek.bloky, stav, ctx, undefined, undefined), ...vnitrek.spojky];
   const zakladni = blok.parametry.filter((p) => !p.vyraz).map((p) => `${p.id}=${hodnotaProSpice(p.vychozi)}`);
   const odvozene = blok.parametry.filter((p) => p.vyraz).map((p) => `.param ${p.id}={${p.vyraz}}`);
   const radky = [

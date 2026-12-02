@@ -9,6 +9,7 @@
  */
 import type { Blok, Hlaseni, InstanceBloku, OdkazNaBlok, Soucastka } from './model';
 import { definice } from './soucastky';
+import { vnitrekSeZemniSiti } from './zemBloku';
 
 const ZEM = new Set(['0', 'gnd', 'GND', 'zem', 'ZEM']);
 
@@ -69,14 +70,16 @@ export function vodivostBloku(blok: Blok, moznosti: MoznostiERC, zasobnik: strin
   if (zasobnik.includes(klic)) return { hrany: [], kZemi: [], logickeVystupy: [] };
   const uf = new SjednoceniMnozin();
   const vystupy = new Set<string>();
-  for (const s of blok.vnitrek.soucastky) {
+  const vnitrek = vnitrekSeZemniSiti(blok);
+  for (const z of vnitrek.zemniPorty) uf.spoj(normalizuj(z, true), normalizuj(vnitrek.zemniPorty[0], true));
+  for (const s of vnitrek.soucastky) {
     const d = definice(s.typ);
     for (const [i, j] of d.vodiveDC) if (s.piny[i] && s.piny[j]) uf.spoj(normalizuj(s.piny[i], true), normalizuj(s.piny[j], true));
     d.piny.forEach((p, i) => {
       if (p.logika === 'vystup' && s.piny[i]) vystupy.add(normalizuj(s.piny[i], true));
     });
   }
-  for (const b of blok.vnitrek.bloky) {
+  for (const b of vnitrek.bloky) {
     const vb = moznosti.bloky?.(b.blok);
     if (!vb) continue;
     const v = vodivostBloku(vb, moznosti, [...zasobnik, klic]);
@@ -224,7 +227,7 @@ export function kontrolaERC(
       hlaseni.push({
         uroven: 'chyba',
         kod: 'plovouci-uzel',
-        zprava: `Uzl${plovouci.length > 1 ? 'y' : 'el'} ${plovouci.join(', ')} ${plovouci.length > 1 ? 'nemají' : 'nemá'} stejnosměrnou cestu k zemi (plovoucí uzel).`,
+        zprava: `${plovouci.length > 1 ? 'Uzly' : 'Uzel'} ${plovouci.join(', ')} ${plovouci.length > 1 ? 'nemají' : 'nemá'} stejnosměrnou cestu k zemi (plovoucí uzel).`,
         reseni: 'Typicky uzel mezi dvěma kondenzátory nebo za zdrojem proudu. Přidej vodivou cestu k zemi, např. velký rezistor (1 GΩ).',
         ref: refyPlov,
       });

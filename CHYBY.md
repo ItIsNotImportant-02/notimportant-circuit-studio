@@ -44,6 +44,7 @@ Sběr chyb z testování. **2. 12. Jakub dal pokyn opravit všechny** (1–9 dop
 | 38 | 2. 12. | Levý panel (struktura, uzly), pravý (Vlastnosti) i spodní (Pracovní bod, Grafy, Průběhy, Netlist, Zprávy) mají jít zúžit a rozšířit tažením, sbalit a velikosti si pamatovat. | Šířky jsou pevné (240 px vlevo, Vlastnosti), spodní panel má jen tažení výšky bez uložení. Přidat táhla, sbalení a uložení do předvoleb. | nahlášeno – neopravovat |
 | 39 | 2. 12. | Předvolby vzhledu: zoom celé aplikace (100, 120, 130 %), velikost textu a velikost ikon. | Předvolby mají jen velikost písma a hustotu. Doplnit zoom rozhraní (`webContents.setZoomFactor` / CSS) a velikost ikon v pásu nástrojů. | nahlášeno – neopravovat |
 | 40 | 2. 12. | Přizpůsobitelný horní pás nástrojů: vybrat, které součástky a nástroje tam jsou, a v jakém pořadí. Uložit v předvolbách. | Pás má pevný seznam `ZAKLADNI` v `Editor.tsx`. Seznam brát z předvoleb, úprava v Předvolbách (případně pravým klikem na pás). | nahlášeno – neopravovat |
+| 41 | 2. 12. | Blok z ohraničení se dvěma zemními průchody (GND, GND_2): voltmetr připojený venku jen na GND_2 hlásil „plovoucí uzel N_VM1_n“ a simulace spadla. | Uvnitř bloku byla zem globální uzel 0 a porty GND, GND_2 visely naprázdno. Nově (`jadro/zemBloku.ts`) se vnitřní zem připojí k síti prvního zemního portu a ostatní zemní porty se s ní spojí nulovým zdrojem; stejně počítá i kontrola ERC. Platí i pro už uložené bloky. Opraven i překlep „Uzlel“ v hlášce. Test: dva zemní porty, voltmetr jen na GND_2, op dá 5 V. | opraveno |
 
 ## Jak jsou opravy udělané (2. 12.)
 

@@ -215,6 +215,17 @@ describe('blok z ohraničení (chyby 26 a 27)', () => {
     expect(await napetiVoltmetru(r.obvod, def)).toBeCloseTo(5, 6);
   });
 
+  it('dva zemní porty (GND, GND_2): voltmetr venku jen na GND_2 neplave, simulace projde', async () => {
+    const o = delic();
+    const a = aktualizujPiny(o, () => undefined);
+    const vetsi = { x1: 6, y1: -8, x2: 14, y2: 12 };
+    const r = blokZOhraniceni(a, a.site, vetsi, 'delic-napeti', 'Dělič napětí', () => undefined);
+    const blok = r.balik.blok;
+    expect(blok.porty.filter((p) => p.smer === 'zem').map((p) => p.id)).toEqual(['GND', 'GND_2']);
+    const def = (b: { id: string }) => (b.id === 'delic-napeti' ? blok : undefined);
+    expect(await napetiVoltmetru(r.obvod, def)).toBeCloseTo(5, 6);
+  });
+
   it('součástka na hranici a vodič po hranici dají srozumitelnou chybu', () => {
     const o = delic();
     const a = aktualizujPiny(o, () => undefined);
