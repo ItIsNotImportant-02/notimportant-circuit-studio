@@ -1,0 +1,87 @@
+name: Testy a sestavení
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  linux:
+    name: Linux – testy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: ngspice
+        run: sudo apt-get update && sudo apt-get install -y libngspice0 xvfb
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx vitest run
+      - name: Sestavení
+        run: npm run build
+      - name: Prohlížeč pro E2E
+        run: npx playwright install --with-deps chromium
+      - name: E2E (prohlížeč + Electron)
+        run: xvfb-run -a npx playwright test
+
+  windows:
+    name: Windows – testy a instalátor
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: ngspice.dll (oficiální sestavení, ověřené SHA-256)
+        run: node skripty/stahni-ngspice.mjs
+      - run: npm run typecheck
+      - name: Testy jádra a simulace s ngspice.dll
+        run: npx vitest run
+      - name: Sestavení
+        run: npm run build
+      - name: Prohlížeč pro E2E
+        run: npx playwright install chromium
+      - name: E2E (prohlížeč + Electron ze zdrojů)
+        run: npx playwright test
+      - name: Instalátor (NSIS + přenosná verze)
+        run: npx electron-builder --win --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Kouřový test zabalené aplikace
+        shell: pwsh
+        run: |
+          $env:NICS_ELECTRON_EXE = (Resolve-Path "release/win-unpacked/NotImportant Circuit Studio.exe").Path
+          npx playwright test electron
+      - name: Instalátor ke stažení
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotImportant-Circuit-Studio-Windows
+          path: |
+            app/release/*.exe
+          if-no-files-found: error
+          retention-days: 30
+      - name: Výsledky testů při chybě
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-windows
+          path: app/test-results/
+          if-no-files-found: ignore

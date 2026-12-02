@@ -35,6 +35,26 @@ export function kandidatiKnihovny(resourcesDir?: string): string[] {
   return k;
 }
 
+/**
+ * Windows: ngspice.dll potřebuje vedle sebe sndfile.dll, samplerate.dll a libomp140.x86_64.dll.
+ * Zavaděč Windows je ale hledá u .exe, ne u DLL – proto složku přidáme do PATH a závislosti
+ * načteme předem plnou cestou (načtený modul se pak najde podle jména).
+ */
+function pripravZavislostiWindows(koffi: typeof import('koffi'), slozka: string) {
+  const cesty = (process.env.PATH ?? '').split(';');
+  if (!cesty.some((c) => c.toLowerCase() === slozka.toLowerCase())) process.env.PATH = `${slozka};${process.env.PATH ?? ''}`;
+  for (const dll of ['libomp140.x86_64.dll', 'sndfile.dll', 'samplerate.dll']) {
+    const c = path.join(slozka, dll);
+    if (fs.existsSync(c)) {
+      try {
+        koffi.load(c);
+      } catch {
+        /* chybu ohlásí až načtení ngspice.dll */
+      }
+    }
+  }
+}
+
 /** Složky s modely kódu XSPICE (*.cm), pokud je ngspice nenačte sám ze spinit. */
 function slozkyCodeModelu(cestaKnihovny: string): string[] {
   const d = path.dirname(cestaKnihovny);
@@ -80,6 +100,7 @@ export class Ngspice {
     for (const c of kandidatiKnihovny(resourcesDir)) {
       if (path.isAbsolute(c) && !fs.existsSync(c)) continue;
       try {
+        if (process.platform === 'win32' && path.isAbsolute(c)) pripravZavislostiWindows(this.koffi, path.dirname(c));
         nalezeno = { lib: this.koffi.load(c), cesta: c };
         break;
       } catch (e) {

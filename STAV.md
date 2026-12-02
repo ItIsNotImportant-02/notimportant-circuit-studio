@@ -35,11 +35,11 @@ Celkem: 134 testů Vitest + 11 E2E, vše prochází.
 
 ### Neověřeno
 
-- **Windows:** `electron-builder.yml` (NSIS + přenosná verze) je připravený, ale na Windows nesestavený ani nespuštěný. Chybí `ngspice.dll` v `app/resources/ngspice/win32/` (postup v `app/resources/ngspice/README.md`).
+- **Windows:** instalátor staví GitHub Actions (`.github/workflows/sestaveni.yml`) na `windows-latest` s oficiálním ngspice 47 (`skripty/stahni-ngspice.mjs`, ověřené SHA-256) a spouští na něm testy i zabalenou aplikaci. Na skutečném PC zatím nevyzkoušeno.
 - **TME API:** klient napsaný podle dokumentace, bez tokenu nevyzkoušený.
 - Výkon živého režimu na větších obvodech (na ukázkách přepočet ~5–10 ms).
 
-## K potvrzení (rozhodl jsem za Jakuba, změna je snadná)
+## Rozhodnutí potvrzená Jakubem (2. 12. 2026)
 
 1. **Umístění pracovního prostoru:** volí se v Předvolbách (první spuštění nabídne složku). Doporučení `E:\ČVUT\Obvody`, jinak `Dokumenty\NotImportant Circuit Studio`. Prostor je obyčejná složka `obvody/`, `bloky/`, `dily/`, `modely/`, `motivy/`, `schema/`.
 2. **Git v prostoru:** ano, doporučeno, ale program ho nevytváří sám. Prostor dostane `.gitignore` (bez mezipaměti výsledků a tajných údajů), `git init` udělá Jakub. Historie bloků je i bez gitu v `historie.json`.
@@ -61,8 +61,8 @@ Celkem: 134 testů Vitest + 11 E2E, vše prochází.
 
 ## Další kroky
 
-1. Jakub: potvrdit tři body „K potvrzení“ a projít PR.
-2. Sestavit a vyzkoušet na Windows (`npm run dist:win` s `ngspice.dll`), doladit cesty.
+1. Vyzkoušet instalátor z GitHub Actions na Jakubově PC (Windows) – postup v `app/README.md`.
+2. Projít a sloučit PR.
 3. Vyzkoušet TME API s vlastním tokenem.
 4. Další bloky z EMB/EP, mikrokontroléry a výběr bloků podle požadavků (později).
 
