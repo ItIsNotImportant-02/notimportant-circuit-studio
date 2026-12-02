@@ -13,6 +13,9 @@ beforeAll(async () => {
 });
 afterAll(() => k.ukonci());
 
+// Výpočet, který běží dlouho, ale nežádá nesmyslný počet výstupních bodů (ngspice 47 by takový
+// netlist rovnou odmítl): 10 000 bodů výstupu, ale krok nejvýš 1 ns přes 100 s simulace.
+const DLOUHY = '* dlouhy\nV1 a 0 SIN(0 1 1Meg)\nR1 a b 1k\nC1 b 0 1n\n.tran 10m 100 0 1n\n.end';
 const DELIC = '* d\nV1 in 0 DC 10\nR1 in out 10k\nR2 out 0 10k\n.op\n.end';
 
 describe('simulační proces', () => {
@@ -33,7 +36,7 @@ describe('simulační proces', () => {
   });
 
   it('příliš dlouhý výpočet se zastaví časovým limitem, další výpočet proběhne', async () => {
-    const dlouhy = '* dlouhy\nV1 a 0 SIN(0 1 1Meg)\nR1 a b 1k\nC1 b 0 1n\n.tran 1p 10 0 1p\n.end';
+    const dlouhy = DLOUHY;
     const e = await k.simuluj(dlouhy).catch((x) => x);
     expect(e).toBeInstanceOf(ChybaSimulace);
     expect((e as ChybaSimulace).kod).toBe('casovy-limit');
@@ -42,7 +45,7 @@ describe('simulační proces', () => {
   });
 
   it('zrušení běžícího výpočtu a zahození čekajících (živý režim)', async () => {
-    const dlouhy = '* dlouhy\nV1 a 0 SIN(0 1 1Meg)\nR1 a b 1k\nC1 b 0 1n\n.tran 1p 10 0 1p\n.end';
+    const dlouhy = DLOUHY;
     const p1 = k.simuluj(dlouhy).catch((x) => x);
     const p2 = k.simuluj(DELIC).catch((x) => x);
     await new Promise((r) => setTimeout(r, 200));
