@@ -49,6 +49,7 @@ Sběr chyb z testování. **2. 12. Jakub dal pokyn opravit všechny** (1–9 dop
 | 43 | 2. 12. | Zemní porty GND a GND_2 dostávají pod vývody celé značky země. Nechce je. Zobrazit jako běžný vývod pojmenovaný GND, případně malý ⏚ ve jméně. | Tvar portu „zem“ v `symboly.tsx` u rámečkového bloku nahradit běžným vývodem. | nahlášeno – neopravovat |
 | 44 | 2. 12. | Uvnitř otevřeného bloku jmenovky uzlů V_IN a V_OUT duplikují jména portů. Skrýt je, nebo sloučit s popisem vývodu. | Při rozbalení (`vnitrek-<ref>`) a v editoru bloku nekreslit název uzlu, který leží na portu stejného jména. | nahlášeno – neopravovat |
 | 45 | 2. 12. | Uvnitř otevřeného bloku neběží tečky proudu (R1, R2, vnitřní vodiče), venku ano. Animace musí pokračovat i vnitřkem bloku. | `proudyVodicu` počítat i pro vnitřek rozbaleného bloku z `mapa.bloky[ref]` (uzly a proudy), vodiče vnitřku posunout o umístění instance. | nahlášeno – neopravovat |
+| 46 | 2. 12. | Laboratorní zdroj a ostatní zdroje: mínus má být automaticky zem (uzel 0), aby nebylo potřeba přidávat značku země. Volba „mínus = zem“ ve Vlastnostech zdroje, ve výchozím stavu zapnutá pro první nebo jediný zdroj v obvodu. Pak se nehlásí „chybí zem“ a mínusová síť se jmenuje GND. | Nová hodnota zdroje (např. `minusZem`), v `odvodSite` dát mínusovému pinu kandidáta ('0', 3), ERC `maZem`. Výchozí stav při vložení prvního zdroje. | nahlášeno – neopravovat |
 
 ## Jak jsou opravy udělané (2. 12.)
 
