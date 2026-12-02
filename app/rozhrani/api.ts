@@ -1,6 +1,7 @@
 /**
  * Přístup ke službám: v Electronu přes window.nics (IPC), ve webovém režimu přes HTTP (dev-server).
  */
+import type { StavAktualizace } from '../electron/aktualizace';
 import { METODY_API, type Api, type MetodaApi } from '../sluzby/api';
 
 declare global {
@@ -11,6 +12,11 @@ declare global {
       mcpRestart?: () => Promise<InfoMcp>;
       priMcpAktivite?: (f: () => void) => void;
       nastavZoom?: (f: number) => Promise<void>;
+      aktualizaceStav?: () => Promise<StavAktualizace>;
+      aktualizaceZkontroluj?: () => Promise<StavAktualizace>;
+      aktualizaceStahni?: () => Promise<StavAktualizace>;
+      aktualizaceInstaluj?: () => Promise<void>;
+      priAktualizaci?: (f: (s: StavAktualizace) => void) => void;
     };
   }
 }
@@ -47,6 +53,8 @@ export interface InfoMcp {
   chyba?: string;
   posledniPozadavek?: number;
 }
+
+export type { StavAktualizace };
 
 export const api: Api = window.nics ?? webApi();
 

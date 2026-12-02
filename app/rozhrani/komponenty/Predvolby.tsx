@@ -9,6 +9,7 @@ import type { Predvolby } from '../../sluzby/sluzby';
 import { VYCHOZI_ZOBRAZENI_SOUCASTKY } from '../../jadro/model';
 import { SKUPINY_PASU, poradiPasu, soucastkyPasu } from '../pas';
 import { SOUCASTKY, definice } from '../../jadro/soucastky';
+import { NastaveniAktualizaci } from './Aktualizace';
 
 const MOTIVY = [
   { id: 'papir', nazev: 'Laboratorní papír', popis: 'Světlý · milimetrový papír a inkoust' },
@@ -235,6 +236,9 @@ export function PredvolbyObrazovka() {
           <input className="field" style={{ width: 320 }} defaultValue={p.ngspiceCesta ?? ''} placeholder="např. C:\\ngspice\\bin\\ngspice.dll" onBlur={(e) => zmen({ ngspiceCesta: e.target.value.trim() || undefined })} aria-label="Cesta k ngspice" />
         </Radek>
         <ClaudeMcp p={p} zmen={zmen} />
+        <Radek nazev="Aktualizace aplikace" popis="Nová verze se stáhne a nainstaluje přímo z programu, bez ručního stahování instalátoru. Když vyjde, ukáže se vpravo nahoře.">
+          <NastaveniAktualizaci zapnuto={p.aktualizaceAuto !== false} zmen={(v) => zmen({ aktualizaceAuto: v })} />
+        </Radek>
         <Radek nazev="TME API" popis="Token a tajemství z účtu TME (Můj účet → API). Ukládá se jen lokálně. Neověřeno proti skutečnému API.">
           <div className="radek">
             <input className="field" placeholder="token" defaultValue={(p as Predvolby & { maTmeToken?: boolean }).maTmeToken ? '••••••' : ''} onBlur={(e) => e.target.value && e.target.value !== '••••••' && zmen({ tmeToken: e.target.value })} aria-label="TME token" />

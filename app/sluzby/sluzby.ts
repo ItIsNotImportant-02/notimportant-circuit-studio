@@ -36,6 +36,8 @@ export interface Predvolby {
   /** živé ovládání aplikace Claudem přes MCP (http://127.0.0.1:port/mcp) */
   mcpZivy: boolean;
   mcpPort: number;
+  /** sama kontrolovat nové verze aplikace (při spuštění a každé 4 h) */
+  aktualizaceAuto?: boolean;
   /** výchozí popisky součástek ve schématu (u součástky jde přepsat) */
   zobrazeniSoucastek?: { nazev?: boolean; hodnota?: boolean; proud?: boolean; napeti?: boolean };
   /** spojnice od uzlu k odtaženému popisku: vždy, jen u vybraného, nikdy */
@@ -130,7 +132,7 @@ export class Sluzby {
     } catch (e) {
       ngspice = { chyba: (e as Error).message };
     }
-    return { verze: '0.1.0', ngspice, prostor: this.predvolby.pracovniProstor, platforma: process.platform };
+    return { verze: process.env.NICS_VERZE ?? '0.1.0', ngspice, prostor: this.predvolby.pracovniProstor, platforma: process.platform };
   }
 
   async otevriProstor(cesta: string): Promise<{ cesta: string; novy: boolean }> {

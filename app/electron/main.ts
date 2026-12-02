@@ -8,6 +8,7 @@ import fs from 'node:fs/promises';
 import { Sluzby } from '../sluzby/sluzby';
 import { jeMetodaApi } from '../sluzby/api';
 import { spustZivyMcp } from '../mcp/zivy';
+import { nastavAktualizace } from './aktualizace';
 
 const DIST = path.join(__dirname, '..');
 const resources = app.isPackaged ? process.resourcesPath : path.join(DIST, '..', 'resources');
@@ -127,7 +128,7 @@ function menu() {
       { label: 'Zobrazit', submenu: [{ label: 'Panel výsledků', accelerator: 'F8', click: posli('vysledky') }, { label: 'Zvětšit rozhraní', accelerator: 'CmdOrCtrl+Plus', click: posli('zoom+') }, { label: 'Zvětšit rozhraní', accelerator: 'CmdOrCtrl+=', visible: false, click: posli('zoom+') }, { label: 'Zmenšit rozhraní', accelerator: 'CmdOrCtrl+-', click: posli('zoom-') }, { label: 'Původní velikost (100 %)', accelerator: 'CmdOrCtrl+0', click: posli('zoom0') }, { role: 'toggleDevTools', label: 'Nástroje pro vývojáře' }] },
       { label: 'Simulace', submenu: [{ label: 'Spustit', accelerator: 'F5', click: posli('spustit') }] },
       { label: 'Předvolby', submenu: [{ label: 'Předvolby…', accelerator: 'CmdOrCtrl+,', click: posli('predvolby') }] },
-      { label: 'Nápověda', submenu: [{ label: 'O programu', click: () => dialog.showMessageBox({ title: 'NotImportant Circuit Studio', message: 'NotImportant Circuit Studio 0.1.0', detail: 'Simulátor elektrických obvodů pro studium na ČVUT FEL. Simulační engine: ngspice.' }) }] },
+      { label: 'Nápověda', submenu: [{ label: 'O programu', click: () => dialog.showMessageBox({ title: 'NotImportant Circuit Studio', message: `NotImportant Circuit Studio ${app.getVersion()}`, detail: 'Simulátor elektrických obvodů pro studium na ČVUT FEL. Simulační engine: ngspice.' }) }] },
     ]),
   );
 }
@@ -180,6 +181,7 @@ app.whenReady().then(async () => {
   await nastavZiveMcp();
   menu();
   vytvorOkno();
+  nastavAktualizace(() => okno, () => sluzby.predvolby.aktualizaceAuto !== false);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) vytvorOkno();
   });

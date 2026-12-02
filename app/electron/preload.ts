@@ -22,4 +22,11 @@ api.mcpRestart = () => ipcRenderer.invoke('nics:mcpRestart');
 api.nastavZoom = (f: number) => ipcRenderer.invoke('nics:zoom', f);
 api.priMcpAktivite = (f: () => void) => ipcRenderer.on('nics:mcpAktivita', () => f());
 
+// aktualizace aplikace (electron-updater)
+api.aktualizaceStav = () => ipcRenderer.invoke('nics:aktualizaceStav');
+api.aktualizaceZkontroluj = () => ipcRenderer.invoke('nics:aktualizaceZkontroluj');
+api.aktualizaceStahni = () => ipcRenderer.invoke('nics:aktualizaceStahni');
+api.aktualizaceInstaluj = () => ipcRenderer.invoke('nics:aktualizaceInstaluj');
+api.priAktualizaci = (f: (s: unknown) => void) => ipcRenderer.on('nics:aktualizace', (_e, s: unknown) => f(s));
+
 contextBridge.exposeInMainWorld('nics', api);

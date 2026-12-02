@@ -110,3 +110,34 @@ test('Electron: jedna nabídka (bez nativní lišty) a Claude ovládá aplikaci 
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('Electron: aktualizace z aplikace (předstíraná verze) – upozornění, stažení, restart', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nics-electron-'));
+  const exe = process.env.NICS_ELECTRON_EXE;
+  const aplikace = await electron.launch({
+    ...(exe ? { executablePath: exe, args: ['--no-sandbox'] } : { args: ['.', '--no-sandbox'] }),
+    env: { ...process.env, NICS_DATA: path.join(tmp, 'data'), NICS_PROSTOR: path.join(tmp, 'prostor'), NICS_MCP: '0', NICS_AKTUALIZACE_TEST: '99.0.0', NICS_ZAVRIT_BEZ_DOTAZU: '1' },
+  });
+  try {
+    const okno = await aplikace.firstWindow();
+    await expect(okno.getByTestId('obvod-dva-delice')).toBeVisible({ timeout: 20_000 });
+    const upozorneni = okno.getByTestId('aktualizace-upozorneni');
+    await expect(upozorneni).toContainText('Nová verze 99.0.0', { timeout: 10_000 });
+    await upozorneni.click();
+    await expect(okno.getByTestId('aktualizace-poznamky')).toContainText('Oprava chyb');
+    await okno.getByTestId('aktualizace-stahnout').click();
+    await expect(upozorneni).toContainText('Restartovat a aktualizovat', { timeout: 10_000 });
+    await expect(okno.getByTestId('aktualizace-restart')).toBeVisible();
+    // Předvolby: verze a ruční kontrola
+    const verze = await aplikace.evaluate(({ app }) => app.getVersion());
+    await okno.getByTestId('aktualizace-restart').click();
+    await expect(upozorneni).toHaveCount(0);
+    await okno.keyboard.press('Control+Comma');
+    await expect(okno.getByTestId('aktualizace-stav')).toContainText(`verze ${verze}`, { timeout: 10_000 });
+    await okno.getByTestId('aktualizace-zkontrolovat').click();
+    await expect(okno.getByTestId('aktualizace-stav')).toContainText('nová verze 99.0.0');
+  } finally {
+    await aplikace.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

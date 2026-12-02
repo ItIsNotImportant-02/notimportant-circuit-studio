@@ -12,6 +12,7 @@ import { Katalog } from './komponenty/Katalog';
 import { Pristroje } from './komponenty/Pristroje';
 import { PredvolbyObrazovka } from './komponenty/Predvolby';
 import { Dialog } from './komponenty/Dialog';
+import { UpozorneniAktualizace } from './komponenty/Aktualizace';
 import { SouborDialogy } from './komponenty/SouborDialogy';
 
 export const NAZEV = 'NotImportant Circuit Studio';
@@ -289,6 +290,7 @@ export function Aplikace() {
           {titulekDok}
         </div>
         <ClaudeAktivni />
+        <UpozorneniAktualizace />
       </div>
       {chyba && (
         <div className="box-err" style={{ margin: 20 }}>

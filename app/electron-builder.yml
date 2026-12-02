@@ -1,6 +1,5 @@
 # Balení pro Windows (NSIS instalátor + přenosná verze).
-# NEOVĚŘENO na Windows – sestaveno a laděno jen na Linuxu. Před `npm run dist:win`
-# je potřeba vložit ngspice.dll (viz resources/ngspice/README.md).
+# Sestavuje se v CI na Windows (.github/workflows/sestaveni.yml).
 appId: cz.notimportant.circuitstudio
 productName: NotImportant Circuit Studio
 copyright: Jakub Maliska
@@ -40,3 +39,10 @@ nsis:
 linux:
   target: [AppImage]
   category: Education
+# Aktualizace z aplikace (electron-updater): vydání na GitHubu. CI nahraje instalátor,
+# .blockmap a latest.yml do vydání v<verze>; aplikace si je odtud stáhne sama.
+publish:
+  provider: github
+  owner: ItIsNotImportant-02
+  repo: notimportant-circuit-studio
+  releaseType: release
