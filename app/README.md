@@ -43,3 +43,10 @@ Electron + TypeScript + React, simulace přes ngspice (sdílená knihovna, FFI `
 - `NICS_PROSTOR` – při startu vytvoří/otevře pracovní prostor (s ukázkami, pokud `NICS_UKAZKY` ≠ `0`).
 - `NICS_DATA` – složka s předvolbami (místo výchozí složky aplikace).
 - `NICS_NGSPICE_LIB` – přesná cesta ke knihovně ngspice.
+
+## Vyzkoušení na Windows
+
+1. Na GitHubu otevři poslední úspěšný běh *Testy a sestavení* (záložka Actions) a stáhni artefakt **NotImportant-Circuit-Studio-Windows** (zip).
+2. Uvnitř je instalátor `NotImportant-Circuit-Studio-<verze>-x64.exe` a přenosná verze. Program není podepsaný, takže SmartScreen ukáže varování: *Další informace → Přesto spustit*.
+3. Po spuštění vyber pracovní prostor (např. `E:\ČVUT\Obvody`) s ukázkami, otevři *Dva děliče za sebou* a stiskni F5: uzel A má ukázat 4 V a OUT 2 V.
+4. Pro kontrolu Schmittova obvodu (modely XSPICE) otevři *Schmitt + LED* a spusť přechodový děj.
