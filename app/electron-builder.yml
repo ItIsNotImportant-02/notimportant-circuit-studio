@@ -28,7 +28,10 @@ win:
     - target: portable
       arch: [x64]
   artifactName: NotImportant-Circuit-Studio-${version}-${arch}.${ext}
+portable:
+  artifactName: NotImportant-Circuit-Studio-${version}-${arch}-prenosna.${ext}
 nsis:
+  artifactName: NotImportant-Circuit-Studio-${version}-${arch}-instalator.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
