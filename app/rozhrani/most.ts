@@ -129,6 +129,53 @@ export async function provedAkciMostu(akce: string, a: Argumenty): Promise<unkno
     case 'vyber':
       s.set({ vyber: (a.ids as string[]) ?? [] });
       return stavAplikace();
+    // správa bloků (chyba 59): stejné služby jako tlačítka na kartě bloku
+    case 'blok_vydej': {
+      const id = String(a.id);
+      const d = s.dokument;
+      // otevřené neuložené zapojení bloku nejdřív do konceptu
+      if (d.druh === 'blok' && d.balik.blok.id === id && s.neulozeno) await s.uloz();
+      const r = await api.vydejVerzi(id, String(a.poznamka ?? 'vydáno Claudem'));
+      await s.obnovPrehled().catch(() => undefined);
+      if (r.chyba) throw new Error(r.chyba);
+      s.hlaska(`Claude vydal blok ${id} v${r.balik?.blok.verze}.`, 'ok');
+      return { verze: r.balik?.blok.verze, testy: r.vysledky.map((v) => ({ test: v.test, ok: v.ok })) };
+    }
+    case 'blok_smaz': {
+      const id = String(a.id);
+      if (!window.confirm(`Claude chce smazat blok „${id}“ (přesune se do koše prostoru). Povolit?`)) throw new Error('Uživatel smazání nepovolil.');
+      const r = await api.smazBlok(id);
+      await s.obnovPrehled().catch(() => undefined);
+      s.hlaska(`Blok ${id} přesunut do ${r.kos}.`, 'ok');
+      return r;
+    }
+    case 'blok_prejmenuj': {
+      const r = await api.prejmenujBlok(String(a.id), String(a.nazev));
+      await s.obnovPrehled().catch(() => undefined);
+      return { id: r.blok.id, nazev: r.blok.nazev };
+    }
+    case 'blok_duplikuj': {
+      const r = await api.duplikujBlok(String(a.id), String(a.noveId), a.nazev ? String(a.nazev) : undefined);
+      await s.obnovPrehled().catch(() => undefined);
+      return { id: r.blok.id, nazev: r.blok.nazev };
+    }
+    case 'blok_navrhy': {
+      const id = String(a.id);
+      if (a.navrh) {
+        await api.vyridNavrh(id, String(a.navrh), a.akce === 'prijmi');
+        await s.obnovPrehled().catch(() => undefined);
+      }
+      return (await api.navrhy(id)).navrhy.map((n) => ({ id: n.id, stav: n.stav, cesta: n.cesta, operace: n.operace, hodnota: n.hodnota, zduvodneni: n.zduvodneni }));
+    }
+    case 'blok_testuj': {
+      const id = String(a.id);
+      const verze = (a.verze as number | 'koncept' | undefined) ?? 'koncept';
+      const r = await api.testujBlok(id, verze);
+      await s.obnovPrehled().catch(() => undefined);
+      const ok = r.filter((v) => v.ok).length;
+      s.hlaska(`Testy bloku ${id}: ${ok} / ${r.length} v pořádku.`, ok === r.length ? 'ok' : 'chyba');
+      return r;
+    }
     case 'hlaska':
       s.hlaska(`Claude: ${String(a.text ?? '')}`, (a.druh as 'info' | 'ok' | 'chyba') ?? 'info');
       return 'zobrazeno';

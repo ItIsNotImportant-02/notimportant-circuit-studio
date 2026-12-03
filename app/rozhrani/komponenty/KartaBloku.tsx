@@ -76,11 +76,11 @@ export function NahledZapojeni({ blok, vyska = 220 }: { blok: Pick<Blok, 'vnitre
 }
 
 /** Značka bloku, jak vypadá v obvodu (pohled Bloky). */
-export function NahledSymbolu({ blok, vyska = 220 }: { blok: Blok; vyska?: number }) {
+export function NahledSymbolu({ blok, vyska = 220, verze = 'koncept' }: { blok: Blok; vyska?: number; verze?: OdkazNaBlok['verze'] }) {
   const defGlobal = useStav((s) => s.defBloku);
   const defBloku = useMemo(() => (b: Pick<InstanceBloku, 'blok'>) => (b.blok.id === blok.id ? blok : defGlobal(b)), [blok, defGlobal]);
   const sym = symbolBloku(blok);
-  const obvod = useMemo(() => ({ soucastky: [], bloky: [{ ref: 'B1', blok: { id: blok.id, verze: 'koncept' as const }, parametry: {}, piny: [], umisteni: { x: 0, y: 0 } }], kresba: { vodice: [], navesti: [] } }), [blok.id]);
+  const obvod = useMemo(() => ({ soucastky: [], bloky: [{ ref: 'B1', blok: { id: blok.id, verze }, parametry: {}, piny: [], umisteni: { x: 0, y: 0 } }], kresba: { vodice: [], navesti: [] } }), [blok.id, verze]);
   const okraj = 3;
   const x1 = -sym.sirka / 2 - okraj;
   const y1 = -sym.vyska / 2 - okraj;
@@ -92,12 +92,12 @@ export function NahledSymbolu({ blok, vyska = 220 }: { blok: Blok; vyska?: numbe
 }
 
 /** Oba pohledy vedle sebe (chyba 49): vlevo značka v obvodu (Bloky), vpravo vnitřek (Součástky). */
-export function NahledBloku({ blok, vyska = 200 }: { blok: Blok; vyska?: number }) {
+export function NahledBloku({ blok, vyska = 200, verze = 'koncept' }: { blok: Blok; vyska?: number; verze?: OdkazNaBlok['verze'] }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }} data-testid="nahled-bloku">
       <div>
         <div className="lbl" style={{ marginBottom: 4 }}>V obvodu (pohled Bloky)</div>
-        <NahledSymbolu blok={blok} vyska={vyska} />
+        <NahledSymbolu blok={blok} vyska={vyska} verze={verze} />
       </div>
       <div>
         <div className="lbl" style={{ marginBottom: 4 }}>Uvnitř (pohled Součástky)</div>
@@ -119,6 +119,8 @@ export function KartaBloku({ id, verze }: { id: string; verze: OdkazNaBlok['verz
   const [graf, setGraf] = useState<Awaited<ReturnType<typeof api.charakteristika>>>();
   const [grafChyba, setGrafChyba] = useState<string>();
   const [overuji, setOveruji] = useState(false);
+  /** správa bloku (chyba 59): přejmenovat / duplikovat inline */
+  const [sprava, setSprava] = useState<{ druh: 'prejmenuj' | 'duplikuj'; text: string }>();
 
   useEffect(() => {
     setBalik(undefined);
@@ -235,6 +237,56 @@ export function KartaBloku({ id, verze }: { id: string; verze: OdkazNaBlok['verz
             >
               Vložit do obvodu
             </button>
+            <div className="radek" style={{ gap: 4 }}>
+              <button className="btn mal" data-testid="prejmenuj-blok" onClick={() => setSprava({ druh: 'prejmenuj', text: b.nazev })}>
+                Přejmenovat
+              </button>
+              <button className="btn mal" data-testid="duplikuj-blok" onClick={() => setSprava({ druh: 'duplikuj', text: `${id}-kopie` })}>
+                Duplikovat
+              </button>
+              <button
+                className="btn mal"
+                data-testid="smaz-blok"
+                onClick={async () => {
+                  if (!window.confirm(`Smazat blok „${b.nazev}“? Přesune se do koše prostoru (složka kos).`)) return;
+                  try {
+                    const r = await api.smazBlok(id);
+                    st.hlaska(`Blok ${id} přesunut do ${r.kos}.`, 'ok');
+                    await st.obnovPrehled();
+                    st.navigace({ typ: 'domov' });
+                  } catch (e) {
+                    st.hlaska((e as Error).message, 'chyba');
+                  }
+                }}
+              >
+                Smazat
+              </button>
+            </div>
+            {sprava && (
+              <form
+                className="radek"
+                style={{ gap: 4 }}
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    if (sprava.druh === 'prejmenuj') await api.prejmenujBlok(id, sprava.text);
+                    else {
+                      const r = await api.duplikujBlok(id, sprava.text.trim());
+                      st.navigace({ typ: 'karta', id: r.blok.id, verze: 'koncept' });
+                    }
+                    setSprava(undefined);
+                    await st.obnovPrehled();
+                    if (sprava.druh === 'prejmenuj') setBalik(await api.nactiBalik(id, verze));
+                  } catch (err) {
+                    st.hlaska((err as Error).message, 'chyba');
+                  }
+                }}
+              >
+                <input className="field" autoFocus data-testid="sprava-bloku-text" aria-label={sprava.druh === 'prejmenuj' ? 'Nový název' : 'Id kopie'} value={sprava.text} onChange={(e) => setSprava({ ...sprava, text: e.target.value })} style={{ width: 140 }} />
+                <button className="btn mal pri" type="submit">OK</button>
+                <button className="btn mal" type="button" onClick={() => setSprava(undefined)}>×</button>
+              </form>
+            )}
           </div>
         </div>
 
@@ -245,7 +297,7 @@ export function KartaBloku({ id, verze }: { id: string; verze: OdkazNaBlok['verz
               <div className="hlava">
                 <span className="lbl">Vnitřní zapojení</span>
               </div>
-              <NahledBloku blok={b} vyska={180} />
+              <NahledBloku blok={b} vyska={180} verze={verze} />
             </section>
             <section className="karta">
               <div className="hlava">
@@ -402,8 +454,13 @@ export function KartaBloku({ id, verze }: { id: string; verze: OdkazNaBlok['verz
                   </div>
                 )}
               </div>
-              {b.charakteristiky[ch] && <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>{b.charakteristiky[ch].nazev}</div>}
-              {graff && graf && <Graf x={graff.x} rady={graff.rady} osaX={graf.osaX} logX={graf.logX} vyska={220} osaY2={graf.faze ? 'fáze [°]' : undefined} />}
+              {b.charakteristiky[ch] && (
+                <div className="muted" style={{ fontSize: 12, marginBottom: 4 }} data-testid="podminka-charakteristiky">
+                  {b.charakteristiky[ch].nazev}
+                  {graf?.podminka && <span className="dim"> · {graf.podminka}</span>}
+                </div>
+              )}
+              {graff && graf && <Graf x={graff.x} rady={graff.rady} osaX={graf.osaX} osaY={graf.osaY} logX={graf.logX} vyska={240} osaY2={graf.faze ? 'fáze [°]' : undefined} napoveda />}
               {grafChyba && <div className="box-err">{grafChyba}</div>}
               {!b.charakteristiky.length && <div className="dim">Blok nemá charakteristiku.</div>}
             </section>

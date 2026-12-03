@@ -1054,7 +1054,8 @@ const voltmetr: DefiniceSoucastky = {
     const u = urovenSoucastky(s, ctx, voltmetr);
     if (u === 'idealni') return { radky: [] };
     const jm = spiceJmeno('R', s.ref);
-    return { radky: [`${jm} ${s.piny[0]} ${s.piny[1]} ${sp(hodnota(s, voltmetr, 'rvst'))}`] };
+    // proud voltmetrem (reálný vstupní odpor): pro šipky a rozložení proudů do vodičů
+    return { radky: [`${jm} ${s.piny[0]} ${s.piny[1]} ${sp(hodnota(s, voltmetr, 'rvst'))}`], proud: `@${jm.toLowerCase()}[i]` };
   },
 };
 

@@ -14,7 +14,7 @@ import { vytvorKatalog, filtrujKatalog, nabidkaZOdkazuGME, type Dil, type FiltrK
 import { zplostiObvod, seznamSoucastek, bomCSV, kicadNetlist, chybejiciProKiCad, celkovaCena } from '../jadro/export';
 import { generujNetlist } from '../jadro/netlist';
 import { najdiAnalyzu, napetiUzlu, modul, fazeStupne } from '../jadro/vysledky';
-import { parsujHodnotu, formatujSpice } from '../jadro/jednotky';
+import { parsujHodnotu, formatujSpice, formatujHodnotu } from '../jadro/jednotky';
 import type { Analyza, BalikBloku, Blok, Charakteristika, Obvod, OdkazNaBlok, Rozmitani, Uroven } from '../jadro/model';
 import { SimulacniKlient } from '../simulace/klient';
 import { hledejTME } from './tme';
@@ -294,7 +294,24 @@ export class Sluzby {
       historie: await p.historie(id),
       overeniKoncept: await p.nactiOvereni(id, 'koncept'),
       overeniVerzi: Object.fromEntries(await Promise.all(verze.map(async (v) => [v, await p.nactiOvereni(id, v)] as const))),
+      konceptShodny: await this.konceptShodny(id, verze),
     };
+  }
+
+  /** Je koncept stejný jako poslední vydaná verze? (chyba 61: „koncept = v1, beze změn“) */
+  private async konceptShodny(id: string, verze: number[]): Promise<boolean> {
+    const posledni = verze.at(-1);
+    if (posledni === undefined) return false;
+    try {
+      const [k, v] = await Promise.all([this.p().nactiBalik(id, 'koncept'), this.p().nactiBalik(id, posledni)]);
+      const cisty = (b: Blok) => {
+        const { verze: _v, zmeny: _z, vydano: _d, ...zbytek } = b;
+        return JSON.stringify(zbytek);
+      };
+      return cisty(k.blok) === cisty(v.blok);
+    } catch {
+      return false;
+    }
   }
 
   async novyBlok(id: string, nazev: string): Promise<BalikBloku> {
@@ -343,6 +360,43 @@ export class Sluzby {
   }
 
   /** Vzorec vs. ngspice pro aktuální parametry (karta bloku). */
+  /**
+   * Zapíše do kořene prostoru `.mcp.json` se živým MCP (chyba 64). Adresa je 127.0.0.1, takže stejný soubor
+   * (synchronizovaný přes Google Disk) funguje na každém počítači, kde běží aplikace i Claude Code.
+   */
+  async pripojClauda(port: number): Promise<{ soubor: string; prikaz: string }> {
+    const fs = this.p().fs;
+    let cfg: { mcpServers?: Record<string, unknown> } = {};
+    if (await fs.existuje('.mcp.json')) {
+      try {
+        cfg = JSON.parse(await fs.cti('.mcp.json'));
+      } catch {
+        cfg = {};
+      }
+    }
+    cfg.mcpServers = { ...(cfg.mcpServers ?? {}), 'nics-zivy': { type: 'http', url: `http://127.0.0.1:${port}/mcp` } };
+    await fs.zapis('.mcp.json', `${JSON.stringify(cfg, null, 2)}\n`);
+    return { soubor: `${this.predvolby.pracovniProstor ?? ''}/.mcp.json`, prikaz: `claude mcp add --transport http nics-zivy http://127.0.0.1:${port}/mcp` };
+  }
+
+  async smazBlok(id: string): Promise<{ kos: string }> {
+    const r = await this.p().smazBlok(id);
+    this.zneplatni();
+    return r;
+  }
+
+  async prejmenujBlok(id: string, nazev: string): Promise<BalikBloku> {
+    const r = await this.p().prejmenujBlok(id, nazev);
+    this.zneplatni();
+    return r;
+  }
+
+  async duplikujBlok(id: string, noveId: string, nazev?: string): Promise<BalikBloku> {
+    const r = await this.p().duplikujBlok(id, noveId, nazev);
+    this.zneplatni();
+    return r;
+  }
+
   async porovnaniVzorcu(id: string, verze: OdkazNaBlok['verze'], parametry: Record<string, string>) {
     const b = await this.p().nactiBalik(id, verze);
     const vzorce = vypoctiVzorce(b.blok, parametry);
@@ -668,7 +722,7 @@ export async function vypoctiCharakteristiku(
   sim: Simulator,
   k: KontextKnihovny,
   uroven: Uroven = 'idealni',
-): Promise<{ x: number[]; y: number[]; faze?: number[]; osaX: string; osaY: string; logX: boolean }> {
+): Promise<{ x: number[]; y: number[]; faze?: number[]; osaX: string; osaY: string; logX: boolean; podminka?: string }> {
   const zem = ch.zem ?? blok.porty.find((p) => p.smer === 'zem')?.id ?? 'GND';
   const vstup = ch.vstup ?? blok.porty.find((p) => p.smer === 'vstup')?.id ?? blok.porty[0].id;
   const od = parsujHodnotu(ch.od);
@@ -684,7 +738,7 @@ export async function vypoctiCharakteristiku(
       if (!v.ok) throw new Error(v.hlaseni.map((h) => h.zprava).join(' '));
       y.push(napetiUzlu(najdiAnalyzu(v, 'op')!, v.mapa!, uzel(ch.vystup))!.re[0]);
     }
-    return { x: body, y, osaX: 'R_z [Ω]', osaY: ch.osaY ?? `U(${ch.vystup}) [V]`, logX: !!ch.log };
+    return { x: body, y, osaX: 'R_z [Ω]', osaY: ch.osaY ?? `U_${ch.vystup} [V]`, logX: !!ch.log, podminka: `U_${vstup} = ${formatujHodnotu(parsujHodnotu(ch.buzeni ?? '1'), 'V', { cislic: 4 })}, zátěž R_z na ${ch.vystup}` };
   }
   if (ch.druh === 'dc_prevod') {
     const o = testovaciObvod(blok, odkaz, parametry, { [vstup]: { dc: '0' } }, zem);
@@ -692,7 +746,7 @@ export async function vypoctiCharakteristiku(
     const v = await simulujObvod(o, sim, k, { uroven });
     if (!v.ok) throw new Error(v.hlaseni.map((h) => h.zprava).join(' '));
     const a = najdiAnalyzu(v, 'dc')!;
-    return { x: a.vektory[a.osa ?? 'v-sweep'].re, y: napetiUzlu(a, v.mapa!, uzel(ch.vystup))!.re, osaX: `U(${vstup}) [V]`, osaY: ch.osaY ?? `U(${ch.vystup}) [V]`, logX: false };
+    return { x: a.vektory[a.osa ?? 'v-sweep'].re, y: napetiUzlu(a, v.mapa!, uzel(ch.vystup))!.re, osaX: `U_${vstup} [V]`, osaY: ch.osaY ?? `U_${ch.vystup} [V]`, logX: false, podminka: `${ch.vystup} naprázdno` };
   }
   if (ch.druh === 'ac') {
     const o = testovaciObvod(blok, odkaz, parametry, { [vstup]: { dc: '0', ac: '1' } }, zem);
@@ -701,7 +755,7 @@ export async function vypoctiCharakteristiku(
     if (!v.ok) throw new Error(v.hlaseni.map((h) => h.zprava).join(' '));
     const a = najdiAnalyzu(v, 'ac')!;
     const out = napetiUzlu(a, v.mapa!, uzel(ch.vystup))!;
-    return { x: a.vektory.frequency.re, y: modul(out).map((m) => 20 * Math.log10(Math.max(m, 1e-30))), faze: fazeStupne(out), osaX: 'f [Hz]', osaY: ch.osaY ?? `|H| [dB]`, logX: true };
+    return { x: a.vektory.frequency.re, y: modul(out).map((m) => 20 * Math.log10(Math.max(m, 1e-30))), faze: fazeStupne(out), osaX: 'f [Hz]', osaY: ch.osaY ?? `|U_${ch.vystup} / U_${vstup}| [dB]`, logX: true, podminka: `U_${vstup} = 1 V AC, ${ch.vystup} naprázdno` };
   }
   // tran: odezva na obdélník (buzeni = amplituda), rozsah od–do = čas
   const amp = ch.buzeni ?? '1';
@@ -711,7 +765,7 @@ export async function vypoctiCharakteristiku(
   const v = await simulujObvod(o, sim, k, { uroven });
   if (!v.ok) throw new Error(v.hlaseni.map((h) => h.zprava).join(' '));
   const a = najdiAnalyzu(v, 'tran')!;
-  return { x: a.vektory.time.re, y: napetiUzlu(a, v.mapa!, uzel(ch.vystup))!.re, osaX: 't [s]', osaY: ch.osaY ?? `u(${ch.vystup}) [V]`, logX: false };
+  return { x: a.vektory.time.re, y: napetiUzlu(a, v.mapa!, uzel(ch.vystup))!.re, osaX: 't [s]', osaY: ch.osaY ?? `u_${ch.vystup} [V]`, logX: false, podminka: `u_${vstup}: obdélník 0 → ${formatujHodnotu(parsujHodnotu(amp), 'V', { cislic: 4 })}` };
 }
 
 async function kopirujSlozku(z: string, kam: string) {

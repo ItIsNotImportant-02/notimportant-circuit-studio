@@ -84,24 +84,20 @@ export function proudyVodicu(o: Pick<Obvod, 'soucastky' | 'bloky' | 'kresba'>, p
       for (let j = 0; j + 1 < body.length; j++) hrany.push([body[j], body[j + 1]]);
     }
   }
-  // graf
-  const sousede = new Map<string, Array<{ kam: string; hrana: number; smer: 1 | -1 }>>();
-  const bod = new Map<string, Bod>();
+  // graf: uzly = body vodičů, hrany = úseky (vodivost ∝ 1/délka, aby se proud v paralelních
+  // vodičích rozdělil jako ve skutečnosti a ne „náhodně“ podle kostry grafu)
+  const sousede = new Map<string, Array<{ kam: string; hrana: number }>>();
   hrany.forEach(([a, b], idx) => {
-    bod.set(k(a), a);
-    bod.set(k(b), b);
     if (!sousede.has(k(a))) sousede.set(k(a), []);
     if (!sousede.has(k(b))) sousede.set(k(b), []);
-    sousede.get(k(a))!.push({ kam: k(b), hrana: idx, smer: 1 });
-    sousede.get(k(b))!.push({ kam: k(a), hrana: idx, smer: -1 });
+    sousede.get(k(a))!.push({ kam: k(b), hrana: idx });
+    sousede.get(k(b))!.push({ kam: k(a), hrana: idx });
   });
   const tok = new Array<number>(hrany.length).fill(NaN);
   const navstiveno = new Set<string>();
   for (const start of sousede.keys()) {
     if (navstiveno.has(start)) continue;
-    // ostrov (BFS) + kostra
     const poradi: string[] = [];
-    const rodic = new Map<string, { od: string; hrana: number; smer: 1 | -1 }>();
     const fronta = [start];
     navstiveno.add(start);
     while (fronta.length) {
@@ -110,30 +106,84 @@ export function proudyVodicu(o: Pick<Obvod, 'soucastky' | 'bloky' | 'kresba'>, p
       for (const s of sousede.get(u)!) {
         if (navstiveno.has(s.kam)) continue;
         navstiveno.add(s.kam);
-        rodic.set(s.kam, { od: u, hrana: s.hrana, smer: s.smer });
         fronta.push(s.kam);
       }
     }
+    const hranyOstrova = [...new Set(poradi.flatMap((u) => sousede.get(u)!.map((x) => x.hrana)))];
     let nez = poradi.filter((u) => nezname.has(u));
-    // jen zemní neznámé: zem je jeden uzel, celý zbytek proudu ostrova teče do první z nich
-    if (nez.length > 1 && nez.every((u) => zemni.has(u))) nez = [nez[0]];
-    if (nez.length > 1) continue;
-    const zbytek = new Map<string, number>();
-    for (const u of poradi) zbytek.set(u, injekce.get(u) ?? 0);
-    if (nez.length === 1) {
-      const soucet = poradi.reduce((a, u) => a + (injekce.get(u) ?? 0), 0);
-      zbytek.set(nez[0], (zbytek.get(nez[0]) ?? 0) - soucet);
+    // zem je jeden uzel: všechny zemní neznámé jsou společný odtok
+    const vsechnyZemni = nez.length > 0 && nez.every((u) => zemni.has(u));
+    if (nez.length > 1 && !vsechnyZemni) continue;
+    const soucet = poradi.reduce((a, u) => a + (injekce.get(u) ?? 0), 0);
+    const maxInj = Math.max(1e-15, ...poradi.map((u) => Math.abs(injekce.get(u) ?? 0)));
+    if (!nez.length) {
+      // všechno známé: Kirchhoff musí sedět (jinak chybí proud nějakého vývodu a kreslit nic nebudeme)
+      if (Math.abs(soucet) > 0.02 * maxInj + 1e-12) continue;
+      nez = [poradi[0]];
     }
-    // od listů ke kořeni: proud z uzlu u do rodiče = součet injekcí podstromu
-    for (const u of [...poradi].reverse()) {
-      const r = rodic.get(u);
-      if (!r) continue;
-      const i = zbytek.get(u)!;
-      // hrana r.hrana vede od r.od k u ve směru r.smer (1 = a→b). Proud teče u → rodič.
-      tok[r.hrana] = r.smer === 1 ? -i : i;
-      zbytek.set(r.od, zbytek.get(r.od)! + i);
-    }
-    for (const s of poradi) for (const x of sousede.get(s)!) if (Number.isNaN(tok[x.hrana])) tok[x.hrana] = 0;
+    const proudy = resUzlove(poradi, hranyOstrova, hrany, injekce, new Set(nez));
+    if (!proudy) continue;
+    for (const [h, i] of proudy) tok[h] = Math.abs(i) < 1e-9 * maxInj ? 0 : i;
   }
   return hrany.map(([a, b], i) => ({ a, b, i: tok[i] })).filter((x) => Number.isFinite(x.i));
+}
+
+/**
+ * Uzlová analýza sítě vodičů: uzly `odtok` mají potenciál 0 a pohltí zbytek proudu, ostatní uzly
+ * splňují Kirchhoffův zákon. Vrátí proud každé hrany ve směru a → b.
+ */
+function resUzlove(uzly: string[], hranyOstrova: number[], hrany: Array<[Bod, Bod]>, injekce: Map<string, number>, odtok: Set<string>): Map<number, number> | undefined {
+  const volne = uzly.filter((u) => !odtok.has(u));
+  const idx = new Map(volne.map((u, i) => [u, i]));
+  const n = volne.length;
+  const vodivost = (h: number) => {
+    const [a, b] = hrany[h];
+    return 1 / Math.max(0.5, Math.abs(a.x - b.x) + Math.abs(a.y - b.y));
+  };
+  const A = Array.from({ length: n }, () => new Float64Array(n));
+  const rhs = new Float64Array(n);
+  for (const u of volne) rhs[idx.get(u)!] = injekce.get(u) ?? 0;
+  for (const h of hranyOstrova) {
+    const [a, b] = hrany[h];
+    const g = vodivost(h);
+    const ia = idx.get(k(a));
+    const ib = idx.get(k(b));
+    if (ia !== undefined) A[ia][ia] += g;
+    if (ib !== undefined) A[ib][ib] += g;
+    if (ia !== undefined && ib !== undefined) {
+      A[ia][ib] -= g;
+      A[ib][ia] -= g;
+    }
+  }
+  // Gaussova eliminace (ostrovy jsou malé)
+  const phi = new Float64Array(n);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-14) return undefined;
+    [A[c], A[p]] = [A[p], A[c]];
+    [rhs[c], rhs[p]] = [rhs[p], rhs[c]];
+    for (let r = c + 1; r < n; r++) {
+      const f = A[r][c] / A[c][c];
+      if (!f) continue;
+      for (let j = c; j < n; j++) A[r][j] -= f * A[c][j];
+      rhs[r] -= f * rhs[c];
+    }
+  }
+  for (let r = n - 1; r >= 0; r--) {
+    let x = rhs[r];
+    for (let j = r + 1; j < n; j++) x -= A[r][j] * phi[j];
+    phi[r] = x / A[r][r];
+  }
+  const pot = (u: string) => {
+    const i = idx.get(u);
+    return i === undefined ? 0 : phi[i];
+  };
+  const out = new Map<number, number>();
+  // injekce = proud do uzlu ze součástek; uzel s vyšším „potenciálem“ posílá proud do sousedů
+  for (const h of hranyOstrova) {
+    const [a, b] = hrany[h];
+    out.set(h, (pot(k(a)) - pot(k(b))) * vodivost(h));
+  }
+  return out;
 }

@@ -280,7 +280,18 @@ export function EditorBloku({ id }: { id: string }) {
         <div style={{ maxWidth: 900, margin: '0 auto', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="karta" style={{ padding: 12 }}>
             <div className="lbl">
-              Blok · koncept{detail.verze.length ? ` · vydané verze ${detail.verze.map((v) => `v${v}`).join(', ')}` : ' · zatím bez vydané verze'}
+              Blok · rozpracovaný koncept{detail.verze.length ? ` · vydané verze ${detail.verze.map((v) => `v${v}`).join(', ')}` : ' · zatím bez vydané verze'}
+            </div>
+            <div style={{ marginTop: 4 }} data-testid="stav-verze-bloku">
+              {detail.verze.length ? (
+                detail.konceptShodny && !zmeneno ? (
+                  <span className="stitek ok">koncept = v{detail.verze.at(-1)} (beze změn od vydání)</span>
+                ) : (
+                  <span className="stitek warn">koncept (vydáno: v{detail.verze.at(-1)}) · změny ještě nejsou vydané</span>
+                )
+              ) : (
+                <span className="stitek">koncept · zatím nevydáno</span>
+              )}
             </div>
             <input className="field" style={{ fontSize: 18, fontWeight: 600, height: 34, width: '100%', fontFamily: 'var(--font-ui)', marginTop: 4 }} value={b.blok.nazev} onChange={(e) => uprav((x) => (x.blok.nazev = e.target.value))} aria-label="Název bloku" />
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 8, marginTop: 8 }}>

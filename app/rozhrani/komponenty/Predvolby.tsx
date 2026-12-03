@@ -3,7 +3,7 @@
  * podklad plátna, autor, ngspice, TME.
  */
 import { useEffect, useState } from 'react';
-import type { InfoMcp } from '../api';
+import { api, type InfoMcp } from '../api';
 import { useStav } from '../stav';
 import type { Predvolby } from '../../sluzby/sluzby';
 import { VYCHOZI_ZOBRAZENI_SOUCASTKY } from '../../jadro/model';
@@ -322,8 +322,36 @@ function ClaudeMcp({ p, zmen }: { p: Predvolby; zmen: (z: Partial<Predvolby>) =>
             </button>
           </div>
         )}
+        {info?.bezi && <PripojitClauda port={port} />}
       </div>
     </Radek>
+  );
+}
+
+/** Chyba 64: Claude na jiném počítači – `.mcp.json` v prostoru a krátký návod. */
+function PripojitClauda({ port }: { port: number }) {
+  const [stav, setStav] = useState<string>();
+  return (
+    <div className="sloupec" style={{ gap: 4, alignItems: 'flex-end', maxWidth: 460 }} data-testid="pripojit-clauda">
+      <button
+        className="btn mal pri"
+        onClick={async () => {
+          try {
+            const r = await api.pripojClauda(port);
+            await navigator.clipboard?.writeText(r.prikaz).catch(() => undefined);
+            setStav(`Zapsáno ${r.soubor}, příkaz je ve schránce.`);
+          } catch (e) {
+            setStav((e as Error).message);
+          }
+        }}
+      >
+        Připojit Clauda na tomto počítači
+      </button>
+      {stav && <span className="mono" style={{ fontSize: 11 }} data-testid="pripojit-clauda-stav">{stav}</span>}
+      <span className="dim" style={{ fontSize: 11.5, textAlign: 'right' }}>
+        Na každém počítači musí běžet tahle aplikace. Tlačítko zapíše do pracovního prostoru soubor .mcp.json (s Google Diskem se dostane i na ostatní počítače): Claude Code spuštěný ve složce prostoru se pak připojí sám. Jinde stačí vložit zkopírovaný příkaz do terminálu. Server zůstává jen na 127.0.0.1, do sítě se nevystavuje.
+      </span>
+    </div>
   );
 }
 

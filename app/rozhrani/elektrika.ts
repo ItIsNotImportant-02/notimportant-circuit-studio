@@ -31,10 +31,23 @@ function proudyVnitrku(def: Blok, mb: MapaVysledku['bloky'][string], hodnota: (v
 }
 
 function proudyPortu(def: Blok, mb: MapaVysledku['bloky'][string], hodnota: (vec: string) => number | undefined): Array<number | undefined> {
-  // zemní porty: uvnitř je zem (uzel 0) síť prvního zemního portu
+  // zemní porty: uvnitř je zem (uzel 0) síť prvního zemního portu; další zemní porty jsou s ní
+  // spojené zdrojem 0 V (V_zem_<port> port lokalni), jehož proud teče z portu do zemní sítě
   const vnitrek = vnitrekSeZemniSiti(def);
+  const spojky = vnitrek.zemniPorty.slice(1).map((id) => ({ id, i: proudVnitrni(mb, hodnota, `__zem_${id}`) }));
   return def.porty.map((port) => {
     let soucet = 0;
+    const spojka = spojky.find((x) => x.id === port.id);
+    if (spojka) {
+      if (spojka.i === undefined || !Number.isFinite(spojka.i)) return undefined;
+      soucet += spojka.i;
+    }
+    if (port.id === vnitrek.lokalni) {
+      for (const x of spojky) {
+        if (x.i === undefined || !Number.isFinite(x.i)) return undefined;
+        soucet -= x.i;
+      }
+    }
     for (const s of vnitrek.soucastky) {
       if (s.typ === 'port') continue;
       const idx = s.piny.map((p, i) => (p === port.id ? i : -1)).filter((i) => i >= 0);

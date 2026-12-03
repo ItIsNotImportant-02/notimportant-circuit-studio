@@ -216,6 +216,76 @@ export class PracovniProstor {
     return vydany;
   }
 
+  /** Kde se blok používá: obvody a zapojení jiných bloků (koncepty i verze). */
+  async pouzitiBloku(id: string): Promise<string[]> {
+    const out = (await this.seznamObvodu()).filter((o) => o.bloky.some((x) => x.id === id)).map((o) => `obvod ${o.id}`);
+    if (await this.fs.existuje('bloky')) {
+      for (const p of await this.fs.seznam('bloky')) {
+        if (!p.slozka || p.nazev === id) continue;
+        for (const v of ['koncept' as const, ...(await this.verzeBloku(p.nazev))]) {
+          try {
+            const b = (await this.nactiBalik(p.nazev, v)).blok;
+            const vsechna = [b.vnitrek, ...(b.varianty ?? []).map((x) => x.vnitrek)];
+            if (vsechna.some((vn) => vn.bloky.some((x) => x.blok.id === id))) out.push(`blok ${p.nazev} ${v === 'koncept' ? 'koncept' : `v${v}`}`);
+          } catch {
+            /* nečitelná verze */
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  private async kopirujStrom(z: string, kam: string): Promise<void> {
+    await this.fs.vytvorSlozku(kam);
+    for (const p of await this.fs.seznam(z)) {
+      if (p.slozka) await this.kopirujStrom(`${z}/${p.nazev}`, `${kam}/${p.nazev}`);
+      else await this.fs.zapis(`${kam}/${p.nazev}`, await this.fs.cti(`${z}/${p.nazev}`));
+    }
+  }
+
+  /**
+   * Smaže blok: celá složka se přesune do koše prostoru (`kos/bloky/<id>-<čas>`), odkud jde vrátit.
+   * Používaný blok smazat nejde (chyba 59).
+   */
+  async smazBlok(id: string): Promise<{ kos: string }> {
+    if (!(await this.fs.existuje(`bloky/${id}`))) throw new Error(`Blok ${id} neexistuje.`);
+    const pouziti = await this.pouzitiBloku(id);
+    if (pouziti.length) throw new Error(`Blok ${id} se používá (${pouziti.join(', ')}). Nejdřív ho odstraň z těchto míst.`);
+    const kos = `kos/bloky/${id}-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    await this.kopirujStrom(`bloky/${id}`, kos);
+    await this.fs.smaz(`bloky/${id}`);
+    return { kos };
+  }
+
+  /** Přejmenuje blok (zobrazovaný název v konceptu; id a vydané verze zůstávají, aby nerozbil obvody). */
+  async prejmenujBlok(id: string, nazev: string): Promise<BalikBloku> {
+    if (!nazev.trim()) throw new Error('Název nesmí být prázdný.');
+    const b = await this.nactiKoncept(id);
+    const novy: BalikBloku = { ...b, blok: { ...b.blok, nazev: nazev.trim() } };
+    await this.ulozKoncept(novy, `přejmenován na „${nazev.trim()}“`);
+    return novy;
+  }
+
+  /** Nový blok jako kopie konceptu (nebo poslední verze) jiného bloku. */
+  async duplikujBlok(id: string, noveId: string, nazev?: string): Promise<BalikBloku> {
+    if (!platneIdBloku(noveId)) throw new Error('Id bloku smí obsahovat jen malá písmena bez diakritiky, číslice a pomlčky.');
+    if (await this.fs.existuje(`bloky/${noveId}`)) throw new Error(`Blok ${noveId} už existuje.`);
+    const b = await this.nactiKoncept(id);
+    const novy: BalikBloku = { ...b, blok: { ...b.blok, id: noveId, nazev: nazev?.trim() || `${b.blok.nazev} (kopie)`, verze: 'koncept' } };
+    await this.ulozKoncept(novy, `kopie bloku ${id}`);
+    return novy;
+  }
+
+  /** Koncept bloku; když chybí, vychází z poslední vydané verze. */
+  private async nactiKoncept(id: string): Promise<BalikBloku> {
+    if (await this.fs.existuje(`${this.slozkaVerze(id, 'koncept')}/blok.json`)) return this.nactiBalik(id, 'koncept');
+    const v = (await this.verzeBloku(id)).at(-1);
+    if (v === undefined) throw new Error(`Blok ${id} neexistuje.`);
+    const b = await this.nactiBalik(id, v);
+    return { ...b, blok: { ...b.blok, verze: 'koncept' } };
+  }
+
   async ulozOvereni(id: string, vysledky: VysledekTestu[]): Promise<void> {
     await this.fs.zapis(`${this.slozkaVerze(id, 'koncept')}/overeni.json`, json({ cas: new Date().toISOString(), vysledky }));
   }
@@ -236,6 +306,8 @@ export class PracovniProstor {
       try {
         const verze = await this.verzeBloku(id);
         const maKoncept = await this.fs.existuje(`bloky/${id}/koncept/blok.json`);
+        // prázdná složka (blok smazaný zvenku, Google Disk ještě nedosynchronizoval): nebrat
+        if (!verze.length && !maKoncept) continue;
         const posledni: OdkazNaBlok['verze'] = maKoncept ? 'koncept' : (verze.at(-1) ?? 'koncept');
         const b = await this.nactiBalik(id, posledni);
         const ov = await this.nactiOvereni(id, posledni);

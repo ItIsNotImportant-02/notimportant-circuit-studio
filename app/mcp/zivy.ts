@@ -97,6 +97,13 @@ export async function vytvorZivyServer(m: MoznostiZivehoMcp): Promise<McpServer>
     },
     (a) => akce('blok_z_ohraniceni', a),
   );
+  // správa bloků (chyba 59)
+  server.registerTool('aplikace_vydej_blok', { description: 'Uloží otevřené zapojení bloku do konceptu, spustí testy a vydá novou verzi. Jen když o to uživatel požádá.', inputSchema: { id: z.string(), poznamka: z.string().describe('co se ve verzi změnilo') } }, (a) => akce('blok_vydej', a));
+  server.registerTool('aplikace_smaz_blok', { description: 'Smaže blok (přesune do koše prostoru kos/bloky). Uživatel to musí v aplikaci potvrdit; používaný blok smazat nejde. Jen když o to uživatel požádá.', inputSchema: { id: z.string() } }, (a) => akce('blok_smaz', a));
+  server.registerTool('aplikace_prejmenuj_blok', { description: 'Změní zobrazovaný název bloku (v konceptu); id zůstává.', inputSchema: { id: z.string(), nazev: z.string() } }, (a) => akce('blok_prejmenuj', a));
+  server.registerTool('aplikace_duplikuj_blok', { description: 'Vytvoří nový blok jako kopii konceptu (nebo poslední verze) jiného bloku.', inputSchema: { id: z.string(), noveId: z.string().describe('id nového bloku, malá písmena a pomlčky'), nazev: z.string().optional() } }, (a) => akce('blok_duplikuj', a));
+  server.registerTool('aplikace_navrhy', { description: 'Návrhy změn bloku: bez `navrh` je vypíše, s `navrh` a `akce` jeden přijme nebo odmítne.', inputSchema: { id: z.string(), navrh: z.string().optional(), akce: z.enum(['prijmi', 'odmitni']).optional() } }, (a) => akce('blok_navrhy', a));
+  server.registerTool('aplikace_testuj_blok', { description: 'Spustí testy bloku (vzorec vs. ngspice) a výsledek ukáže v aplikaci.', inputSchema: { id: z.string(), verze: z.union([z.number().int().positive(), z.literal('koncept')]).optional() } }, (a) => akce('blok_testuj', a));
   server.registerTool('aplikace_uloz', { description: 'Uloží otevřený obvod (nebo zapojení bloku do konceptu) jako Ctrl+S. Jen když o to uživatel požádá.', inputSchema: {} }, () => akce('uloz'));
   server.registerTool('aplikace_zpet', { description: 'Vrátí poslední úpravu (Ctrl+Z).', inputSchema: {} }, () => akce('zpet'));
   server.registerTool('aplikace_vpred', { description: 'Znovu provede vrácenou úpravu (Ctrl+Y).', inputSchema: {} }, () => akce('vpred'));

@@ -111,3 +111,6 @@ td.num,th.num{text-align:right;font-family:var(--font-mono);white-space:nowrap}
 @keyframes blik-chyby { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
 .zprava-klik { cursor: pointer; }
 .zprava-klik:hover { outline: 1px solid var(--err); }
+/* chyba 62: bez kurzoru místo řádku s pomlčkami nápověda */
+.graf-napoveda[data-bez-kurzoru] .u-legend{display:none}
+.graf-napoveda[data-bez-kurzoru]::after{content:'Najeď myší na graf pro odečet hodnot.';display:block;text-align:center;font-size:11px;color:var(--muted);padding:4px 0}

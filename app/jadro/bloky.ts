@@ -3,7 +3,7 @@
  */
 import { create, all } from 'mathjs';
 import type { BalikBloku, Blok, Hlaseni, InstanceBloku, Mereni, Obvod, OdkazNaBlok, Port, SmerPortu, Soucastka, TestBloku } from './model';
-import { parsujHodnotu, zkusParsovat } from './jednotky';
+import { parsujHodnotu, zkusParsovat, formatujSpice } from './jednotky';
 import { simulujObvod, type KontextKnihovny, type Simulator } from './simulace';
 import { modul, fazeStupne, mezniKmitocet, najdiAnalyzu, napetiUzlu } from './vysledky';
 import { kontrolaERC } from './erc';
@@ -52,6 +52,29 @@ export function vyhodnot(vyraz: string, promenne: Record<string, number>): numbe
   const n = typeof v === 'number' ? v : Number(v?.valueOf?.());
   if (!Number.isFinite(n)) throw new Error(`Výraz „${vyraz}“ nedává konečné číslo.`);
   return n;
+}
+
+/**
+ * Vnitřek bloku s dosazenými parametry instance (chyba 65): hodnoty „{R1}“ nebo „{R1*2}“
+ * nahradí čísly, se kterými simulace běží (např. „10k“). Pro zobrazení rozbaleného bloku v obvodu.
+ */
+export function dosadParametry<T extends { soucastky: Soucastka[] }>(vnitrek: T, blok: Pick<Blok, 'parametry'>, zadane: Record<string, string> = {}): T {
+  let p: Record<string, number>;
+  try {
+    p = hodnotyParametru(blok as Blok, zadane);
+  } catch {
+    return vnitrek;
+  }
+  if (!Object.keys(p).length) return vnitrek;
+  const dosad = (h: string) =>
+    h.replace(/\{([^{}]+)\}/g, (cele, vyraz: string) => {
+      try {
+        return formatujSpice(vyhodnot(vyraz, p));
+      } catch {
+        return cele;
+      }
+    });
+  return { ...vnitrek, soucastky: vnitrek.soucastky.map((x) => (Object.values(x.hodnoty).some((h) => typeof h === 'string' && h.includes('{')) ? { ...x, hodnoty: Object.fromEntries(Object.entries(x.hodnoty).map(([k, h]) => [k, typeof h === 'string' ? dosad(h) : h])) } : x)) };
 }
 
 /** Kontrola výrazu: jen známé proměnné a funkce. */

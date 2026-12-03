@@ -188,6 +188,8 @@ function generujUroven(
       if (vnitrek.lokalni && porty.has(vnitrek.lokalni)) uzly['0'] = porty.get(vnitrek.lokalni)!;
       const proudy: Record<string, string> = {};
       for (const [ref, v] of Object.entries(vnitrniMapa.proudy)) proudy[ref] = vektorVPodobvodu(v, pre);
+      // spojky zemních portů (V_zem_GND_2 GND_2 GND 0): jejich proud je proud dalších zemních portů
+      for (const id of vnitrek.zemniPorty.slice(1)) proudy[`__zem_${id}`] = `i(v.${pre}.v_zem_${jmenoUzlu(id, true).toLowerCase()})`;
       mapaBloku[b.ref] = { instance: pre, subckt, uzly, proudy, varianta: varianta === ID_IDEALNI ? undefined : varianta };
     }
   }

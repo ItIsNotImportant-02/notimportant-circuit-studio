@@ -74,6 +74,25 @@ test('karta bloku: ověření vzorec vs. ngspice projde', async ({ page }) => {
   await expect(page.getByTestId('vzorec-vs-ngspice')).not.toContainText('nesouhlasí');
 });
 
+test('karta bloku: osy charakteristiky s názvy a buzením, správa bloku (chyby 59, 62)', async ({ page }) => {
+  await page.getByTestId('blok-delic-napeti').getByRole('button').first().click();
+  await expect(page.getByTestId('karta-nazev')).toContainText('Dělič');
+  // podtitulek s podmínkou buzení, odečet bez kurzoru nahrazen nápovědou
+  await expect(page.getByTestId('podminka-charakteristiky')).toContainText(/U_|naprázdno/);
+  await expect(page.locator('.graf-napoveda[data-bez-kurzoru]')).toHaveCount(1);
+  const popisky = await page.locator('.graf-napoveda .u-axis').allInnerTexts();
+  expect(popisky.join(' ')).not.toContain('∞');
+  // duplikovat → nová karta, smazat kopii → zpět domů a v seznamu není
+  await page.getByTestId('duplikuj-blok').click();
+  await page.getByTestId('sprava-bloku-text').fill('delic-e2e');
+  await page.getByTestId('sprava-bloku-text').press('Enter');
+  await expect(page.getByTestId('karta-nazev')).toContainText('(kopie)');
+  page.once('dialog', (d) => d.accept());
+  await page.getByTestId('smaz-blok').click();
+  await expect(page.getByTestId('blok-delic-e2e')).toHaveCount(0);
+  await expect(page.getByTestId('blok-delic-napeti')).toBeVisible();
+});
+
 test('editor bloku: Claudův návrh lze přijmout', async ({ page }) => {
   await page.getByTestId('blok-delic-se-sledovacem').getByRole('button', { name: /Upravit|Editor/ }).click();
   await expect(page.getByTestId('navrh').first()).toBeVisible();

@@ -12,6 +12,7 @@ import { proudyVodicu } from '../proudy';
 import { VYCHOZI_ZOBRAZENI_SOUCASTKY, VYCHOZI_ZOBRAZENI_SYMBOLU, type Blok, type Bod, type InstanceBloku, type Obvod, type Otoceni, type Soucastka, type Vodic, type ZobrazeniSoucastky } from '../../jadro/model';
 import { Dialog } from './Dialog';
 import { KresbaSymbolu } from './KresbaSymbolu';
+import { dosadParametry } from '../../jadro/bloky';
 import { vyhodnotVeliciny, vstupInstance, sipkyNaZnacce, formatujVelicinu } from '../../jadro/veliciny';
 import { ID_IDEALNI, blokVarianty, vyberVariantu, variantyBloku, stitekVarianty } from '../../jadro/varianty';
 import { jmenaUzlu, zobrazUzel } from '../../jadro/uzly';
@@ -425,14 +426,14 @@ function SymbolBloku({ b, def: defZaklad, vybran, rozbaleny, napeti, vmax, vnitr
       : undefined;
   if (naMiste) {
     // blok z ohraničení: vnitřek ve stejných souřadnicích jako značka (střed = 0,0), měřítko 1:1
-    const a = aktualizujPiny(def.vnitrek, defBloku);
+    const a = aktualizujPiny(dosadParametry(def.vnitrek, def, b.parametry), defBloku);
     vnitrek = (
       <g data-testid={`vnitrek-${b.ref}`}>
         <Schema obvod={a} site={a.site} elektrika={elVnitrku} defBloku={defBloku} animace={animVnitrku} vnoreny ramecek={def.symbol} navestiPortu="skryt" pinyNavic={pinyPortu(a)} />
       </g>
     );
   } else if (rozbaleny) {
-    const v = def.vnitrek;
+    const v = dosadParametry(def.vnitrek, def, b.parametry);
     const vse: Bod[] = [...v.soucastky.flatMap((s) => polohyPinuSoucastky(s)), ...(v.kresba?.vodice ?? []).flatMap((x) => x.body)];
     if (vse.length) {
       const x1 = Math.min(...vse.map((p) => p.x)) - 2;
@@ -476,16 +477,22 @@ function SymbolBloku({ b, def: defZaklad, vybran, rozbaleny, napeti, vmax, vnitr
         </text>}
         {vnitrek}
         {!rozbaleny &&
-          parametry.map((p, i) => (
-            <text key={p.id} x={0} textAnchor="middle" y={h / 2 - 8 - (parametry.length - 1 - i) * 13 - (sym.porty.some((q) => q.strana === 'dole') ? 10 : 0)} className="m" fontFamily="var(--font-mono)" fontSize={10.5}>
-              {p.id} {b.parametry[p.id] ?? p.vychozi}
+          rozmistiParametry(parametry.map((p) => `${p.id} ${b.parametry[p.id] ?? p.vychozi}`), sym, w, h, !naMiste && zob.porty, hlavicka).map((r) => (
+            <text key={r.text} x={0} textAnchor="middle" y={r.y} className="m" fontFamily="var(--font-mono)" fontSize={10.5}>
+              {r.text}
             </text>
           ))}
-        {!naMiste && (rozbaleny || zob.porty) && sym.porty.map(({ port, bod, strana }) => (
-          <text key={port.id} x={strana === 'vlevo' ? -w / 2 + 4 : strana === 'vpravo' ? w / 2 - 4 : bod.x * G} y={strana === 'nahore' ? -h / 2 + 30 : strana === 'dole' ? h / 2 - 4 : bod.y * G + 3.5} textAnchor={strana === 'vlevo' ? 'start' : strana === 'vpravo' ? 'end' : 'middle'} className="m" fontFamily="var(--font-mono)" fontSize={9.5}>
-            {!rozbaleny || strana === 'vlevo' || strana === 'vpravo' ? port.id : ''}
-          </text>
-        ))}
+        {!naMiste && (rozbaleny || zob.porty) && sym.porty.map(({ port, bod, strana }) => {
+          // popisek nahoře/dole: celý uvnitř krabičky (chyba 63: „GND_2“ oříznutý u okraje)
+          const tw = port.id.length * 5.8;
+          const x = strana === 'vlevo' ? -w / 2 + 4 : strana === 'vpravo' ? w / 2 - 4 : Math.max(-w / 2 + 4 + tw / 2, Math.min(w / 2 - 4 - tw / 2, bod.x * G));
+          return (
+            <text key={port.id} x={x} y={strana === 'nahore' ? -h / 2 + 30 : strana === 'dole' ? h / 2 - 4 : bod.y * G + 3.5} textAnchor={strana === 'vlevo' ? 'start' : strana === 'vpravo' ? 'end' : 'middle'} className="m" fontFamily="var(--font-mono)" fontSize={9.5}>
+              <title>{port.popis ? `${port.id}: ${port.popis}` : port.id}</title>
+              {!rozbaleny || strana === 'vlevo' || strana === 'vpravo' ? port.id : ''}
+            </text>
+          );
+        })}
         {popisVarianty && (
           <g data-testid={`varianta-${b.ref}`}>
             <title>{`Varianta: ${popisVarianty.nazev}${b.varianta && b.varianta !== 'auto' ? ' (pevná)' : ' (podle přepínače modelů)'}`}</title>
@@ -508,6 +515,35 @@ function SymbolBloku({ b, def: defZaklad, vybran, rozbaleny, napeti, vmax, vnitr
       })}
     </g>
   );
+}
+
+/**
+ * Řádky parametrů na značce bloku tak, aby se nepřekrývaly s popisky vývodů (chyba 63):
+ * zespodu nahoru, řádek, který by kolidoval s popiskem portu, se posune výš; co se nevejde, vynechá.
+ */
+function rozmistiParametry(texty: string[], sym: ReturnType<typeof symbolBloku>, w: number, h: number, sPopiskyPortu: boolean, hlavicka: boolean): Array<{ text: string; y: number }> {
+  const SIRKA = 6.3;
+  const prekazky: Array<{ x1: number; x2: number; y: number }> = [];
+  if (sPopiskyPortu) {
+    for (const { port, bod, strana } of sym.porty) {
+      const tw = port.id.length * 5.8;
+      if (strana === 'vlevo') prekazky.push({ x1: -w / 2 + 2, x2: -w / 2 + 6 + tw, y: bod.y * G });
+      else if (strana === 'vpravo') prekazky.push({ x1: w / 2 - 6 - tw, x2: w / 2 - 2, y: bod.y * G });
+      else if (strana === 'dole') prekazky.push({ x1: bod.x * G - tw / 2 - 2, x2: bod.x * G + tw / 2 + 2, y: h / 2 - 7 });
+      else prekazky.push({ x1: bod.x * G - tw / 2 - 2, x2: bod.x * G + tw / 2 + 2, y: -h / 2 + 27 });
+    }
+  }
+  const horni = -h / 2 + (hlavicka ? 30 : 12) + (sym.porty.some((q) => q.strana === 'nahore') ? 12 : 0);
+  const out: Array<{ text: string; y: number }> = [];
+  let y = h / 2 - 8;
+  for (const t of [...texty].reverse()) {
+    const pul = (t.length * SIRKA) / 2;
+    while (y >= horni && prekazky.some((p) => Math.abs(p.y - (y - 3.5)) < 10 && p.x2 > -pul && p.x1 < pul)) y -= 4;
+    if (y < horni) break;
+    out.unshift({ text: t, y });
+    y -= 13;
+  }
+  return out;
 }
 
 /** Živé veličiny bloku a šipky napětí mezi vývody na značce (bod 56). */
