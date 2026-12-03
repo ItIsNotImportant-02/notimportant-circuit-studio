@@ -1,0 +1,80 @@
+{
+  "cas": "2026-12-01T23:11:40.296Z",
+  "vysledky": [
+    {
+      "test": "t-prenos",
+      "vzorec": "prenos",
+      "sada": {},
+      "ok": true,
+      "ocekavano": 0.5,
+      "zmereno": 0.4999999975,
+      "odchylka": 2.4999999848063226e-9
+    },
+    {
+      "test": "t-prenos",
+      "vzorec": "prenos",
+      "sada": {
+        "R1": "1k",
+        "R2": "9k"
+      },
+      "ok": true,
+      "ocekavano": 0.9,
+      "zmereno": 0.8999999991900001,
+      "odchylka": 8.09999955997398e-10
+    },
+    {
+      "test": "t-prenos",
+      "vzorec": "prenos",
+      "sada": {
+        "R1": "4k7",
+        "R2": "1Meg"
+      },
+      "ok": true,
+      "ocekavano": 0.9953219866626853,
+      "zmereno": 0.995321982006556,
+      "odchylka": 4.656129370950168e-9
+    },
+    {
+      "test": "t-rvyst",
+      "vzorec": "rvyst",
+      "sada": {},
+      "ok": true,
+      "ocekavano": 5000,
+      "zmereno": 4999.999975,
+      "odchylka": 0.00002500000027794158
+    },
+    {
+      "test": "t-rvyst",
+      "vzorec": "rvyst",
+      "sada": {
+        "R1": "1k",
+        "R2": "9k"
+      },
+      "ok": true,
+      "ocekavano": 900,
+      "zmereno": 899.99999919,
+      "odchylka": 8.099999604382901e-7
+    },
+    {
+      "test": "t-rvst",
+      "vzorec": "rvst",
+      "sada": {},
+      "ok": true,
+      "ocekavano": 20000,
+      "zmereno": 19999.9999,
+      "odchylka": 0.00010000000111176632
+    },
+    {
+      "test": "t-rvst",
+      "vzorec": "rvst",
+      "sada": {
+        "R1": "100",
+        "R2": "2k2"
+      },
+      "ok": true,
+      "ocekavano": 2300,
+      "zmereno": 2299.9999951600007,
+      "odchylka": 0.000004839999292016728
+    }
+  ]
+}

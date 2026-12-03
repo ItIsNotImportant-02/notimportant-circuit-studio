@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "vzorec": {
+        "type": "string"
+      },
+      "mereni": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "typ": {
+                "type": "string",
+                "const": "prenos_dc"
+              },
+              "vstup": {
+                "type": "string"
+              },
+              "vystup": {
+                "type": "string"
+              },
+              "zem": {
+                "type": "string"
+              },
+              "zatez": {
+                "type": "string",
+                "description": "hodnota se SI předponou, např. 4k7, 100n, 10Meg"
+              }
+            },
+            "required": [
+              "typ",
+              "vstup",
+              "vystup",
+              "zem"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "typ": {
+                "type": "string",
+                "const": "r_vystup"
+              },
+              "vstup": {
+                "type": "string"
+              },
+              "vystup": {
+                "type": "string"
+              },
+              "zem": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "typ",
+              "vstup",
+              "vystup",
+              "zem"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "typ": {
+                "type": "string",
+                "const": "r_vstup"
+              },
+              "vstup": {
+                "type": "string"
+              },
+              "vystup": {
+                "type": "string"
+              },
+              "zem": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "typ",
+              "vstup",
+              "vystup",
+              "zem"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "typ": {
+                "type": "string",
+                "const": "prenos_ac"
+              },
+              "vstup": {
+                "type": "string"
+              },
+              "vystup": {
+                "type": "string"
+              },
+              "zem": {
+                "type": "string"
+              },
+              "frekvence": {
+                "type": "string",
+                "description": "hodnota se SI předponou, např. 4k7, 100n, 10Meg"
+              },
+              "db": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "typ",
+              "vstup",
+              "vystup",
+              "zem",
+              "frekvence"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "typ": {
+                "type": "string",
+                "const": "faze_ac"
+              },
+              "vstup": {
+                "type": "string"
+              },
+              "vystup": {
+                "type": "string"
+              },
+              "zem": {
+                "type": "string"
+              },
+              "frekvence": {
+                "type": "string",
+                "description": "hodnota se SI předponou, např. 4k7, 100n, 10Meg"
+              }
+            },
+            "required": [
+              "typ",
+              "vstup",
+              "vystup",
+              "zem",
+              "frekvence"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "typ": {
+                "type": "string",
+                "const": "f_3db"
+              },
+              "vstup": {
+                "type": "string"
+              },
+              "vystup": {
+                "type": "string"
+              },
+              "zem": {
+                "type": "string"
+              },
+              "od": {
+                "type": "string",
+                "description": "hodnota se SI předponou, např. 4k7, 100n, 10Meg"
+              },
+              "do": {
+                "type": "string",
+                "description": "hodnota se SI předponou, např. 4k7, 100n, 10Meg"
+              }
+            },
+            "required": [
+              "typ",
+              "vstup",
+              "vystup",
+              "zem"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "typ": {
+                "type": "string",
+                "const": "napeti_op"
+              },
+              "buzeni": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "description": "hodnota se SI předponou, např. 4k7, 100n, 10Meg"
+                }
+              },
+              "zem": {
+                "type": "string"
+              },
+              "uzel": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "typ",
+              "buzeni",
+              "zem",
+              "uzel"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "sady": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "description": "hodnota se SI předponou, např. 4k7, 100n, 10Meg"
+          }
+        }
+      },
+      "tolerance": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "toleranceAbs": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "required": [
+      "id",
+      "vzorec",
+      "mereni",
+      "sady"
+    ],
+    "additionalProperties": false
+  }
+}

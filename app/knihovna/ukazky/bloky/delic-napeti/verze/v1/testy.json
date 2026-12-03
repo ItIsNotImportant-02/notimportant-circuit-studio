@@ -1,0 +1,57 @@
+[
+  {
+    "id": "t-prenos",
+    "vzorec": "prenos",
+    "mereni": {
+      "typ": "prenos_dc",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND"
+    },
+    "sady": [
+      {},
+      {
+        "R1": "1k",
+        "R2": "9k"
+      },
+      {
+        "R1": "4k7",
+        "R2": "1Meg"
+      }
+    ]
+  },
+  {
+    "id": "t-rvyst",
+    "vzorec": "rvyst",
+    "mereni": {
+      "typ": "r_vystup",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND"
+    },
+    "sady": [
+      {},
+      {
+        "R1": "1k",
+        "R2": "9k"
+      }
+    ]
+  },
+  {
+    "id": "t-rvst",
+    "vzorec": "rvst",
+    "mereni": {
+      "typ": "r_vstup",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND"
+    },
+    "sady": [
+      {},
+      {
+        "R1": "100",
+        "R2": "2k2"
+      }
+    ]
+  }
+]

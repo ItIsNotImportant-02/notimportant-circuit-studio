@@ -1,0 +1,49 @@
+{
+  "schema": "nics-navrhy/1",
+  "pozadavky": [
+    {
+      "id": "pmx5b9zzz",
+      "text": "Doplň výstupní odpor a poznámky, kdy blok použít.",
+      "akce": "doplnit",
+      "autor": "Jakub",
+      "vytvoreno": "2026-12-01T23:11:40.415Z",
+      "stav": "otevreny"
+    }
+  ],
+  "navrhy": [
+    {
+      "id": "nmx5b9zzr41e",
+      "cesta": "/blok/vzorce/-",
+      "operace": "pridat",
+      "hodnota": {
+        "id": "rvyst",
+        "nazev": "Výstupní odpor",
+        "latex": "R_{výst} \\approx \\frac{R_{out}}{1 + A} \\approx 0",
+        "vyraz": "0",
+        "jednotka": "Ω"
+      },
+      "autor": "Claude",
+      "zduvodneni": "Sledovač má díky zpětné vazbě téměř nulový výstupní odpor – to je důvod, proč se dělič nezatěžuje.",
+      "overeni": {
+        "stav": "ok",
+        "detail": "ngspice .tf: R_výst = 1,0 · 10⁻⁵ Ω s ideálním OZ (A = 10⁹)"
+      },
+      "vytvoreno": "2026-12-01T23:11:40.407Z",
+      "stav": "cekajici"
+    },
+    {
+      "id": "nmx5b9zzw6b",
+      "cesta": "/poznamky",
+      "operace": "nahradit",
+      "hodnota": "# Dělič se sledovačem\n\n**Kdy použít:** když dělič musí napájet zátěž s malým odporem (vstup ADC se vzorkovacím kondenzátorem, další dělič).\n\n**Pozor:** reálný OZ potřebuje napájení a jeho výstup nedojde až k napájecím napětím (kromě rail-to-rail typů).\n",
+      "autor": "Claude",
+      "zduvodneni": "Doplnění poznámek – blok je zatím bez nich (úplnost 6/8).",
+      "overeni": {
+        "stav": "neovereno",
+        "detail": "text, nelze ověřit simulací"
+      },
+      "vytvoreno": "2026-12-01T23:11:40.412Z",
+      "stav": "cekajici"
+    }
+  ]
+}

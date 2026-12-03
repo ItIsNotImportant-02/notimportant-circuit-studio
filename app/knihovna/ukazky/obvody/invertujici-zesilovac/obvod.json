@@ -1,0 +1,439 @@
+{
+  "schema": "nics-obvod/1",
+  "id": "invertujici-zesilovac",
+  "nazev": "Invertující zesilovač s LM358",
+  "popis": "Porovnej ideální a reálný OZ: zesílení −10, šířka pásma ≈ GBW / 11.",
+  "predmet": "EP",
+  "soucastky": [
+    {
+      "ref": "V1",
+      "typ": "zdroj_napeti",
+      "hodnoty": {
+        "dc": "0",
+        "prubeh": "sin",
+        "ac": "1",
+        "acFaze": "0",
+        "offset": "0",
+        "amplituda": "0.1",
+        "frekvence": "1k",
+        "zpozdeni": "0",
+        "faze": "0",
+        "v1": "0",
+        "v2": "5",
+        "nabeh": "1n",
+        "sestup": "1n",
+        "sirka": "0.5m",
+        "perioda": "1m",
+        "pwl": "0 0 1m 1",
+        "ri": "0"
+      },
+      "piny": [
+        "IN",
+        "0"
+      ],
+      "umisteni": {
+        "x": -6,
+        "y": 8,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "R1",
+      "typ": "rezistor",
+      "hodnoty": {
+        "hodnota": "1k",
+        "tolerance": "1",
+        "tk": "100",
+        "pmax": "0.25",
+        "lpar": "0",
+        "cpar": "0"
+      },
+      "piny": [
+        "IN",
+        "N_R1_2"
+      ],
+      "umisteni": {
+        "x": 2,
+        "y": 0,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "R2",
+      "typ": "rezistor",
+      "hodnoty": {
+        "hodnota": "10k",
+        "tolerance": "1",
+        "tk": "100",
+        "pmax": "0.25",
+        "lpar": "0",
+        "cpar": "0"
+      },
+      "piny": [
+        "N_R1_2",
+        "OUT"
+      ],
+      "umisteni": {
+        "x": 12,
+        "y": -6,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "U1",
+      "typ": "oz",
+      "hodnoty": {
+        "a": "1G",
+        "a0": "100k",
+        "gbw": "1Meg",
+        "sr": "0.5Meg",
+        "rin": "2Meg",
+        "rout": "75",
+        "vos": "1m",
+        "rezervaH": "1.5",
+        "rezervaL": "1.5",
+        "iq": "1m",
+        "iomax": "20m"
+      },
+      "piny": [
+        "0",
+        "N_R1_2",
+        "OUT",
+        "VP",
+        "VN"
+      ],
+      "umisteni": {
+        "x": 12,
+        "y": 2,
+        "rot": 0
+      },
+      "dil": "lm358"
+    },
+    {
+      "ref": "VCC",
+      "typ": "zdroj_napeti",
+      "hodnoty": {
+        "dc": "15",
+        "prubeh": "dc",
+        "ac": "0",
+        "acFaze": "0",
+        "offset": "0",
+        "amplituda": "1",
+        "frekvence": "1k",
+        "zpozdeni": "0",
+        "faze": "0",
+        "v1": "0",
+        "v2": "5",
+        "nabeh": "1n",
+        "sestup": "1n",
+        "sirka": "0.5m",
+        "perioda": "1m",
+        "pwl": "0 0 1m 1",
+        "ri": "0"
+      },
+      "piny": [
+        "VP",
+        "0"
+      ],
+      "umisteni": {
+        "x": 24,
+        "y": 6,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "VEE",
+      "typ": "zdroj_napeti",
+      "hodnoty": {
+        "dc": "15",
+        "prubeh": "dc",
+        "ac": "0",
+        "acFaze": "0",
+        "offset": "0",
+        "amplituda": "1",
+        "frekvence": "1k",
+        "zpozdeni": "0",
+        "faze": "0",
+        "v1": "0",
+        "v2": "5",
+        "nabeh": "1n",
+        "sestup": "1n",
+        "sirka": "0.5m",
+        "perioda": "1m",
+        "pwl": "0 0 1m 1",
+        "ri": "0"
+      },
+      "piny": [
+        "0",
+        "VN"
+      ],
+      "umisteni": {
+        "x": 30,
+        "y": 6,
+        "rot": 180
+      }
+    },
+    {
+      "ref": "RL",
+      "typ": "rezistor",
+      "hodnoty": {
+        "hodnota": "10k",
+        "tolerance": "1",
+        "tk": "100",
+        "pmax": "0.25",
+        "lpar": "0",
+        "cpar": "0"
+      },
+      "piny": [
+        "OUT",
+        "0"
+      ],
+      "umisteni": {
+        "x": 20,
+        "y": 8,
+        "rot": 90
+      }
+    },
+    {
+      "ref": "GND1",
+      "typ": "zem",
+      "hodnoty": {},
+      "piny": [
+        "0"
+      ],
+      "umisteni": {
+        "x": 8,
+        "y": 14,
+        "rot": 0
+      }
+    }
+  ],
+  "bloky": [],
+  "kresba": {
+    "vodice": [
+      {
+        "id": "w1",
+        "body": [
+          {
+            "x": -6,
+            "y": 5
+          },
+          {
+            "x": -6,
+            "y": 0
+          },
+          {
+            "x": -1,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "id": "w2",
+        "body": [
+          {
+            "x": 5,
+            "y": 0
+          },
+          {
+            "x": 8,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "id": "w3",
+        "body": [
+          {
+            "x": 8,
+            "y": 0
+          },
+          {
+            "x": 8,
+            "y": -6
+          },
+          {
+            "x": 9,
+            "y": -6
+          }
+        ]
+      },
+      {
+        "id": "w4",
+        "body": [
+          {
+            "x": 15,
+            "y": -6
+          },
+          {
+            "x": 16,
+            "y": -6
+          },
+          {
+            "x": 16,
+            "y": 2
+          }
+        ]
+      },
+      {
+        "id": "w5",
+        "body": [
+          {
+            "x": 16,
+            "y": 2
+          },
+          {
+            "x": 20,
+            "y": 2
+          },
+          {
+            "x": 20,
+            "y": 5
+          }
+        ]
+      },
+      {
+        "id": "w6",
+        "body": [
+          {
+            "x": 8,
+            "y": 4
+          },
+          {
+            "x": 6,
+            "y": 4
+          },
+          {
+            "x": 6,
+            "y": 14
+          }
+        ]
+      },
+      {
+        "id": "w7",
+        "body": [
+          {
+            "x": -6,
+            "y": 11
+          },
+          {
+            "x": -6,
+            "y": 14
+          },
+          {
+            "x": 30,
+            "y": 14
+          }
+        ]
+      },
+      {
+        "id": "w8",
+        "body": [
+          {
+            "x": 20,
+            "y": 11
+          },
+          {
+            "x": 20,
+            "y": 14
+          }
+        ]
+      },
+      {
+        "id": "w9",
+        "body": [
+          {
+            "x": 24,
+            "y": 9
+          },
+          {
+            "x": 24,
+            "y": 14
+          }
+        ]
+      },
+      {
+        "id": "w14",
+        "body": [
+          {
+            "x": 30,
+            "y": 9
+          },
+          {
+            "x": 30,
+            "y": 14
+          }
+        ]
+      }
+    ],
+    "navesti": [
+      {
+        "id": "n10",
+        "nazev": "VP",
+        "bod": {
+          "x": 24,
+          "y": 3
+        }
+      },
+      {
+        "id": "n11",
+        "nazev": "VP",
+        "bod": {
+          "x": 12,
+          "y": -1
+        }
+      },
+      {
+        "id": "n12",
+        "nazev": "VN",
+        "bod": {
+          "x": 30,
+          "y": 3
+        }
+      },
+      {
+        "id": "n13",
+        "nazev": "VN",
+        "bod": {
+          "x": 12,
+          "y": 5
+        }
+      },
+      {
+        "id": "n15",
+        "nazev": "IN",
+        "bod": {
+          "x": -6,
+          "y": 0
+        }
+      },
+      {
+        "id": "n16",
+        "nazev": "OUT",
+        "bod": {
+          "x": 20,
+          "y": 2
+        }
+      }
+    ]
+  },
+  "analyzy": [
+    {
+      "typ": "ac",
+      "rozmitani": "dec",
+      "bodu": 50,
+      "od": "10",
+      "do": "10Meg"
+    },
+    {
+      "typ": "tran",
+      "krok": "2u",
+      "konec": "3m"
+    }
+  ],
+  "simulace": {
+    "uroven": "idealni"
+  },
+  "pristroje": [],
+  "upraveno": "2026-12-01T23:11:40.461Z"
+}

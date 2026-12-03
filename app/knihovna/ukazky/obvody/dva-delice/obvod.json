@@ -1,0 +1,244 @@
+{
+  "schema": "nics-obvod/1",
+  "id": "dva-delice",
+  "nazev": "Dva děliče za sebou",
+  "popis": "Ukázka vzájemného zatěžování bloků: D1 je zatížen blokem D2.",
+  "predmet": "EMB",
+  "soucastky": [
+    {
+      "ref": "V1",
+      "typ": "zdroj_napeti",
+      "hodnoty": {
+        "dc": "10",
+        "prubeh": "dc",
+        "ac": "0",
+        "acFaze": "0",
+        "offset": "0",
+        "amplituda": "1",
+        "frekvence": "1k",
+        "zpozdeni": "0",
+        "faze": "0",
+        "v1": "0",
+        "v2": "5",
+        "nabeh": "1n",
+        "sestup": "1n",
+        "sirka": "0.5m",
+        "perioda": "1m",
+        "pwl": "0 0 1m 1",
+        "ri": "0"
+      },
+      "piny": [
+        "IN",
+        "0"
+      ],
+      "umisteni": {
+        "x": 0,
+        "y": 8,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "VM1",
+      "typ": "voltmetr",
+      "hodnoty": {
+        "rvst": "10Meg",
+        "rezim": "DC"
+      },
+      "piny": [
+        "OUT",
+        "0"
+      ],
+      "umisteni": {
+        "x": 56,
+        "y": 8,
+        "rot": 0
+      }
+    },
+    {
+      "ref": "GND1",
+      "typ": "zem",
+      "hodnoty": {},
+      "piny": [
+        "0"
+      ],
+      "umisteni": {
+        "x": 28,
+        "y": 16,
+        "rot": 0
+      }
+    }
+  ],
+  "bloky": [
+    {
+      "ref": "D1",
+      "blok": {
+        "id": "delic-napeti",
+        "verze": 1
+      },
+      "parametry": {
+        "R1": "10k",
+        "R2": "10k"
+      },
+      "piny": [
+        "IN",
+        "A",
+        "0"
+      ],
+      "umisteni": {
+        "x": 16,
+        "y": 0
+      }
+    },
+    {
+      "ref": "D2",
+      "blok": {
+        "id": "delic-napeti",
+        "verze": 1
+      },
+      "parametry": {},
+      "piny": [
+        "A",
+        "OUT",
+        "0"
+      ],
+      "umisteni": {
+        "x": 40,
+        "y": 0
+      }
+    }
+  ],
+  "kresba": {
+    "vodice": [
+      {
+        "id": "w1",
+        "body": [
+          {
+            "x": 0,
+            "y": 5
+          },
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 7,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "id": "w2",
+        "body": [
+          {
+            "x": 25,
+            "y": 0
+          },
+          {
+            "x": 31,
+            "y": 0
+          }
+        ]
+      },
+      {
+        "id": "w3",
+        "body": [
+          {
+            "x": 49,
+            "y": 0
+          },
+          {
+            "x": 56,
+            "y": 0
+          },
+          {
+            "x": 56,
+            "y": 5
+          }
+        ]
+      },
+      {
+        "id": "w4",
+        "body": [
+          {
+            "x": 0,
+            "y": 11
+          },
+          {
+            "x": 0,
+            "y": 16
+          },
+          {
+            "x": 56,
+            "y": 16
+          },
+          {
+            "x": 56,
+            "y": 11
+          }
+        ]
+      },
+      {
+        "id": "w5",
+        "body": [
+          {
+            "x": 16,
+            "y": 6
+          },
+          {
+            "x": 16,
+            "y": 16
+          }
+        ]
+      },
+      {
+        "id": "w6",
+        "body": [
+          {
+            "x": 40,
+            "y": 6
+          },
+          {
+            "x": 40,
+            "y": 16
+          }
+        ]
+      }
+    ],
+    "navesti": [
+      {
+        "id": "n7",
+        "nazev": "IN",
+        "bod": {
+          "x": 2,
+          "y": 0
+        }
+      },
+      {
+        "id": "n8",
+        "nazev": "A",
+        "bod": {
+          "x": 28,
+          "y": 0
+        }
+      },
+      {
+        "id": "n9",
+        "nazev": "OUT",
+        "bod": {
+          "x": 52,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "analyzy": [
+    {
+      "typ": "op"
+    }
+  ],
+  "simulace": {
+    "uroven": "idealni"
+  },
+  "pristroje": [],
+  "upraveno": "2026-12-01T23:11:40.419Z"
+}

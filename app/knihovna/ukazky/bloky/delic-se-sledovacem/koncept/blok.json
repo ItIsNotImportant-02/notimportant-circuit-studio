@@ -1,0 +1,250 @@
+{
+  "schema": "nics-blok/1",
+  "id": "delic-se-sledovacem",
+  "nazev": "Dělič se sledovačem",
+  "popis": "Dělič napětí oddělený sledovačem s OZ – výstup se nezatěžuje.",
+  "predmet": "EMB",
+  "kapitola": "Měření napětí",
+  "autor": "Jakub",
+  "verze": "koncept",
+  "porty": [
+    {
+      "id": "IN",
+      "smer": "vstup",
+      "typ": "analog"
+    },
+    {
+      "id": "OUT",
+      "smer": "vystup",
+      "typ": "analog"
+    },
+    {
+      "id": "GND",
+      "smer": "zem",
+      "typ": "analog"
+    }
+  ],
+  "parametry": [
+    {
+      "id": "R1",
+      "jednotka": "Ω",
+      "vychozi": "10k"
+    },
+    {
+      "id": "R2",
+      "jednotka": "Ω",
+      "vychozi": "10k"
+    }
+  ],
+  "vnitrek": {
+    "soucastky": [
+      {
+        "ref": "P_IN",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "IN",
+          "smer": "vstup"
+        },
+        "piny": [
+          "IN"
+        ],
+        "umisteni": {
+          "x": 0,
+          "y": 0,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "U1",
+        "typ": "oz",
+        "hodnoty": {
+          "a": "1G",
+          "a0": "100k",
+          "gbw": "1Meg",
+          "sr": "0.5Meg",
+          "rin": "2Meg",
+          "rout": "75",
+          "vos": "1m",
+          "rezervaH": "1.5",
+          "rezervaL": "1.5",
+          "iq": "1m",
+          "iomax": "20m"
+        },
+        "piny": [
+          "DELIC",
+          "OUT",
+          "OUT",
+          "",
+          ""
+        ],
+        "umisteni": {
+          "x": 22,
+          "y": 4,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "P_OUT",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "OUT",
+          "smer": "vystup"
+        },
+        "piny": [
+          "OUT"
+        ],
+        "umisteni": {
+          "x": 30,
+          "y": 4,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "P_GND",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "GND",
+          "smer": "zem"
+        },
+        "piny": [
+          "GND"
+        ],
+        "umisteni": {
+          "x": 8,
+          "y": 8,
+          "rot": 0
+        }
+      }
+    ],
+    "bloky": [
+      {
+        "ref": "D1",
+        "blok": {
+          "id": "delic-napeti",
+          "verze": 1
+        },
+        "parametry": {
+          "R1": "{R1}",
+          "R2": "{R2}"
+        },
+        "piny": [
+          "IN",
+          "DELIC",
+          "GND"
+        ],
+        "umisteni": {
+          "x": 8,
+          "y": 0
+        }
+      }
+    ],
+    "kresba": {
+      "vodice": [
+        {
+          "id": "w1",
+          "body": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": -1,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "body": [
+            {
+              "x": 17,
+              "y": 0
+            },
+            {
+              "x": 16,
+              "y": 0
+            },
+            {
+              "x": 16,
+              "y": 6
+            },
+            {
+              "x": 18,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "body": [
+            {
+              "x": 18,
+              "y": 2
+            },
+            {
+              "x": 18,
+              "y": 2
+            },
+            {
+              "x": 18,
+              "y": -2
+            },
+            {
+              "x": 27,
+              "y": -2
+            },
+            {
+              "x": 27,
+              "y": 4
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "body": [
+            {
+              "x": 26,
+              "y": 4
+            },
+            {
+              "x": 30,
+              "y": 4
+            }
+          ]
+        },
+        {
+          "id": "w5",
+          "body": [
+            {
+              "x": 8,
+              "y": 6
+            },
+            {
+              "x": 8,
+              "y": 8
+            }
+          ]
+        }
+      ],
+      "navesti": [
+        {
+          "id": "n6",
+          "nazev": "DELIC",
+          "bod": {
+            "x": 17,
+            "y": 0
+          }
+        }
+      ]
+    }
+  },
+  "vzorce": [
+    {
+      "id": "prenos",
+      "nazev": "Přenos",
+      "latex": "\\frac{U_2}{U_1} = \\frac{R_2}{R_1 + R_2}",
+      "vyraz": "R2 / (R1 + R2)"
+    }
+  ],
+  "charakteristiky": []
+}

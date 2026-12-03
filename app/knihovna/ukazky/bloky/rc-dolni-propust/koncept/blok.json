@@ -1,0 +1,255 @@
+{
+  "schema": "nics-blok/1",
+  "id": "rc-dolni-propust",
+  "nazev": "RC dolní propust",
+  "popis": "Integrační článek – filtr 1. řádu.",
+  "predmet": "EP",
+  "kapitola": "Kmitočtové filtry",
+  "autor": "Jakub",
+  "verze": "koncept",
+  "porty": [
+    {
+      "id": "IN",
+      "smer": "vstup",
+      "typ": "analog"
+    },
+    {
+      "id": "OUT",
+      "smer": "vystup",
+      "typ": "analog"
+    },
+    {
+      "id": "GND",
+      "smer": "zem",
+      "typ": "analog"
+    }
+  ],
+  "parametry": [
+    {
+      "id": "R",
+      "jednotka": "Ω",
+      "vychozi": "1k"
+    },
+    {
+      "id": "C",
+      "jednotka": "F",
+      "vychozi": "100n"
+    },
+    {
+      "id": "tau",
+      "jednotka": "s",
+      "vychozi": "",
+      "vyraz": "R * C",
+      "popis": "časová konstanta"
+    }
+  ],
+  "vnitrek": {
+    "soucastky": [
+      {
+        "ref": "P_IN",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "IN",
+          "smer": "vstup"
+        },
+        "piny": [
+          "IN"
+        ],
+        "umisteni": {
+          "x": 0,
+          "y": 0,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "R1",
+        "typ": "rezistor",
+        "hodnoty": {
+          "hodnota": "{R}",
+          "tolerance": "1",
+          "tk": "100",
+          "pmax": "0.25",
+          "lpar": "0",
+          "cpar": "0"
+        },
+        "piny": [
+          "IN",
+          "OUT"
+        ],
+        "umisteni": {
+          "x": 4,
+          "y": 0,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "C1",
+        "typ": "kondenzator",
+        "hodnoty": {
+          "hodnota": "{C}",
+          "tolerance": "10",
+          "esr": "10m",
+          "rleak": "1G",
+          "umax": "50"
+        },
+        "piny": [
+          "OUT",
+          "GND"
+        ],
+        "umisteni": {
+          "x": 10,
+          "y": 4,
+          "rot": 90
+        }
+      },
+      {
+        "ref": "P_OUT",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "OUT",
+          "smer": "vystup"
+        },
+        "piny": [
+          "OUT"
+        ],
+        "umisteni": {
+          "x": 14,
+          "y": 0,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "P_GND",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "GND",
+          "smer": "zem"
+        },
+        "piny": [
+          "GND"
+        ],
+        "umisteni": {
+          "x": 10,
+          "y": 10,
+          "rot": 0
+        }
+      }
+    ],
+    "bloky": [],
+    "kresba": {
+      "vodice": [
+        {
+          "id": "w1",
+          "body": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "body": [
+            {
+              "x": 7,
+              "y": 0
+            },
+            {
+              "x": 14,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "body": [
+            {
+              "x": 10,
+              "y": 0
+            },
+            {
+              "x": 10,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "body": [
+            {
+              "x": 10,
+              "y": 7
+            },
+            {
+              "x": 10,
+              "y": 10
+            }
+          ]
+        }
+      ],
+      "navesti": []
+    }
+  },
+  "vzorce": [
+    {
+      "id": "fm",
+      "nazev": "Mezní kmitočet",
+      "latex": "f_m = \\frac{1}{2 \\pi R C}",
+      "vyraz": "1 / (2 * pi * R * C)",
+      "jednotka": "Hz"
+    },
+    {
+      "id": "tau",
+      "nazev": "Časová konstanta",
+      "latex": "\\tau = R C",
+      "vyraz": "R * C",
+      "jednotka": "s"
+    },
+    {
+      "id": "prenos_fm",
+      "nazev": "Přenos na mezním kmitočtu",
+      "latex": "|H(f_m)| = \\frac{1}{\\sqrt{2}}",
+      "vyraz": "1 / sqrt(2)"
+    }
+  ],
+  "charakteristiky": [
+    {
+      "id": "bode",
+      "nazev": "Frekvenční charakteristika",
+      "druh": "ac",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND",
+      "od": "10",
+      "do": "1Meg",
+      "bodu": 200
+    },
+    {
+      "id": "odezva",
+      "nazev": "Odezva na skok",
+      "druh": "tran",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND",
+      "od": "0",
+      "do": "1m",
+      "buzeni": "1"
+    }
+  ],
+  "provedeni": {
+    "dily": [
+      {
+        "ref": "R1",
+        "dil": "r-0805-1pct"
+      },
+      {
+        "ref": "C1",
+        "dil": "c-0805-x7r"
+      }
+    ]
+  }
+}

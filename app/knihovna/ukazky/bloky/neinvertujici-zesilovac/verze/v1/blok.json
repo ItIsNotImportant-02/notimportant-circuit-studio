@@ -1,0 +1,323 @@
+{
+  "schema": "nics-blok/1",
+  "id": "neinvertujici-zesilovac",
+  "nazev": "Neinvertující zesilovač",
+  "popis": "Zesilovač s OZ, zesílení 1 + R₂/R₁, velký vstupní odpor.",
+  "predmet": "EP",
+  "kapitola": "Operační zesilovače",
+  "autor": "Jakub",
+  "verze": 1,
+  "porty": [
+    {
+      "id": "IN",
+      "smer": "vstup",
+      "typ": "analog"
+    },
+    {
+      "id": "OUT",
+      "smer": "vystup",
+      "typ": "analog"
+    },
+    {
+      "id": "VCC",
+      "smer": "napajeni",
+      "typ": "analog"
+    },
+    {
+      "id": "VEE",
+      "smer": "napajeni",
+      "typ": "analog"
+    },
+    {
+      "id": "GND",
+      "smer": "zem",
+      "typ": "analog"
+    }
+  ],
+  "parametry": [
+    {
+      "id": "R1",
+      "jednotka": "Ω",
+      "vychozi": "1k"
+    },
+    {
+      "id": "R2",
+      "jednotka": "Ω",
+      "vychozi": "9k"
+    }
+  ],
+  "vnitrek": {
+    "soucastky": [
+      {
+        "ref": "P_IN",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "IN",
+          "smer": "vstup"
+        },
+        "piny": [
+          "IN"
+        ],
+        "umisteni": {
+          "x": 0,
+          "y": 2,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "U1",
+        "typ": "oz",
+        "hodnoty": {
+          "a": "1G",
+          "a0": "100k",
+          "gbw": "1Meg",
+          "sr": "0.5Meg",
+          "rin": "2Meg",
+          "rout": "75",
+          "vos": "1m",
+          "rezervaH": "1.5",
+          "rezervaL": "1.5",
+          "iq": "1m",
+          "iomax": "20m"
+        },
+        "piny": [
+          "IN",
+          "N_R1_2",
+          "OUT",
+          "VCC",
+          "VEE"
+        ],
+        "umisteni": {
+          "x": 8,
+          "y": 0,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "R2",
+        "typ": "rezistor",
+        "hodnoty": {
+          "hodnota": "{R2}",
+          "tolerance": "1",
+          "tk": "100",
+          "pmax": "0.25",
+          "lpar": "0",
+          "cpar": "0"
+        },
+        "piny": [
+          "N_R1_2",
+          "OUT"
+        ],
+        "umisteni": {
+          "x": 8,
+          "y": -7,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "R1",
+        "typ": "rezistor",
+        "hodnoty": {
+          "hodnota": "{R1}",
+          "tolerance": "1",
+          "tk": "100",
+          "pmax": "0.25",
+          "lpar": "0",
+          "cpar": "0"
+        },
+        "piny": [
+          "GND",
+          "N_R1_2"
+        ],
+        "umisteni": {
+          "x": -2,
+          "y": -5,
+          "rot": 90
+        }
+      },
+      {
+        "ref": "P_OUT",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "OUT",
+          "smer": "vystup"
+        },
+        "piny": [
+          "OUT"
+        ],
+        "umisteni": {
+          "x": 16,
+          "y": 0,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "P_VCC",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "VCC",
+          "smer": "napajeni"
+        },
+        "piny": [
+          "VCC"
+        ],
+        "umisteni": {
+          "x": 8,
+          "y": -3,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "P_VEE",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "VEE",
+          "smer": "napajeni"
+        },
+        "piny": [
+          "VEE"
+        ],
+        "umisteni": {
+          "x": 8,
+          "y": 3,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "P_GND",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "GND",
+          "smer": "zem"
+        },
+        "piny": [
+          "GND"
+        ],
+        "umisteni": {
+          "x": -2,
+          "y": -10,
+          "rot": 0
+        }
+      }
+    ],
+    "bloky": [],
+    "kresba": {
+      "vodice": [
+        {
+          "id": "w1",
+          "body": [
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 4,
+              "y": 2
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "body": [
+            {
+              "x": 4,
+              "y": -2
+            },
+            {
+              "x": 3,
+              "y": -2
+            },
+            {
+              "x": 3,
+              "y": -7
+            },
+            {
+              "x": 5,
+              "y": -7
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "body": [
+            {
+              "x": 11,
+              "y": -7
+            },
+            {
+              "x": 12,
+              "y": -7
+            },
+            {
+              "x": 12,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "body": [
+            {
+              "x": 12,
+              "y": 0
+            },
+            {
+              "x": 16,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "w5",
+          "body": [
+            {
+              "x": 3,
+              "y": -2
+            },
+            {
+              "x": -2,
+              "y": -2
+            }
+          ]
+        },
+        {
+          "id": "w6",
+          "body": [
+            {
+              "x": -2,
+              "y": -8
+            },
+            {
+              "x": -2,
+              "y": -10
+            }
+          ]
+        }
+      ],
+      "navesti": []
+    }
+  },
+  "vzorce": [
+    {
+      "id": "zesileni",
+      "nazev": "Napěťové zesílení",
+      "latex": "A_u = 1 + \\frac{R_2}{R_1}",
+      "vyraz": "1 + R2 / R1"
+    }
+  ],
+  "charakteristiky": [
+    {
+      "id": "bode",
+      "nazev": "Frekvenční charakteristika",
+      "druh": "ac",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND",
+      "od": "10",
+      "do": "10Meg",
+      "bodu": 150
+    }
+  ],
+  "zmeny": "První verze s ideálním OZ.",
+  "vydano": "2026-12-01T23:11:40.381Z"
+}

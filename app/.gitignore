@@ -1,0 +1,4 @@
+*.tmp.mjs
+test-results
+playwright-report
+resources/ngspice/win32/

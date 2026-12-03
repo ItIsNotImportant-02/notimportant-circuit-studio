@@ -1,0 +1,256 @@
+{
+  "schema": "nics-blok/1",
+  "id": "delic-napeti",
+  "nazev": "Dělič napětí",
+  "popis": "Odporový dělič – základ měření napětí a převodníků.",
+  "predmet": "EMB",
+  "kapitola": "Měření napětí",
+  "autor": "Jakub",
+  "verze": 1,
+  "porty": [
+    {
+      "id": "IN",
+      "smer": "vstup",
+      "typ": "analog",
+      "popis": "vstupní napětí U₁"
+    },
+    {
+      "id": "OUT",
+      "smer": "vystup",
+      "typ": "analog",
+      "popis": "výstupní napětí U₂"
+    },
+    {
+      "id": "GND",
+      "smer": "zem",
+      "typ": "analog"
+    }
+  ],
+  "parametry": [
+    {
+      "id": "R1",
+      "jednotka": "Ω",
+      "vychozi": "10k",
+      "rozsah": [
+        "1",
+        "10Meg"
+      ],
+      "popis": "horní rezistor"
+    },
+    {
+      "id": "R2",
+      "jednotka": "Ω",
+      "vychozi": "10k",
+      "rozsah": [
+        "1",
+        "10Meg"
+      ],
+      "popis": "dolní rezistor"
+    }
+  ],
+  "vnitrek": {
+    "soucastky": [
+      {
+        "ref": "P_IN",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "IN",
+          "smer": "vstup"
+        },
+        "piny": [
+          "IN"
+        ],
+        "umisteni": {
+          "x": 0,
+          "y": 0,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "R1",
+        "typ": "rezistor",
+        "hodnoty": {
+          "hodnota": "{R1}",
+          "tolerance": "1",
+          "tk": "100",
+          "pmax": "0.25",
+          "lpar": "0",
+          "cpar": "0"
+        },
+        "piny": [
+          "IN",
+          "OUT"
+        ],
+        "umisteni": {
+          "x": 4,
+          "y": 3,
+          "rot": 90
+        }
+      },
+      {
+        "ref": "R2",
+        "typ": "rezistor",
+        "hodnoty": {
+          "hodnota": "{R2}",
+          "tolerance": "1",
+          "tk": "100",
+          "pmax": "0.25",
+          "lpar": "0",
+          "cpar": "0"
+        },
+        "piny": [
+          "OUT",
+          "GND"
+        ],
+        "umisteni": {
+          "x": 4,
+          "y": 11,
+          "rot": 90
+        }
+      },
+      {
+        "ref": "P_OUT",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "OUT",
+          "smer": "vystup"
+        },
+        "piny": [
+          "OUT"
+        ],
+        "umisteni": {
+          "x": 10,
+          "y": 8,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "P_GND",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "GND",
+          "smer": "zem"
+        },
+        "piny": [
+          "GND"
+        ],
+        "umisteni": {
+          "x": 4,
+          "y": 16,
+          "rot": 0
+        }
+      }
+    ],
+    "bloky": [],
+    "kresba": {
+      "vodice": [
+        {
+          "id": "w1",
+          "body": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 4,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "body": [
+            {
+              "x": 4,
+              "y": 6
+            },
+            {
+              "x": 4,
+              "y": 8
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "body": [
+            {
+              "x": 4,
+              "y": 8
+            },
+            {
+              "x": 10,
+              "y": 8
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "body": [
+            {
+              "x": 4,
+              "y": 14
+            },
+            {
+              "x": 4,
+              "y": 16
+            }
+          ]
+        }
+      ],
+      "navesti": []
+    }
+  },
+  "vzorce": [
+    {
+      "id": "prenos",
+      "nazev": "Přenos naprázdno",
+      "latex": "\\frac{U_2}{U_1} = \\frac{R_2}{R_1 + R_2}",
+      "vyraz": "R2 / (R1 + R2)"
+    },
+    {
+      "id": "rvyst",
+      "nazev": "Výstupní odpor",
+      "latex": "R_{výst} = R_1 \\parallel R_2 = \\frac{R_1 R_2}{R_1 + R_2}",
+      "vyraz": "par(R1, R2)",
+      "jednotka": "Ω"
+    },
+    {
+      "id": "rvst",
+      "nazev": "Vstupní odpor naprázdno",
+      "latex": "R_{vst} = R_1 + R_2",
+      "vyraz": "R1 + R2",
+      "jednotka": "Ω"
+    }
+  ],
+  "charakteristiky": [
+    {
+      "id": "zatez",
+      "nazev": "Zatěžovací charakteristika U₂ = f(R_z)",
+      "druh": "dc_zatez",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND",
+      "od": "100",
+      "do": "1Meg",
+      "bodu": 50,
+      "log": true,
+      "buzeni": "10",
+      "osaY": "U₂ [V] při U₁ = 10 V"
+    }
+  ],
+  "provedeni": {
+    "dily": [
+      {
+        "ref": "R1",
+        "dil": "r-0207-1pct"
+      },
+      {
+        "ref": "R2",
+        "dil": "r-0207-1pct"
+      }
+    ],
+    "poznamka": "Pro přesný dělič použij rezistory 0,1 % se stejným TK."
+  },
+  "zmeny": "První verze podle přednášky EMB.",
+  "vydano": "2026-12-01T23:11:40.295Z"
+}
