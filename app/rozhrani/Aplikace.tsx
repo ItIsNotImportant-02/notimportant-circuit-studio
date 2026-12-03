@@ -13,7 +13,7 @@ import { Pristroje } from './komponenty/Pristroje';
 import { PredvolbyObrazovka } from './komponenty/Predvolby';
 import { Dialog } from './komponenty/Dialog';
 import { UpozorneniAktualizace } from './komponenty/Aktualizace';
-import { IndikatorCloudu } from './komponenty/Cloud';
+import { IndikatorCloudu, HlidaniZmen } from './komponenty/Cloud';
 import { SouborDialogy } from './komponenty/SouborDialogy';
 
 export const NAZEV = 'NotImportant Circuit Studio';
@@ -291,6 +291,7 @@ export function Aplikace() {
           {titulekDok}
         </div>
         <ClaudeAktivni />
+        <HlidaniZmen />
         <IndikatorCloudu />
         <UpozorneniAktualizace />
       </div>

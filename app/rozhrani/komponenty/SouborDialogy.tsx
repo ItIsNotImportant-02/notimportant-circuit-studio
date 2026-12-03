@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useStav } from '../stav';
 import { api } from '../api';
 import { Dialog } from './Dialog';
-import { PrihlaseniCloudu } from './Cloud';
+import { PrihlaseniCloudu, SlozkaVCloudu } from './Cloud';
 import { idZNazvu } from '../../jadro/bloky';
 
 export const VYSVETLENI_PROSTORU =
@@ -206,11 +206,19 @@ export function DialogProstoru({ onZavrit }: { onZavrit?: () => void }) {
           {chyba}
         </div>
       )}
-      <h2 style={{ fontSize: 15, margin: '22px 0 4px' }}>Nebo projekty z cloudu</h2>
+      <h2 style={{ fontSize: 15, margin: '22px 0 4px' }}>Nebo projekty na Google Disku</h2>
       <p className="muted" style={{ marginTop: 0, fontSize: 12.5, lineHeight: 1.5 }}>
-        Přihlas se k NICS cloud serveru (tvůj stále zapnutý počítač, Předvolby → Cloud). Projekty a bloky se stáhnou a změny se synchronizují samy, jako ve Fusion 360.
+        Stejné obvody a bloky na každém počítači, synchronizaci dělá Google Disk pro počítače.
       </p>
-      <PrihlaseniCloudu onHotovo={onZavrit} />
+      <SlozkaVCloudu onHotovo={onZavrit} />
+      <details style={{ marginTop: 12 }}>
+        <summary className="muted" style={{ cursor: 'pointer', fontSize: 12 }}>
+          Přihlásit k vlastnímu serveru
+        </summary>
+        <div style={{ marginTop: 8 }}>
+          <PrihlaseniCloudu onHotovo={onZavrit} />
+        </div>
+      </details>
     </>
   );
   if (!onZavrit)

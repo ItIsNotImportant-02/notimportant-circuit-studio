@@ -514,8 +514,11 @@ test('Předvolby: zoom rozhraní, pás nástrojů, rozložení panelů (chyby 38
   await page.getByTestId('pas-skupina-veliciny').getByRole('checkbox').check();
 });
 
+const TMP_E2E = process.env.E2E_TMP ?? `${process.platform === 'win32' ? process.env.TEMP : '/tmp'}/nics-e2e-${process.env.E2E_PORT ?? 5199}`;
+
 test('cloud: server na tomto počítači, přihlášení, synchronizace a odhlášení', async ({ page }) => {
   await page.keyboard.press('Control+Comma');
+  await page.getByText('Pokročilé: vlastní server místo Google Disku').click();
   const srv = page.getByTestId('cloud-server-nastaveni');
   await expect(srv).toBeVisible();
   const port = srv.getByLabel('Port serveru');
@@ -546,6 +549,27 @@ test('cloud: server na tomto počítači, přihlášení, synchronizace a odhlá
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+Comma');
   await page.getByTestId('cloud-odhlasit').click();
-  await expect(page.getByTestId('prihlaseni-cloudu')).toBeVisible();
   await expect(page.getByTestId('cloud-indikator')).toHaveCount(0);
+  await page.getByText('Přihlásit k vlastnímu serveru').click();
+  await expect(page.getByTestId('prihlaseni-cloudu')).toBeVisible();
+  await page.request.post('/api/cloudServerNastav', { data: [{ zapnuto: false }] });
+  // zpět na původní prostor pro další testy
+  await page.request.post('/api/otevriProstor', { data: [`${TMP_E2E}/prostor`] });
+});
+
+test('Google Disk: uložit projekty do složky Disku, změna z jiného počítače se ukáže sama', async ({ page }) => {
+  const fs = await import('node:fs/promises');
+  const tmp = TMP_E2E;
+  await fs.mkdir(`${tmp}/Google Drive`, { recursive: true });
+  await page.keyboard.press('Control+Comma');
+  await page.getByTestId('ulozit-do-cloudu').first().click();
+  await expect(page.getByTestId('obvod-dva-delice')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('cloud-sluzba')).toContainText('Google Disk');
+  // jiný počítač přejmenuje obvod (Google Disk soubor přepíše)
+  const soubor = `${tmp}/Google Drive/NotImportant Circuit Studio/obvody/dva-delice/obvod.json`;
+  await page.waitForTimeout(3000);
+  const o = JSON.parse(await fs.readFile(soubor, 'utf8'));
+  o.nazev = 'Děliče z notebooku';
+  await fs.writeFile(soubor, JSON.stringify(o, null, 2));
+  await expect(page.getByTestId('obvod-dva-delice')).toContainText('Děliče z notebooku', { timeout: 15_000 });
 });

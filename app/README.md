@@ -63,7 +63,15 @@ Claude pak vidí otevřený obvod (i neuložený), kreslí a mění schéma, spo
 
 Instalátor (i přenosná verze) je také ve **Vydáních** (Releases) repozitáře: https://github.com/ItIsNotImportant-02/notimportant-circuit-studio/releases/latest
 
-## Cloud: projekty a bloky odkudkoli (jako Fusion 360)
+## Projekty na Google Disku (doporučeno)
+
+1. Na každý počítač nainstaluj **Google Disk pro počítače** (drive.google.com → Stáhnout) a přihlas se. Objeví se jednotka `G:` se složkou *Můj disk*.
+2. V aplikaci: Předvolby → Cloud → **Uložit projekty na Google Disk**. Současné projekty se zkopírují do `G:\Můj disk\NotImportant Circuit Studio` a otevřou se odtud. Původní složka zůstane jako záloha.
+3. Na druhém počítači stejné tlačítko ukáže **Otevřít projekty z: Google Disk**.
+
+Synchronizaci dělá Google. Aplikace hlídá složku: změny z jiného počítače se samy ukážou v seznamech a otevřený obvod se načte znovu, když v něm nemáš neuložené změny. Když uložíš obvod, který mezitím uložil jiný počítač, jeho verze se schová vedle jako `obvody/<id>/konflikt-….json`. Vpravo nahoře je štítek ☁ Google Disk. Stejně funguje OneDrive nebo Dropbox, případně *Vybrat složku ručně…*.
+
+## Vlastní server místo Google Disku (pokročilé)
 
 Obvody, bloky, díly a modely můžou být na serveru. Každý počítač si je po přihlášení stáhne do místní kopie (`<data aplikace>/cloud/<jméno>@<server>`), pracuje s ní i offline a změny si se serverem vyměňuje sám: po každém uložení a každých 20 s. Server si drží všechny starší verze souborů (`cloud-server/data/<jméno>/historie`). Když se stejný soubor změní na dvou počítačích zároveň, platí verze ze serveru a místní verze se uloží do `.nics-konflikty/`.
 

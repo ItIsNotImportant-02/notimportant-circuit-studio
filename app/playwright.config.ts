@@ -27,6 +27,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 30_000,
-    env: { PORT: String(PORT), NICS_DATA: `${tmp}/data`, NICS_PROSTOR: `${tmp}/prostor` },
+    env: { PORT: String(PORT), NICS_DATA: `${tmp}/data`, NICS_PROSTOR: `${tmp}/prostor`, NICS_CLOUD_SLOZKA: `${tmp}/Google Drive` },
   },
 });

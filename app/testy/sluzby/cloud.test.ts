@@ -96,3 +96,32 @@ describe('NICS cloud: server a synchronizace', () => {
     s2.ukonci();
   });
 });
+
+describe('Google Disk: složka v cloudu', () => {
+  it('uložení starší verze obvodu schová novější z jiného počítače jako konflikt', async () => {
+    const gd = path.join(tmp, 'Google Drive');
+    await fs.mkdir(gd, { recursive: true });
+    process.env.NICS_CLOUD_SLOZKA = gd;
+    const s = new Sluzby({ souborPredvoleb: path.join(tmp, 'gd-data', 'predvolby.json'), ukazky: path.join(__dirname, '..', '..', 'knihovna', 'ukazky'), simulator: { simuluj: async () => { throw new Error('ne'); } } });
+    await s.nactiPredvolby();
+    const sl = await s.cloudoveSlozky();
+    expect(sl[0]).toMatchObject({ sluzba: 'Google Disk', cesta: gd });
+    const r = await s.presunDoCloudu(gd);
+    expect(r.zkopirovano).toBe(true);
+    expect((await s.zmenyProstoru()).sluzba).toBe('Google Disk');
+    const o = await s.nactiObvod('dva-delice');
+    const ulozeny = await s.ulozObvod(o);
+    expect(ulozeny.konflikt).toBeUndefined();
+    // jiný počítač uloží novější verzi, tenhle pak uloží svou starší
+    await new Promise((r) => setTimeout(r, 5));
+    await s.ulozObvod({ ...ulozeny, nazev: 'z notebooku' });
+    const r2 = await s.ulozObvod({ ...ulozeny, nazev: 'z PC' });
+    expect(r2.konflikt).toMatch(/^obvody\/dva-delice\/konflikt-/);
+    const schovany = JSON.parse(await fs.readFile(path.join(r.cesta, ...r2.konflikt!.split('/')), 'utf8'));
+    expect(schovany.nazev).toBe('z notebooku');
+    // druhý počítač: složka už má prostor, jen se otevře
+    expect((await s.cloudoveSlozky())[0].prostor).toBe(r.cesta);
+    s.ukonci();
+    delete process.env.NICS_CLOUD_SLOZKA;
+  });
+});

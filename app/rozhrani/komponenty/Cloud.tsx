@@ -97,6 +97,121 @@ function useStavCloudu(aktivni: boolean): [StavCloudu | undefined, () => void] {
   return [s, nacti];
 }
 
+type CloudovaSlozka = Awaited<ReturnType<typeof api.cloudoveSlozky>>[number];
+
+/** Google Disk / OneDrive / Dropbox: najde složku a uloží do ní projekty (bez serveru, synchronizuje sama služba). */
+export function SlozkaVCloudu({ onHotovo }: { onHotovo?: () => void }) {
+  const st = useStav();
+  const [slozky, setSlozky] = useState<CloudovaSlozka[]>();
+  const [prace, setPrace] = useState(false);
+  const [chyba, setChyba] = useState<string>();
+  const [zmeny, setZmeny] = useState<Awaited<ReturnType<typeof api.zmenyProstoru>>>();
+  useEffect(() => {
+    api.cloudoveSlozky().then(setSlozky, () => setSlozky([]));
+    api.zmenyProstoru().then(setZmeny, () => undefined);
+  }, [st.predvolby?.pracovniProstor]);
+  const uloz = async (cesta: string) => {
+    setPrace(true);
+    setChyba(undefined);
+    try {
+      const r = await api.presunDoCloudu(cesta);
+      await st.start();
+      st.navigace({ typ: 'domov' });
+      st.hlaska(r.zkopirovano ? 'Projekty jsou zkopírované do cloudu a otevřené odtud. Původní složka zůstala jako záloha.' : 'Otevřené projekty z cloudu.', 'ok');
+      onHotovo?.();
+    } catch (e) {
+      setChyba((e as Error).message);
+    } finally {
+      setPrace(false);
+    }
+  };
+  if (!slozky) return <div className="muted">Hledám Google Disk…</div>;
+  const vCloudu = zmeny?.sluzba && st.predvolby?.pracovniProstor;
+  return (
+    <div className="sloupec" style={{ gap: 8 }} data-testid="slozka-v-cloudu">
+      {vCloudu && (
+        <div className="ok" style={{ fontSize: 12.5 }} data-testid="prostor-v-cloudu">
+          ✓ Projekty jsou na {zmeny!.sluzba}: <span className="mono">{zmeny!.prostor}</span>
+        </div>
+      )}
+      {slozky.map((k) => (
+        <div key={k.cesta} className="radek" style={{ justifyContent: 'space-between', gap: 10 }}>
+          <span>
+            <b>{k.sluzba}</b> <span className="mono dim" style={{ fontSize: 11 }}>{k.cesta}</span>
+          </span>
+          {!(vCloudu && k.prostor === zmeny!.prostor) && (
+            <button className="btn pri" disabled={prace} onClick={() => uloz(k.cesta)} data-testid="ulozit-do-cloudu">
+              {k.prostor ? `Otevřít projekty z: ${k.sluzba}` : `Uložit projekty na ${k.sluzba}`}
+            </button>
+          )}
+        </div>
+      ))}
+      {!slozky.length && (
+        <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+          Složku Google Disku jsem nenašel. Nainstaluj si <b>Google Disk pro počítače</b> (drive.google.com → Stáhnout) a přihlas se, objeví se jednotka G: se složkou Můj disk. Nebo vyber složku ručně.
+        </div>
+      )}
+      {api.prostredi === 'electron' && (
+        <div>
+          <button
+            className="btn mal"
+            disabled={prace}
+            onClick={async () => {
+              const c = await api.vyberSlozku('Vyber složku Google Disku (např. G:\\Můj disk)');
+              if (c) await uloz(c);
+            }}
+          >
+            Vybrat složku ručně…
+          </button>
+        </div>
+      )}
+      {chyba && <div className="err" style={{ fontSize: 12 }}>{chyba}</div>}
+    </div>
+  );
+}
+
+/** Změny prostoru z jiného počítače (Google Disk): znovu načíst seznamy a otevřený obvod. */
+export function HlidaniZmen() {
+  const verze = useRef<number | undefined>(undefined);
+  const [sluzba, setSluzba] = useState<string>();
+  const prostor = useStav((x) => x.predvolby?.pracovniProstor);
+  useEffect(() => {
+    if (!prostor) return;
+    verze.current = undefined;
+    const t = setInterval(async () => {
+      let z: Awaited<ReturnType<typeof api.zmenyProstoru>>;
+      try {
+        z = await api.zmenyProstoru();
+      } catch {
+        return;
+      }
+      setSluzba(z.sluzba);
+      if (verze.current !== undefined && z.verze !== verze.current) {
+        const st = useStav.getState();
+        st.obnovPrehled().catch(() => undefined);
+        st.obnovBloky().catch(() => undefined);
+        const o = st.obvod;
+        if (st.obrazovka.typ === 'editor' && o && st.dokument.druh === 'obvod' && z.cesty.some((c) => c === `obvody/${o.id}/obvod.json`)) {
+          if (!st.neulozeno) {
+            st.otevriObvod(o.id).then(() => st.hlaska('Obvod se změnil na jiném počítači, načetl jsem novou verzi.', 'info'), () => undefined);
+          } else st.hlaska('Tenhle obvod se mezitím změnil na jiném počítači. Když ho uložíš, jeho verze se schová vedle jako konflikt.', 'chyba');
+        }
+      }
+      verze.current = z.verze;
+    }, 3000);
+    return () => clearInterval(t);
+  }, [prostor]);
+  if (!sluzba) return null;
+  return (
+    <span className="stitek ok" style={{ marginLeft: 10, gap: 5 }} title={`Projekty jsou na: ${sluzba}. Synchronizuje je aplikace ${sluzba}, změny z jiného počítače se tu ukážou samy.`} data-testid="cloud-sluzba">
+      <svg width="13" height="10" viewBox="0 0 13 10" aria-hidden>
+        <path d="M3.5 9h6.3a2.6 2.6 0 0 0 .3-5.2A3.6 3.6 0 0 0 3.3 3.3 2.9 2.9 0 0 0 3.5 9Z" fill="none" stroke="currentColor" strokeWidth="1.1" />
+      </svg>
+      {sluzba}
+    </span>
+  );
+}
+
 /** Ikona cloudu v horní liště (jen když je přihlášení). */
 export function IndikatorCloudu() {
   const predvolby = useStav((x) => x.predvolby);
@@ -191,9 +306,16 @@ export function NastaveniCloudu() {
         Cloud (projekty a bloky odkudkoli)
       </h2>
       <div className="muted" style={{ fontSize: 12, lineHeight: 1.5, margin: '4px 0 8px', maxWidth: 720 }}>
-        Jako ve Fusion 360: obvody, bloky, díly a modely jsou na serveru a na každém počítači se po přihlášení stáhnou. Pracuješ s místní kopií (jede i offline), změny se nahrávají samy, server drží i starší verze souborů. Server je počítač, který je pořád zapnutý: zapni na něm níže „Server na tomto počítači“.
+        Projekty ulož na Google Disk: na každém počítači s Google Diskem pro počítače pak otevřeš stejné obvody a bloky, synchronizaci dělá Google. Změny z jiného počítače se tu ukážou samy.
       </div>
-      <div className="radek" style={{ alignItems: 'flex-start', gap: 24, flexWrap: 'wrap' }}>
+      <div style={{ maxWidth: 820 }}>
+        <SlozkaVCloudu />
+      </div>
+      <details style={{ marginTop: 14 }} open={prihlasen || !!srv?.zapnuto}>
+        <summary className="muted" style={{ cursor: 'pointer', fontSize: 12 }}>
+          Pokročilé: vlastní server místo Google Disku
+        </summary>
+      <div className="radek" style={{ alignItems: 'flex-start', gap: 24, flexWrap: 'wrap', marginTop: 8 }}>
         <div className="sloupec" style={{ gap: 8, flex: '1 1 340px', maxWidth: 520 }}>
           <div style={{ fontWeight: 600 }}>Můj účet</div>
           {prihlasen && s ? (
@@ -287,6 +409,7 @@ export function NastaveniCloudu() {
           </div>
         </div>
       </div>
+      </details>
     </div>
   );
 }

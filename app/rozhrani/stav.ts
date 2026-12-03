@@ -301,7 +301,8 @@ export const useStav = create<Stav>((set, get) => ({
       } else {
         const ulozeny = await api.ulozObvod({ ...obvod, simulace: { ...obvod.simulace, uroven: get().uroven }, bloky: obvod.bloky.map((b) => ({ ...b, rozbaleno: get().rozbalene.includes(b.ref) || undefined })) });
         set({ obvod: { ...obvod, upraveno: ulozeny.upraveno }, neulozeno: false });
-        get().hlaska('Obvod uložen.', 'ok');
+        if (ulozeny.konflikt) get().hlaska(`Obvod uložen. Mezitím ho změnil i jiný počítač, jeho verze je schovaná v ${ulozeny.konflikt}.`, 'chyba');
+        else get().hlaska('Obvod uložen.', 'ok');
       }
       await get().obnovPrehled();
     } catch (e) {

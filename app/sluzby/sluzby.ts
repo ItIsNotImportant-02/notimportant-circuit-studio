@@ -21,6 +21,10 @@ import { hledejTME } from './tme';
 import { CloudServer } from './cloud-server';
 import { SynchronizaceCloudu, prihlasCloud, type PripojeniCloudu, type StavCloudu } from './cloud-klient';
 import os from 'node:os';
+import fsSync from 'node:fs';
+
+/** Jméno složky s projekty uvnitř Google Disku / OneDrive / Dropboxu. */
+export const SLOZKA_V_CLOUDU = 'NotImportant Circuit Studio';
 
 export interface Predvolby {
   motiv: string;
@@ -152,7 +156,13 @@ export class Sluzby {
   }
 
   async otevriProstor(cesta: string): Promise<{ cesta: string; novy: boolean }> {
-    const p = new PracovniProstor(new DiskoveSoubory(cesta, () => (this.sync && cesta === this.sync.slozka ? this.sync.naplanuj() : undefined)), this.predvolby.autor);
+    const p = new PracovniProstor(
+      new DiskoveSoubory(cesta, () => {
+        this.vlastniZapis = Date.now();
+        if (this.sync && cesta === this.sync.slozka) this.sync.naplanuj();
+      }),
+      this.predvolby.autor,
+    );
     const existuje = await p.jePracovniProstor();
     if (!existuje) {
       const obsah = await new DiskoveSoubory(cesta).seznam('');
@@ -164,6 +174,7 @@ export class Sluzby {
     this.prostor = p;
     this.cestaProstoru = cesta;
     this.knihovnaCache = undefined;
+    this.hlidej(cesta);
     await this.ulozPredvolby({ pracovniProstor: cesta });
     return { cesta, novy: !existuje };
   }
@@ -217,8 +228,22 @@ export class Sluzby {
     return o;
   }
 
-  async ulozObvod(o: Obvod): Promise<Obvod> {
-    return this.p().ulozObvod(o, await this.knihovna());
+  async ulozObvod(o: Obvod): Promise<Obvod & { konflikt?: string }> {
+    // obvod mezitím uložil jiný počítač (Google Disk): jeho verzi schovat, nepřepsat bez stopy
+    let konflikt: string | undefined;
+    if (o.upraveno && this.cestaProstoru) {
+      try {
+        const disk = await this.p().nactiObvod(o.id);
+        if (disk.upraveno && disk.upraveno > o.upraveno) {
+          konflikt = `obvody/${o.id}/konflikt-${disk.upraveno.replace(/[:.]/g, '-')}.json`;
+          await fs.copyFile(path.join(this.cestaProstoru, 'obvody', o.id, 'obvod.json'), path.join(this.cestaProstoru, ...konflikt.split('/')));
+        }
+      } catch {
+        /* nový obvod */
+      }
+    }
+    const r = await this.p().ulozObvod(o, await this.knihovna());
+    return konflikt ? { ...r, konflikt } : r;
   }
 
   async smazObvod(id: string): Promise<void> {
@@ -422,7 +447,101 @@ export class Sluzby {
   ukonci() {
     this.m.simulator.ukonci?.();
     this.sync?.zastav();
+    this.hlidac?.close();
     void this.cloudSrv?.zastav();
+  }
+
+  // ------------------------------------------------------------ cloudová složka (Google Disk, OneDrive, Dropbox)
+
+  private hlidac?: import('node:fs').FSWatcher;
+  private zmenyDisku = { verze: 0, cesty: [] as string[], cas: 0 };
+  private vlastniZapis = 0;
+
+  /** Složky cloudových služeb na tomto počítači (Google Disk má přednost). */
+  async cloudoveSlozky(): Promise<Array<{ sluzba: string; cesta: string; prostor?: string }>> {
+    const domov = os.homedir();
+    const kandidati: Array<{ sluzba: string; cesta: string }> = process.env.NICS_CLOUD_SLOZKA ? [{ sluzba: 'Google Disk', cesta: process.env.NICS_CLOUD_SLOZKA }] : [];
+    const jmenaGD = ['Můj disk', 'My Drive', 'Mein Ablage', 'Moja ablage'];
+    if (process.platform === 'win32') {
+      // Google Disk pro počítače: virtuální jednotka (G:) se složkou Můj disk / My Drive
+      for (const pismeno of 'GHIJKLMNOPQRSTUVWXYZDEF') for (const j of jmenaGD) kandidati.push({ sluzba: 'Google Disk', cesta: `${pismeno}:\\${j}` });
+    }
+    for (const j of jmenaGD) kandidati.push({ sluzba: 'Google Disk', cesta: path.join(domov, j) }, { sluzba: 'Google Disk', cesta: path.join(domov, 'Google Drive', j) });
+    kandidati.push({ sluzba: 'Google Disk', cesta: path.join(domov, 'Google Drive') });
+    if (process.platform === 'darwin') {
+      try {
+        for (const d of await fs.readdir(path.join(domov, 'Library', 'CloudStorage'))) if (d.startsWith('GoogleDrive')) for (const j of jmenaGD) kandidati.push({ sluzba: 'Google Disk', cesta: path.join(domov, 'Library', 'CloudStorage', d, j) });
+      } catch {
+        /* není */
+      }
+    }
+    if (process.env.OneDrive) kandidati.push({ sluzba: 'OneDrive', cesta: process.env.OneDrive });
+    kandidati.push({ sluzba: 'Dropbox', cesta: path.join(domov, 'Dropbox') });
+    const out: Array<{ sluzba: string; cesta: string; prostor?: string }> = [];
+    for (const k of kandidati) {
+      try {
+        if (!(await fs.stat(k.cesta)).isDirectory() || out.some((o) => o.cesta === k.cesta)) continue;
+        const prostor = path.join(k.cesta, SLOZKA_V_CLOUDU);
+        const je = await new PracovniProstor(new DiskoveSoubory(prostor)).jePracovniProstor().catch(() => false);
+        out.push({ ...k, prostor: je ? prostor : undefined });
+      } catch {
+        /* neexistuje */
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Uloží projekty do cloudové složky: když tam už prostor je (z jiného počítače), jen ho otevře,
+   * jinak do ní zkopíruje ten současný. Původní místní složka zůstane beze změny jako záloha.
+   */
+  async presunDoCloudu(slozkaSluzby: string): Promise<{ cesta: string; zkopirovano: boolean }> {
+    const cil = path.join(slozkaSluzby, SLOZKA_V_CLOUDU);
+    const existuje = await new PracovniProstor(new DiskoveSoubory(cil)).jePracovniProstor().catch(() => false);
+    if (existuje) {
+      await this.otevriProstor(cil);
+      return { cesta: cil, zkopirovano: false };
+    }
+    if (this.cestaProstoru && path.resolve(this.cestaProstoru) !== path.resolve(cil)) {
+      await fs.mkdir(cil, { recursive: true });
+      await kopirujSlozku(this.cestaProstoru, cil);
+      await this.otevriProstor(cil);
+    } else await this.vytvorProstor(cil, true);
+    return { cesta: cil, zkopirovano: true };
+  }
+
+  /** Je otevřený prostor v cloudové složce? (podle cesty) */
+  sluzbaProstoru(c = this.cestaProstoru): string | undefined {
+    if (!c) return undefined;
+    const n = c.replace(/\\/g, '/').toLowerCase();
+    if (/google ?drive|\/(můj disk|my drive)\/|googledrive/.test(n)) return 'Google Disk';
+    if (n.includes('onedrive')) return 'OneDrive';
+    if (n.includes('dropbox')) return 'Dropbox';
+    return undefined;
+  }
+
+  /** Hlídání změn v otevřeném prostoru (přišly z jiného počítače přes Google Disk apod.). */
+  private hlidej(cesta: string) {
+    this.hlidac?.close();
+    this.hlidac = undefined;
+    try {
+      this.hlidac = fsSync.watch(cesta, { recursive: true }, (_u, soubor) => {
+        if (!soubor) return;
+        const s = String(soubor).replace(/\\/g, '/');
+        if (/(^|\/)\.|\.tmp$|\/vysledky\//.test(s) || s.startsWith('.nics')) return;
+        if (Date.now() - this.vlastniZapis < 2500) return; // vlastní uložení
+        this.knihovnaCache = undefined;
+        this.zmenyDisku = { verze: this.zmenyDisku.verze + 1, cesty: [...this.zmenyDisku.cesty, s].slice(-20), cas: Date.now() };
+      });
+      this.hlidac.on('error', () => undefined);
+    } catch {
+      /* systém neumí rekurzivní hlídání: přehled se obnoví při návratu na domovskou obrazovku */
+    }
+  }
+
+  /** Změny prostoru zvenku (pro rozhraní: znovu načíst seznamy, případně otevřený obvod). */
+  async zmenyProstoru() {
+    return { ...this.zmenyDisku, sluzba: this.sluzbaProstoru(), prostor: this.cestaProstoru };
   }
 
   // ------------------------------------------------------------ NICS cloud (projekty a bloky na serveru)
