@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useStav } from '../stav';
 import { api } from '../api';
 import { Dialog } from './Dialog';
+import { PrihlaseniCloudu } from './Cloud';
 import { idZNazvu } from '../../jadro/bloky';
 
 export const VYSVETLENI_PROSTORU =
@@ -205,6 +206,11 @@ export function DialogProstoru({ onZavrit }: { onZavrit?: () => void }) {
           {chyba}
         </div>
       )}
+      <h2 style={{ fontSize: 15, margin: '22px 0 4px' }}>Nebo projekty z cloudu</h2>
+      <p className="muted" style={{ marginTop: 0, fontSize: 12.5, lineHeight: 1.5 }}>
+        Přihlas se k NICS cloud serveru (tvůj stále zapnutý počítač, Předvolby → Cloud). Projekty a bloky se stáhnou a změny se synchronizují samy, jako ve Fusion 360.
+      </p>
+      <PrihlaseniCloudu onHotovo={onZavrit} />
     </>
   );
   if (!onZavrit)

@@ -513,3 +513,39 @@ test('Předvolby: zoom rozhraní, pás nástrojů, rozložení panelů (chyby 38
   await page.getByTestId('pas-nastroju').click({ button: 'right' });
   await page.getByTestId('pas-skupina-veliciny').getByRole('checkbox').check();
 });
+
+test('cloud: server na tomto počítači, přihlášení, synchronizace a odhlášení', async ({ page }) => {
+  await page.keyboard.press('Control+Comma');
+  const srv = page.getByTestId('cloud-server-nastaveni');
+  await expect(srv).toBeVisible();
+  const port = srv.getByLabel('Port serveru');
+  await port.fill('5291');
+  await port.blur();
+  await srv.getByTestId('cloud-server-zapnout').click();
+  await expect(page.getByTestId('cloud-server-stav')).toContainText(':5291', { timeout: 10_000 });
+  await page.getByTestId('cloud-novy-uzivatel').fill('jakub');
+  await page.getByTestId('cloud-nove-heslo').fill('heslo-123');
+  await page.getByTestId('cloud-pridat-uzivatele').click();
+  await expect(srv).toContainText('jakub');
+  // špatné heslo
+  const prihl = page.getByTestId('prihlaseni-cloudu');
+  await prihl.getByTestId('cloud-server').fill('127.0.0.1:5291');
+  await prihl.getByTestId('cloud-jmeno').fill('jakub');
+  await prihl.getByTestId('cloud-heslo').fill('spatne');
+  await prihl.getByTestId('cloud-prihlasit').click();
+  await expect(page.getByTestId('cloud-chyba')).toContainText('Špatné jméno nebo heslo');
+  await prihl.getByTestId('cloud-heslo').fill('heslo-123');
+  await prihl.getByTestId('cloud-prihlasit').click();
+  // po přihlášení: domov s projekty z cloudu (prázdný server dostal ukázky) a stav v horní liště
+  await expect(page.getByTestId('obvod-dva-delice')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('cloud-indikator')).toContainText('jakub · synchronizováno', { timeout: 15_000 });
+  await page.getByTestId('cloud-indikator').click();
+  await page.getByTestId('cloud-synchronizovat').click();
+  await expect(page.getByTestId('cloud-indikator')).toContainText('synchronizováno');
+  // odhlášení vrátí výběr prostoru
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+Comma');
+  await page.getByTestId('cloud-odhlasit').click();
+  await expect(page.getByTestId('prihlaseni-cloudu')).toBeVisible();
+  await expect(page.getByTestId('cloud-indikator')).toHaveCount(0);
+});

@@ -21,6 +21,7 @@ const sluzby = Sluzby.sKlientem({
   resourcesDir: path.join(dist, '..', 'resources'),
 });
 await sluzby.nactiPredvolby();
+await sluzby.startCloudu();
 if (process.env.NICS_PROSTOR) {
   await sluzby.vytvorProstor(process.env.NICS_PROSTOR, process.env.NICS_UKAZKY !== '0');
 }

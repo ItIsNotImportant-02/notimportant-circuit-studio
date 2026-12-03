@@ -29,4 +29,7 @@ api.aktualizaceStahni = () => ipcRenderer.invoke('nics:aktualizaceStahni');
 api.aktualizaceInstaluj = () => ipcRenderer.invoke('nics:aktualizaceInstaluj');
 api.priAktualizaci = (f: (s: unknown) => void) => ipcRenderer.on('nics:aktualizace', (_e, s: unknown) => f(s));
 
+api.cloudAutostart = () => ipcRenderer.invoke('nics:cloudAutostart');
+api.nastavCloudAutostart = (z: boolean) => ipcRenderer.invoke('nics:nastavCloudAutostart', z);
+
 contextBridge.exposeInMainWorld('nics', api);

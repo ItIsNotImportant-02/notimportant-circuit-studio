@@ -4,7 +4,11 @@ import path from 'node:path';
 import type { Soubory } from '../jadro/prostor';
 
 export class DiskoveSoubory implements Soubory {
-  constructor(readonly koren: string) {}
+  /** `priZmene` se zavolá po každém zápisu nebo smazání (synchronizace s cloudem). */
+  constructor(
+    readonly koren: string,
+    private readonly priZmene: () => void = () => undefined,
+  ) {}
 
   private cesta(c: string): string {
     const p = path.resolve(this.koren, ...c.split('/').filter(Boolean));
@@ -30,6 +34,7 @@ export class DiskoveSoubory implements Soubory {
       await fs.rm(tmp, { force: true });
       throw e;
     }
+    this.priZmene();
   }
 
   async existuje(c: string) {
@@ -56,6 +61,7 @@ export class DiskoveSoubory implements Soubory {
 
   async smaz(c: string) {
     await fs.rm(this.cesta(c), { recursive: true, force: true });
+    this.priZmene();
   }
 
   async zamkni(c: string) {

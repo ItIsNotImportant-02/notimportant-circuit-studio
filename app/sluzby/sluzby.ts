@@ -18,6 +18,9 @@ import { parsujHodnotu, formatujSpice } from '../jadro/jednotky';
 import type { Analyza, BalikBloku, Blok, Charakteristika, Obvod, OdkazNaBlok, Rozmitani, Uroven } from '../jadro/model';
 import { SimulacniKlient } from '../simulace/klient';
 import { hledejTME } from './tme';
+import { CloudServer } from './cloud-server';
+import { SynchronizaceCloudu, prihlasCloud, type PripojeniCloudu, type StavCloudu } from './cloud-klient';
+import os from 'node:os';
 
 export interface Predvolby {
   motiv: string;
@@ -36,6 +39,10 @@ export interface Predvolby {
   /** živé ovládání aplikace Claudem přes MCP (http://127.0.0.1:port/mcp) */
   mcpZivy: boolean;
   mcpPort: number;
+  /** přihlášení do NICS cloudu (prostor = místní kopie, synchronizovaná se serverem) */
+  cloud?: PripojeniCloudu;
+  /** NICS cloud server na tomto počítači */
+  cloudServer?: { zapnuto: boolean; port: number };
   /** sama kontrolovat nové verze aplikace (při spuštění a každé 4 h) */
   aktualizaceAuto?: boolean;
   /** výchozí popisky součástek ve schématu (u součástky jde přepsat) */
@@ -77,7 +84,11 @@ export interface MoznostiSluzeb {
 
 export class Sluzby {
   private prostor?: PracovniProstor;
+  private cestaProstoru?: string;
   private knihovnaCache?: Knihovna;
+  private sync?: SynchronizaceCloudu;
+  private cloudSrv?: CloudServer;
+  private chybaServeru?: string;
   predvolby: Predvolby = { ...VYCHOZI_PREDVOLBY };
 
   constructor(private readonly m: MoznostiSluzeb) {}
@@ -108,11 +119,16 @@ export class Sluzby {
 
   /** Předvolby bez tajných údajů (token TME se do rozhraní neposílá zpět). */
   verejnePredvolby(): Predvolby & { maTmeToken: boolean } {
-    const { tmeToken, tmeTajemstvi, ...zbytek } = this.predvolby;
-    return { ...zbytek, maTmeToken: !!(tmeToken && tmeTajemstvi) } as Predvolby & { maTmeToken: boolean };
+    const { tmeToken, tmeTajemstvi, cloud, ...zbytek } = this.predvolby;
+    return { ...zbytek, ...(cloud ? { cloud: { server: cloud.server, jmeno: cloud.jmeno, token: '' } } : {}), maTmeToken: !!(tmeToken && tmeTajemstvi) } as Predvolby & { maTmeToken: boolean };
   }
 
   async ulozPredvolby(zmena: Partial<Predvolby>): Promise<Predvolby> {
+    // přihlášení do cloudu mění jen cloudPrihlas/cloudOdhlas (rozhraní token nevidí)
+    if (zmena.cloud && !zmena.cloud.token) {
+      zmena = { ...zmena };
+      delete zmena.cloud;
+    }
     this.predvolby = { ...this.predvolby, ...zmena };
     if ('ngspiceCesta' in zmena) {
       // vlastní cesta ke knihovně ngspice: simulační proces ji převezme při dalším startu
@@ -136,7 +152,7 @@ export class Sluzby {
   }
 
   async otevriProstor(cesta: string): Promise<{ cesta: string; novy: boolean }> {
-    const p = new PracovniProstor(new DiskoveSoubory(cesta), this.predvolby.autor);
+    const p = new PracovniProstor(new DiskoveSoubory(cesta, () => (this.sync && cesta === this.sync.slozka ? this.sync.naplanuj() : undefined)), this.predvolby.autor);
     const existuje = await p.jePracovniProstor();
     if (!existuje) {
       const obsah = await new DiskoveSoubory(cesta).seznam('');
@@ -146,6 +162,7 @@ export class Sluzby {
       await p.inicializuj();
     }
     this.prostor = p;
+    this.cestaProstoru = cesta;
     this.knihovnaCache = undefined;
     await this.ulozPredvolby({ pracovniProstor: cesta });
     return { cesta, novy: !existuje };
@@ -404,6 +421,123 @@ export class Sluzby {
 
   ukonci() {
     this.m.simulator.ukonci?.();
+    this.sync?.zastav();
+    void this.cloudSrv?.zastav();
+  }
+
+  // ------------------------------------------------------------ NICS cloud (projekty a bloky na serveru)
+
+  private slozkaDat() {
+    return path.dirname(this.m.souborPredvoleb);
+  }
+
+  /** Místní kopie cloudového prostoru pro dané přihlášení. */
+  slozkaCloudu(c: Pick<PripojeniCloudu, 'server' | 'jmeno'>) {
+    const host = new URL(c.server).host.replace(/[^a-zA-Z0-9.-]/g, '_');
+    return path.join(this.slozkaDat(), 'cloud', `${c.jmeno}@${host}`);
+  }
+
+  private spustSynchronizaci(c: PripojeniCloudu) {
+    this.sync?.zastav();
+    this.sync = new SynchronizaceCloudu(c, this.slozkaCloudu(c), () => {
+      if (this.cestaProstoru === this.sync?.slozka) this.knihovnaCache = undefined;
+    });
+    this.sync.spust();
+    return this.sync;
+  }
+
+  /** Spustí cloud (synchronizaci a server) podle předvoleb; volá se po startu. */
+  async startCloudu() {
+    if (this.predvolby.cloud?.token) {
+      const s = this.spustSynchronizaci(this.predvolby.cloud);
+      s.synchronizuj().catch(() => undefined);
+    }
+    if (this.predvolby.cloudServer?.zapnuto) await this.spustServer().catch(() => undefined);
+  }
+
+  async cloudStav(): Promise<StavCloudu> {
+    if (!this.sync) return { prihlasen: false, faze: 'odhlaseno', konflikty: [], verzeZmen: 0 };
+    return { ...this.sync.stav, slozka: this.sync.slozka };
+  }
+
+  /** Přihlásí se k serveru, stáhne prostor a otevře ho (prázdný server dostane ukázky). */
+  async cloudPrihlas(server: string, jmeno: string, heslo: string): Promise<StavCloudu> {
+    const c = await prihlasCloud(server, jmeno.trim(), heslo);
+    await this.ulozPredvolby({ cloud: c });
+    const s = this.spustSynchronizaci(c);
+    await s.synchronizuj();
+    if (s.stav.faze !== 'ok') throw new Error(s.stav.chyba ?? 'Synchronizace se nepovedla.');
+    const p = new PracovniProstor(new DiskoveSoubory(s.slozka), this.predvolby.autor);
+    if (!(await p.jePracovniProstor())) await this.vytvorProstor(s.slozka, true);
+    else await this.otevriProstor(s.slozka);
+    await s.synchronizuj();
+    return this.cloudStav();
+  }
+
+  /** Odhlášení: místní kopie zůstane na disku, prostor se zavře. */
+  async cloudOdhlas(): Promise<void> {
+    const slozka = this.sync?.slozka;
+    await this.sync?.synchronizuj().catch(() => undefined);
+    this.sync?.zastav();
+    this.sync = undefined;
+    const zmena: Partial<Predvolby> = { cloud: undefined };
+    if (slozka && this.cestaProstoru === slozka) {
+      this.prostor = undefined;
+      this.cestaProstoru = undefined;
+      zmena.pracovniProstor = undefined;
+    }
+    await this.ulozPredvolby(zmena);
+  }
+
+  /** Otevře cloudový prostor (když je přihlášení, ale je otevřený jiný). */
+  async cloudOtevri(): Promise<void> {
+    if (!this.sync) throw new Error('Nejsi přihlášený do cloudu.');
+    await this.sync.synchronizuj();
+    await this.otevriProstor(this.sync.slozka);
+  }
+
+  async cloudSynchronizuj(): Promise<StavCloudu> {
+    if (!this.sync) throw new Error('Nejsi přihlášený do cloudu.');
+    await this.sync.synchronizuj();
+    return this.cloudStav();
+  }
+
+  private serveru() {
+    this.cloudSrv ??= new CloudServer(path.join(this.slozkaDat(), 'cloud-server'));
+    return this.cloudSrv;
+  }
+
+  private async spustServer() {
+    this.chybaServeru = undefined;
+    try {
+      await this.serveru().spust(this.predvolby.cloudServer?.port ?? 5190);
+    } catch (e) {
+      this.chybaServeru = (e as Error).message;
+      throw e;
+    }
+  }
+
+  async cloudServerStav() {
+    const srv = this.serveru();
+    const adresy = Object.values(os.networkInterfaces())
+      .flat()
+      .filter((a): a is os.NetworkInterfaceInfo => !!a && a.family === 'IPv4' && !a.internal)
+      .map((a) => a.address);
+    return { bezi: srv.bezi, port: srv.port ?? this.predvolby.cloudServer?.port ?? 5190, zapnuto: !!this.predvolby.cloudServer?.zapnuto, adresy, pocitac: os.hostname(), uzivatele: await srv.seznamUzivatelu(), slozka: srv.slozka, chyba: this.chybaServeru };
+  }
+
+  async cloudServerNastav(z: { zapnuto?: boolean; port?: number }) {
+    const nove = { zapnuto: z.zapnuto ?? !!this.predvolby.cloudServer?.zapnuto, port: z.port ?? this.predvolby.cloudServer?.port ?? 5190 };
+    await this.ulozPredvolby({ cloudServer: nove });
+    await this.serveru().zastav();
+    if (nove.zapnuto) await this.spustServer().catch(() => undefined);
+    return this.cloudServerStav();
+  }
+
+  /** Přidá uživatele serveru nebo změní heslo; heslo null ho odebere. */
+  async cloudServerUzivatel(jmeno: string, heslo: string | null) {
+    await this.serveru().nastavUzivatele(jmeno.trim(), heslo);
+    return this.cloudServerStav();
   }
 }
 

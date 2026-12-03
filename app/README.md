@@ -63,6 +63,21 @@ Claude pak vidí otevřený obvod (i neuložený), kreslí a mění schéma, spo
 
 Instalátor (i přenosná verze) je také ve **Vydáních** (Releases) repozitáře: https://github.com/ItIsNotImportant-02/notimportant-circuit-studio/releases/latest
 
+## Cloud: projekty a bloky odkudkoli (jako Fusion 360)
+
+Obvody, bloky, díly a modely můžou být na serveru. Každý počítač si je po přihlášení stáhne do místní kopie (`<data aplikace>/cloud/<jméno>@<server>`), pracuje s ní i offline a změny si se serverem vyměňuje sám: po každém uložení a každých 20 s. Server si drží všechny starší verze souborů (`cloud-server/data/<jméno>/historie`). Když se stejný soubor změní na dvou počítačích zároveň, platí verze ze serveru a místní verze se uloží do `.nics-konflikty/`.
+
+**Server** je tvůj počítač, který je pořád zapnutý:
+1. Předvolby → Cloud → *Server na tomto počítači*: **Zapnuto** (port 5190), přidej uživatele (jméno + heslo).
+2. Zaškrtni *Spouštět server po přihlášení do Windows na pozadí*: server pak běží i bez otevřeného okna (ikona mraku u hodin, pravým tlačítkem Otevřít / Ukončit).
+3. Windows se při prvním zapnutí zeptá na bránu firewall: povol *Soukromé sítě*.
+
+**Přístup odkudkoli:** nainstaluj [Tailscale](https://tailscale.com) na server i na notebook (zdarma, šifrované spojení, nic se nepřesměrovává na routeru). Na notebooku se pak přihlas adresou Tailscale serveru (`100.x.y.z`, port se doplní sám). Doma stačí adresa z Předvoleb (`192.168…:5190`). Holé přesměrování portu na routeru nedoporučuju, spojení není šifrované.
+
+**Klient:** Předvolby → Cloud → *Můj účet* (nebo obrazovka výběru prostoru): adresa serveru, jméno, heslo. Stav je vpravo nahoře (☁ jméno · synchronizováno / offline / chyba), tam je i *Synchronizovat teď*. I na samotném serveru se přihlas (adresa `127.0.0.1`), ať pracuješ se stejnými projekty.
+
+Bez okna jde server spustit i ručně: `node dist/cloud/server.mjs --data <složka> --port 5190` (uživatel: `--uzivatel jakub --heslo …`).
+
 ## Aktualizace z aplikace
 
 Každý push na `main` nebo na pracovní větev postaví CI novou verzi `0.2.<číslo běhu>` a vydá ji na GitHubu (instalátor, `.blockmap`, `latest.yml`, poznámky = zpráva commitu). Nainstalovaná aplikace se při spuštění a pak každé 4 hodiny podívá na poslední vydání (electron-updater, repozitář je veřejný, žádný token). Když je novější, vpravo nahoře se ukáže *Nová verze …*: **Stáhnout a nainstalovat** stáhne jen rozdíl, **Restartovat a aktualizovat** aplikaci zavře, potichu nainstaluje a znovu spustí (neuložený obvod se předtím uloží). Odložený update se nainstaluje při příštím zavření.

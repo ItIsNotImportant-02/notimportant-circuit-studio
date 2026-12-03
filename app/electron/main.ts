@@ -2,7 +2,8 @@
  * Hlavní proces Electronu: okno, menu, IPC na služby, dialogy.
  * Simulace běží v odděleném procesu (simulace/worker), rozhraní v rendereru (React).
  */
-import { app, BrowserWindow, ipcMain, dialog, Menu, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, Menu, shell, Tray, nativeImage } from 'electron';
+import { ikonaMraku } from './ikona';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { Sluzby } from '../sluzby/sluzby';
@@ -136,6 +137,58 @@ function menu() {
 // Pro testy a přenosné spuštění: vlastní složka dat a prostor.
 if (process.env.NICS_DATA) app.setPath('userData', process.env.NICS_DATA);
 
+// ------------------------------------------------------------ cloud server na pozadí
+// Spuštění s --cloud-server (po přihlášení do Windows): bez okna, jen server a ikona u hodin.
+// Další spuštění aplikace jen otevře okno v tomhle procesu (jedna instance).
+const ARG_POZADI = '--cloud-server';
+const naPozadi = process.argv.includes(ARG_POZADI);
+let tray: Tray | undefined;
+const jednaInstance = process.env.NICS_DATA ? true : app.requestSingleInstanceLock();
+if (!jednaInstance) app.quit();
+app.on('second-instance', () => ukazOkno());
+
+function ukazOkno() {
+  if (!app.isReady()) return;
+  if (!okno || okno.isDestroyed()) vytvorOkno();
+  else {
+    if (okno.isMinimized()) okno.restore();
+    okno.show();
+    okno.focus();
+  }
+}
+
+function autostartZapnuty(): boolean {
+  try {
+    return app.getLoginItemSettings({ args: [ARG_POZADI] }).openAtLogin;
+  } catch {
+    return false;
+  }
+}
+
+/** Běžet dál po zavření okna: server je zapnutý a má se spouštět s Windows. */
+function bezetNaPozadi(): boolean {
+  return !!sluzby?.predvolby.cloudServer?.zapnuto && autostartZapnuty();
+}
+
+function obnovTray() {
+  if (!bezetNaPozadi() && !naPozadi) {
+    tray?.destroy();
+    tray = undefined;
+    return;
+  }
+  if (tray) return;
+  tray = new Tray(nativeImage.createFromBuffer(ikonaMraku(32)).resize({ width: 16, height: 16 }));
+  tray.setToolTip('NotImportant Circuit Studio – cloud server');
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: 'Otevřít NotImportant Circuit Studio', click: () => ukazOkno() },
+      { type: 'separator' },
+      { label: 'Ukončit (i cloud server)', click: () => app.exit(0) },
+    ]),
+  );
+  tray.on('click', () => ukazOkno());
+}
+
 app.whenReady().then(async () => {
   sluzby = Sluzby.sKlientem({
     souborPredvoleb: path.join(app.getPath('userData'), 'predvolby.json'),
@@ -178,9 +231,21 @@ app.whenReady().then(async () => {
     await nastavZiveMcp();
     return { ...mcpInfo };
   });
+  ipcMain.handle('nics:cloudAutostart', () => autostartZapnuty());
+  ipcMain.handle('nics:nastavCloudAutostart', (_e, zapnout: boolean) => {
+    try {
+      app.setLoginItemSettings({ openAtLogin: !!zapnout, args: [ARG_POZADI] });
+    } catch {
+      /* systém autostart nepodporuje */
+    }
+    obnovTray();
+    return autostartZapnuty();
+  });
   await nastavZiveMcp();
+  await sluzby.startCloudu();
   menu();
-  vytvorOkno();
+  if (!naPozadi) vytvorOkno();
+  obnovTray();
   nastavAktualizace(() => okno, () => sluzby.predvolby.aktualizaceAuto !== false);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) vytvorOkno();
@@ -188,6 +253,11 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
+  // cloud server běží dál na pozadí (ikona u hodin), když je tak nastavený
+  if (bezetNaPozadi() || naPozadi) {
+    obnovTray();
+    return;
+  }
   sluzby?.ukonci();
   if (process.platform !== 'darwin') app.quit();
 });

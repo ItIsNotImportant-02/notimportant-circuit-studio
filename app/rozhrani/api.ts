@@ -17,6 +17,8 @@ declare global {
       aktualizaceStahni?: () => Promise<StavAktualizace>;
       aktualizaceInstaluj?: () => Promise<void>;
       priAktualizaci?: (f: (s: StavAktualizace) => void) => void;
+      cloudAutostart?: () => Promise<boolean>;
+      nastavCloudAutostart?: (zapnout: boolean) => Promise<boolean>;
     };
   }
 }

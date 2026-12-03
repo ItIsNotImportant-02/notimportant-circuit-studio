@@ -36,6 +36,14 @@ export const METODY_API = [
   'gmeOdkaz',
   'hledejTME',
   'export',
+  'cloudStav',
+  'cloudPrihlas',
+  'cloudOdhlas',
+  'cloudOtevri',
+  'cloudSynchronizuj',
+  'cloudServerStav',
+  'cloudServerNastav',
+  'cloudServerUzivatel',
 ] as const satisfies ReadonlyArray<keyof Sluzby>;
 
 export type MetodaApi = (typeof METODY_API)[number];

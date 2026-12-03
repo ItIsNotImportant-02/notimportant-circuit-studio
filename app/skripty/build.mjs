@@ -15,5 +15,6 @@ await Promise.all([
   build({ ...esm, entryPoints: ['cli/cli.ts'], outfile: 'dist/cli/cli.mjs' }),
   build({ ...esm, entryPoints: ['simulace/ngspice.ts'], outfile: 'dist/simulace/ngspice-kandidati.mjs' }),
   build({ ...esm, entryPoints: ['sluzby/dev-server.ts'], outfile: 'dist/dev/server.mjs' }),
+  build({ ...esm, entryPoints: ['sluzby/cloud-cli.ts'], outfile: 'dist/cloud/server.mjs' }),
 ]);
 console.log('sestaveno: dist/');
