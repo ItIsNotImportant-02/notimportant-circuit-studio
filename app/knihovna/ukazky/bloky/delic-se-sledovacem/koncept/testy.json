@@ -1,0 +1,21 @@
+[
+  {
+    "id": "t-prenos",
+    "vzorec": "prenos",
+    "mereni": {
+      "typ": "prenos_dc",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND",
+      "zatez": "100"
+    },
+    "sady": [
+      {},
+      {
+        "R1": "1k",
+        "R2": "3k"
+      }
+    ],
+    "tolerance": 0.0001
+  }
+]

@@ -1,0 +1,48 @@
+# Balení pro Windows (NSIS instalátor + přenosná verze).
+# Sestavuje se v CI na Windows (.github/workflows/sestaveni.yml).
+appId: cz.notimportant.circuitstudio
+productName: NotImportant Circuit Studio
+copyright: Jakub Maliska
+directories:
+  output: release
+  buildResources: resources/build
+files:
+  - dist/**/*
+  - "!dist/**/*.map"
+  - package.json
+  - node_modules/koffi/**/*
+# koffi je nativní modul a simulační proces běží jako Node (ELECTRON_RUN_AS_NODE) –
+# bez asaru odpadají problémy s rozbalováním .node souborů.
+asar: false
+extraResources:
+  - from: knihovna/ukazky
+    to: ukazky
+  - from: resources/ngspice
+    to: ngspice
+    filter: ["**/*", "!README.md"]
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  artifactName: NotImportant-Circuit-Studio-${version}-${arch}.${ext}
+portable:
+  artifactName: NotImportant-Circuit-Studio-${version}-${arch}-prenosna.${ext}
+nsis:
+  artifactName: NotImportant-Circuit-Studio-${version}-${arch}-instalator.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: NotImportant Circuit Studio
+linux:
+  target: [AppImage]
+  category: Education
+# Aktualizace z aplikace (electron-updater): vydání na GitHubu. CI nahraje instalátor,
+# .blockmap a latest.yml do vydání v<verze>; aplikace si je odtud stáhne sama.
+publish:
+  provider: github
+  owner: ItIsNotImportant-02
+  repo: notimportant-circuit-studio
+  releaseType: release

@@ -1,0 +1,35 @@
+{
+  "cas": "2026-12-01T23:11:40.342Z",
+  "vysledky": [
+    {
+      "test": "t-fm",
+      "vzorec": "fm",
+      "sada": {},
+      "ok": true,
+      "ocekavano": 1591.5494309189535,
+      "zmereno": 1591.5256790395165,
+      "odchylka": 0.0237518794369862
+    },
+    {
+      "test": "t-fm",
+      "vzorec": "fm",
+      "sada": {
+        "R": "10k",
+        "C": "1n"
+      },
+      "ok": true,
+      "ocekavano": 15915.494309189533,
+      "zmereno": 15915.250722870374,
+      "odchylka": 0.24358631915856677
+    },
+    {
+      "test": "t-prenos-fm",
+      "vzorec": "prenos_fm",
+      "sada": {},
+      "ok": true,
+      "ocekavano": 0.7071067811865475,
+      "zmereno": 0.7071067808372046,
+      "odchylka": 3.493428879508542e-10
+    }
+  ]
+}

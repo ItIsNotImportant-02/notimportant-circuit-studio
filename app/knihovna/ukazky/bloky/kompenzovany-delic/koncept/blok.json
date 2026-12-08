@@ -1,0 +1,343 @@
+{
+  "schema": "nics-blok/1",
+  "id": "kompenzovany-delic",
+  "nazev": "Kompenzovaný dělič",
+  "popis": "Dělič s kapacitami – sonda osciloskopu 10 : 1 a vstup osciloskopu.",
+  "predmet": "EMB",
+  "kapitola": "Osciloskop, sondy",
+  "autor": "Jakub",
+  "verze": "koncept",
+  "porty": [
+    {
+      "id": "IN",
+      "smer": "vstup",
+      "typ": "analog",
+      "popis": "hrot sondy"
+    },
+    {
+      "id": "OUT",
+      "smer": "vystup",
+      "typ": "analog",
+      "popis": "vstup osciloskopu"
+    },
+    {
+      "id": "GND",
+      "smer": "zem",
+      "typ": "analog"
+    }
+  ],
+  "parametry": [
+    {
+      "id": "R1",
+      "jednotka": "Ω",
+      "vychozi": "9Meg",
+      "popis": "odpor sondy"
+    },
+    {
+      "id": "C1",
+      "jednotka": "F",
+      "vychozi": "2.222p",
+      "popis": "kompenzační kapacita sondy"
+    },
+    {
+      "id": "R2",
+      "jednotka": "Ω",
+      "vychozi": "1Meg",
+      "popis": "vstupní odpor osciloskopu"
+    },
+    {
+      "id": "C2",
+      "jednotka": "F",
+      "vychozi": "20p",
+      "popis": "vstupní kapacita osciloskopu + kabel"
+    }
+  ],
+  "vnitrek": {
+    "soucastky": [
+      {
+        "ref": "P_IN",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "IN",
+          "smer": "vstup"
+        },
+        "piny": [
+          "IN"
+        ],
+        "umisteni": {
+          "x": 0,
+          "y": 0,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "R1",
+        "typ": "rezistor",
+        "hodnoty": {
+          "hodnota": "{R1}",
+          "tolerance": "1",
+          "tk": "100",
+          "pmax": "0.25",
+          "lpar": "0",
+          "cpar": "0"
+        },
+        "piny": [
+          "IN",
+          "OUT"
+        ],
+        "umisteni": {
+          "x": 6,
+          "y": 4,
+          "rot": 90
+        }
+      },
+      {
+        "ref": "C1",
+        "typ": "kondenzator",
+        "hodnoty": {
+          "hodnota": "{C1}",
+          "tolerance": "10",
+          "esr": "10m",
+          "rleak": "1G",
+          "umax": "50"
+        },
+        "piny": [
+          "IN",
+          "OUT"
+        ],
+        "umisteni": {
+          "x": 12,
+          "y": 4,
+          "rot": 90
+        }
+      },
+      {
+        "ref": "R2",
+        "typ": "rezistor",
+        "hodnoty": {
+          "hodnota": "{R2}",
+          "tolerance": "1",
+          "tk": "100",
+          "pmax": "0.25",
+          "lpar": "0",
+          "cpar": "0"
+        },
+        "piny": [
+          "OUT",
+          "GND"
+        ],
+        "umisteni": {
+          "x": 6,
+          "y": 14,
+          "rot": 90
+        }
+      },
+      {
+        "ref": "C2",
+        "typ": "kondenzator",
+        "hodnoty": {
+          "hodnota": "{C2}",
+          "tolerance": "10",
+          "esr": "10m",
+          "rleak": "1G",
+          "umax": "50"
+        },
+        "piny": [
+          "OUT",
+          "GND"
+        ],
+        "umisteni": {
+          "x": 12,
+          "y": 14,
+          "rot": 90
+        }
+      },
+      {
+        "ref": "P_OUT",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "OUT",
+          "smer": "vystup"
+        },
+        "piny": [
+          "OUT"
+        ],
+        "umisteni": {
+          "x": 18,
+          "y": 9,
+          "rot": 0
+        }
+      },
+      {
+        "ref": "P_GND",
+        "typ": "port",
+        "hodnoty": {
+          "nazev": "GND",
+          "smer": "zem"
+        },
+        "piny": [
+          "GND"
+        ],
+        "umisteni": {
+          "x": 9,
+          "y": 20,
+          "rot": 0
+        }
+      }
+    ],
+    "bloky": [],
+    "kresba": {
+      "vodice": [
+        {
+          "id": "w1",
+          "body": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 12,
+              "y": 0
+            },
+            {
+              "x": 12,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "body": [
+            {
+              "x": 6,
+              "y": 0
+            },
+            {
+              "x": 6,
+              "y": 1
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "body": [
+            {
+              "x": 6,
+              "y": 7
+            },
+            {
+              "x": 6,
+              "y": 11
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "body": [
+            {
+              "x": 12,
+              "y": 7
+            },
+            {
+              "x": 12,
+              "y": 11
+            }
+          ]
+        },
+        {
+          "id": "w5",
+          "body": [
+            {
+              "x": 6,
+              "y": 9
+            },
+            {
+              "x": 12,
+              "y": 9
+            }
+          ]
+        },
+        {
+          "id": "w6",
+          "body": [
+            {
+              "x": 12,
+              "y": 9
+            },
+            {
+              "x": 18,
+              "y": 9
+            }
+          ]
+        },
+        {
+          "id": "w7",
+          "body": [
+            {
+              "x": 6,
+              "y": 17
+            },
+            {
+              "x": 6,
+              "y": 20
+            },
+            {
+              "x": 12,
+              "y": 20
+            },
+            {
+              "x": 12,
+              "y": 17
+            }
+          ]
+        }
+      ],
+      "navesti": []
+    }
+  },
+  "vzorce": [
+    {
+      "id": "prenos",
+      "nazev": "Přenos (stejnosměrný)",
+      "latex": "K = \\frac{R_2}{R_1 + R_2}",
+      "vyraz": "R2 / (R1 + R2)"
+    },
+    {
+      "id": "prenos_vf",
+      "nazev": "Přenos na vysokých kmitočtech",
+      "latex": "K_\\infty = \\frac{C_1}{C_1 + C_2}",
+      "vyraz": "C1 / (C1 + C2)"
+    },
+    {
+      "id": "c1_komp",
+      "nazev": "Podmínka kompenzace",
+      "latex": "R_1 C_1 = R_2 C_2 \\Rightarrow C_1 = \\frac{R_2 C_2}{R_1}",
+      "vyraz": "R2 * C2 / R1",
+      "jednotka": "F"
+    }
+  ],
+  "charakteristiky": [
+    {
+      "id": "bode",
+      "nazev": "Frekvenční charakteristika",
+      "druh": "ac",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND",
+      "od": "10",
+      "do": "100Meg",
+      "bodu": 200
+    },
+    {
+      "id": "obdelnik",
+      "nazev": "Odezva na obdélník",
+      "druh": "tran",
+      "vstup": "IN",
+      "vystup": "OUT",
+      "zem": "GND",
+      "od": "0",
+      "do": "200u",
+      "buzeni": "1"
+    }
+  ]
+}

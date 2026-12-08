@@ -11,7 +11,7 @@
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ SIMULÁTOR  Soubor Úpravy Zobrazit Simulace Knihovna Předvolby Nápověda       │
+│ NOTIMPORTANT CIRCUIT STUDIO  Soubor Úpravy Zobrazit Simulace Knihovna Předvolby Nápověda       │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │ KRESLENÍ │ SOUČÁSTKY        │ BLOKY          │ PŘÍSTROJE    │ SIMULACE  │ MODELY · POHLED │
 │ výběr    │ R C L U I zem …  │ Vložit blok ▾  │ V A osc Bode │ analýza ▾ │ Ideální/Reálné/Díly │
