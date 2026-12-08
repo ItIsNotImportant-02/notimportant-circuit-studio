@@ -510,7 +510,7 @@ test('graf DC rozmítání: volba veličin na osách X a Y (chyba 67)', async ({
   const o = structuredClone(DELIC);
   o.id = 'delic-dc-e2e';
   o.nazev = 'Dělič DC';
-  o.analyzy = [{ typ: 'dc', zdroj: 'PS1', od: '0', do: '10', krok: '1' }] as typeof o.analyzy;
+  o.analyzy = [{ typ: 'dc', zdroj: 'PS1', od: '0', do: '10', krok: '1' }] as unknown as typeof o.analyzy;
   await page.request.post('/api/ulozObvod', { data: [o] });
   await page.goto('/');
   await page.getByTestId('obvod-delic-dc-e2e').click();
