@@ -107,7 +107,30 @@ export const schemaObvodu = z.object({
     napajeni: z.record(z.string(), z.string()).optional(),
   }),
   pristroje: z.array(z.object({ id: z.string(), typ: z.enum(['multimetr', 'osciloskop', 'generator', 'zdroj_lab', 'bode', 'wattmetr', 'logicky_analyzator']), ref: z.string().optional(), nastaveni: z.record(z.string(), z.unknown()) })).optional(),
-  grafy: z.object({ dc: z.object({ x: z.string(), y: z.array(z.string()), logY: z.boolean().optional() }).optional() }).optional(),
+  grafy: z
+    .object({
+      dc: z.object({ x: z.string(), y: z.array(z.string()), logY: z.boolean().optional() }).optional(),
+      panely: z
+        .array(
+          z.object({
+            id: z.string(),
+            nazev: z.string().optional(),
+            analyza: z.enum(['tran', 'dc', 'ac']).optional(),
+            x: z.string().optional(),
+            logX: z.boolean().optional(),
+            logY: z.boolean().optional(),
+            popisX: z.string().optional(),
+            popisY: z.string().optional(),
+            rozsahX: z.object({ min: z.number().optional(), max: z.number().optional() }).optional(),
+            rozsahY: z.object({ min: z.number().optional(), max: z.number().optional() }).optional(),
+            bezMrizky: z.boolean().optional(),
+            vyska: z.number().optional(),
+            rady: z.array(z.object({ id: z.string(), barva: z.string().optional(), jas: z.number().optional(), tloustka: z.number().optional(), skryta: z.boolean().optional(), body: z.boolean().optional(), carkovana: z.boolean().optional() })),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
   upraveno: z.string().optional(),
 });
 

@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { G, Znacka } from '../symboly';
+import { pridejDoGrafu, panelyObvodu } from '../grafy';
 import { useStav } from '../stav';
 import { polohyPinuSoucastky, polohyPinuBloku, symbolBloku, pravouhlaTrasa, aktualizujPiny, transformuj, type OdvozeneSite } from '../../jadro/geometrie';
 import { definice, vychoziHodnoty, dalsiRef, vychoziMinusZem } from '../../jadro/soucastky';
@@ -758,6 +759,8 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
   const osaVodice = useRef<'h' | 'v' | undefined>(undefined);
   const trasa = (a: Bod, b: Bod) => pravouhlaTrasa(a, b, osaVodice.current === 'v');
   const [sonda, setSonda] = useState<{ bod: Bod; text: string[] }>();
+  /** pravý klik: přidat veličinu do grafu (bod 68) */
+  const [menuGrafu, setMenuGrafu] = useState<{ x: number; y: number; polozky: Array<{ id: string; nazev: string }> }>();
   /** první bod rozkreslené šipky napětí nebo proudu */
   const [startSipky, setStartSipky] = useState<Bod>();
   const ohraniceni = useStav((s) => s.ohraniceni);
@@ -1299,7 +1302,14 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
   const defDucha = nastroj.typ === 'blok' ? defBloku({ blok: nastroj.odkaz }) : undefined;
 
   return (
-    <div ref={ref} className={`paper ${podklad} platno ${nastroj.typ}`} style={{ position: 'absolute', inset: 0, overflow: 'hidden', ...styl }} onPointerDown={mysDolu} onPointerMove={mysPohyb} onPointerUp={mysNahoru} onWheel={kolecko} onDoubleClick={dvojklik} onPointerLeave={() => setKurzor(undefined)} data-testid="platno">
+    <div ref={ref} className={`paper ${podklad} platno ${nastroj.typ}`} style={{ position: 'absolute', inset: 0, overflow: 'hidden', ...styl }} onPointerDown={mysDolu} onPointerMove={mysPohyb} onPointerUp={mysNahoru} onWheel={kolecko} onDoubleClick={dvojklik} onPointerLeave={() => setKurzor(undefined)} onContextMenu={(e) => {
+      const id = vybraneId(e.target as Element);
+      const polozky = id ? velicinyPrvku(id, obvod, site) : [];
+      if (!polozky.length) return;
+      e.preventDefault();
+      const r = ref.current!.getBoundingClientRect();
+      setMenuGrafu({ x: e.clientX - r.left, y: e.clientY - r.top, polozky });
+    }} data-testid="platno">
       <svg width="100%" height="100%" role="img" aria-label={`Schéma: ${obvod.soucastky.length} součástek, ${obvod.bloky.length} bloků`} style={{ fontFamily: 'var(--font-ui)' }}>
         <g transform={`translate(${posun.x},${posun.y}) scale(${zoom})`}>
           <Schema obvod={obvod} site={site} elektrika={elektrika} vyber={vyber} rozbalene={vsechnyRozbalene} defBloku={defBloku} animace={predvolby?.animaceProudu !== false} nastaveni={nastaveniVelicin} zobrazeniPopisku={zobrazeniPopisku} interaktivni ramecek={ramecekBloku} navestiPortu={ramecekBloku ? 'ztlumit' : undefined} />
@@ -1414,7 +1424,73 @@ export function Platno({ elektrika }: { elektrika?: Elektrika }) {
         </div>
       )}
       {prejmenovat && <DialogPrejmenovani id={prejmenovat} obvod={obvod} onKonec={() => setPrejmenovat(undefined)} />}
+      {menuGrafu && <MenuGrafu {...menuGrafu} onKonec={() => setMenuGrafu(undefined)} />}
     </div>
+  );
+}
+
+/** Veličiny, které jde z prvku schématu přidat do grafu (bod 68). */
+function velicinyPrvku(id: string, obvod: Obvod, site: OdvozeneSite | undefined): Array<{ id: string; nazev: string }> {
+  const druh = id.slice(0, 2);
+  const klic = id.slice(2);
+  const uzel = (u: string | undefined) => (u && u !== '0' ? [{ id: `u:${u}`, nazev: `U(${u}) proti GND` }] : []);
+  if (druh === 'a:') {
+    const s = obvod.kresba?.sipky?.find((x) => x.id === klic);
+    if (!s) return [];
+    return [{ id: `s:${s.id}`, nazev: s.druh === 'napeti' ? `šipka U${s.popis ? `_${s.popis}` : ''}` : `šipka I${s.popis ? `_${s.popis}` : ''}` }];
+  }
+  if (druh === 's:') {
+    const s = obvod.soucastky.find((x) => x.ref === klic);
+    if (!s) return [];
+    const out = s.typ === 'zem' || s.typ === 'port' || s.typ === 'voltmetr' ? [] : [{ id: `i:${s.ref}`, nazev: `I(${s.ref})` }];
+    for (const u of new Set(s.piny)) out.push(...uzel(u));
+    return out;
+  }
+  if (druh === 'w:') return uzel(site?.vodice[klic]);
+  if (druh === 'n:') {
+    const n = obvod.kresba?.navesti.find((x) => x.id === klic);
+    return n && !/^(0|gnd)$/i.test(n.nazev) ? uzel(n.nazev.replace(/[^A-Za-z0-9_]/g, '_')) : [];
+  }
+  return [];
+}
+
+function MenuGrafu({ x, y, polozky, onKonec }: { x: number; y: number; polozky: Array<{ id: string; nazev: string }>; onKonec: () => void }) {
+  const panely = panelyObvodu(useStav((s) => s.obvod));
+  const [cil, setCil] = useState(panely[panely.length - 1]?.id ?? 'novy');
+  const pridej = (v: string, osa: 'x' | 'y') => {
+    pridejDoGrafu(v, osa, cil);
+    onKonec();
+  };
+  return (
+    <>
+      <div style={{ position: 'absolute', inset: 0, zIndex: 40 }} onPointerDown={(e) => { e.stopPropagation(); onKonec(); }} onContextMenu={(e) => { e.preventDefault(); onKonec(); }} />
+      <div className="karta" style={{ position: 'absolute', left: x, top: y, zIndex: 41, padding: 6, minWidth: 220, fontSize: 12, boxShadow: '0 6px 18px rgba(0,0,0,.18)' }} onPointerDown={(e) => e.stopPropagation()} data-testid="menu-grafu">
+        <div className="radek" style={{ gap: 6, marginBottom: 4 }}>
+          <span className="lbl">Přidat do grafu</span>
+          <select className="field" value={cil} onChange={(e) => setCil(e.target.value)} aria-label="Do grafu" style={{ fontSize: 11 }}>
+            {panely.map((p, i) => (
+              <option key={p.id} value={p.id}>
+                {p.nazev ?? `Graf ${i + 1}`}
+              </option>
+            ))}
+            <option value="novy">nový graf</option>
+          </select>
+        </div>
+        {polozky.map((v) => (
+          <div key={v.id} className="radek" style={{ gap: 4, justifyContent: 'space-between', padding: '2px 0' }}>
+            <span className="mono">{v.nazev}</span>
+            <span className="radek" style={{ gap: 3 }}>
+              <button className="btn mal pri" onClick={() => pridej(v.id, 'y')} data-testid={`do-grafu-y-${v.id}`}>
+                na osu Y
+              </button>
+              <button className="btn mal" onClick={() => pridej(v.id, 'x')} data-testid={`do-grafu-x-${v.id}`}>
+                na osu X
+              </button>
+            </span>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 

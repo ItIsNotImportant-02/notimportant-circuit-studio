@@ -1,46 +1,63 @@
 /**
- * Veličiny pro osy grafu DC rozmítání (chyba 67): rozmítané napětí, šipky U a I ze schématu,
- * napětí uzlů a proudy součástek. Každá veličina je vektor přes všechny body rozmítání.
+ * Veličiny pro grafy (body 67 a 68): osa analýzy (čas, kmitočet, rozmítané napětí), šipky U a I ze
+ * schématu, napětí uzlů a proudy součástek. Každá veličina je vektor přes všechny body analýzy;
+ * hodnoty se počítají až na vyžádání (proudy ve vodičích v každém bodě jsou dražší).
  */
 import type { Blok, InstanceBloku, Obvod, VysledekAnalyzy } from '../jadro/model';
 import type { MapaVysledku } from '../jadro/netlist';
-
 import type { OdvozeneSite } from '../jadro/geometrie';
-import { napetiUzlu, proudSoucastky } from '../jadro/vysledky';
+import { napetiUzlu, proudSoucastky, modul } from '../jadro/vysledky';
 import { uzelVBode, indexNapeti, proudSipky } from '../jadro/sipky';
 import { jmenaUzlu, zobrazUzel } from '../jadro/uzly';
 import { proudyVodicu } from './proudy';
 
+export type SkupinaVeliciny = 'Osa' | 'Šipky' | 'Napětí uzlů' | 'Proudy';
+
 export interface VelicinaGrafu {
-  /** sweep | s:<id šipky> | u:<uzel> | i:<ref> */
+  /** osa | s:<id šipky> | u:<uzel> | i:<ref> */
   id: string;
   nazev: string;
-  jednotka: 'V' | 'A';
-  skupina: 'Rozmítání' | 'Šipky' | 'Napětí uzlů' | 'Proudy';
-  y: Array<number | null>;
+  jednotka: string;
+  skupina: SkupinaVeliciny;
+  /** hodnoty (u AC modul) */
+  readonly y: Array<number | null>;
 }
 
-export function velicinyDC(
-  dc: VysledekAnalyzy,
+/** Starší id osy DC rozmítání (bod 67). */
+export const normalizujId = (id: string) => (id === 'sweep' ? 'osa' : id);
+
+function lina(f: () => Array<number | null>): { readonly y: Array<number | null> } {
+  let c: Array<number | null> | undefined;
+  return {
+    get y() {
+      return (c ??= f());
+    },
+  };
+}
+
+export function velicinyAnalyzy(
+  a: VysledekAnalyzy,
   mapa: MapaVysledku,
   obvod: Pick<Obvod, 'soucastky' | 'bloky' | 'kresba'>,
   site: OdvozeneSite | undefined,
   defBloku: (b: InstanceBloku) => Pick<Blok, 'porty' | 'symbol'> | undefined = () => undefined,
 ): VelicinaGrafu[] {
-  const x = dc.vektory[dc.osa ?? '']?.re ?? [];
+  const ac = a.typ === 'ac';
+  const x = a.vektory[a.osa ?? '']?.re ?? [];
   const n = x.length;
   const out: VelicinaGrafu[] = [];
-  const zdroj = dc.osa === 'v-sweep' || !dc.osa ? 'U zdroje' : dc.osa;
-  out.push({ id: 'sweep', nazev: `${zdroj} (rozmítané)`, jednotka: 'V', skupina: 'Rozmítání', y: x });
+  const osa = a.typ === 'tran' ? { nazev: 't', jednotka: 's' } : ac ? { nazev: 'f', jednotka: 'Hz' } : { nazev: a.osa && a.osa !== 'v-sweep' ? a.osa : 'U zdroje (rozmítané)', jednotka: 'V' };
+  out.push({ id: 'osa', ...osa, skupina: 'Osa', y: x });
 
-  const nap = (u: string | undefined): number[] | undefined => (u === undefined ? undefined : u === '0' ? new Array(n).fill(0) : napetiUzlu(dc, mapa, u)?.re);
-  const proudy: Record<string, number[]> = {};
+  const hodnoty = (v: { re: number[]; im?: number[] } | undefined) => (v ? (ac ? modul(v as never) : v.re) : undefined);
+  const nap = (u: string | undefined): { re: number[]; im?: number[] } | undefined => (u === undefined ? undefined : u === '0' ? { re: new Array(n).fill(0), im: ac ? new Array(n).fill(0) : undefined } : napetiUzlu(a, mapa, u));
+  const proudy: Record<string, { re: number[]; im?: number[] }> = {};
   for (const ref of Object.keys(mapa.proudy)) {
-    const v = proudSoucastky(dc, mapa, ref);
-    if (v && v.re.length === n) proudy[ref] = v.re;
+    const v = proudSoucastky(a, mapa, ref);
+    if (v && v.re.length === n) proudy[ref] = v;
   }
+  const bod = (i: number, slozka: 're' | 'im' = 're') => Object.fromEntries(Object.entries(proudy).map(([k, v]) => [k, (slozka === 're' ? v.re : (v.im ?? []))[i] ?? 0]));
 
-  // šipky ze schématu
   const nazvy = jmenaUzlu(obvod.soucastky, obvod.bloky);
   let useky: Array<ReturnType<typeof proudyVodicu>> | undefined;
   for (const s of obvod.kresba?.sipky ?? []) {
@@ -51,38 +68,61 @@ export function velicinyDC(
       const vb = nap(ub);
       if (!va || !vb) continue;
       const index = s.popis ?? indexNapeti(zobrazUzel(ua!, nazvy), zobrazUzel(ub!, nazvy));
-      out.push({ id: `s:${s.id}`, nazev: `U_${index}`, jednotka: 'V', skupina: 'Šipky', y: va.map((v, i) => v - vb[i]) });
+      out.push({
+        id: `s:${s.id}`,
+        nazev: `U_${index}`,
+        jednotka: 'V',
+        skupina: 'Šipky',
+        ...lina(() => {
+          const re = va.re.map((v, i) => v - vb.re[i]);
+          if (!ac) return re;
+          const im = va.re.map((_, i) => (va.im?.[i] ?? 0) - (vb.im?.[i] ?? 0));
+          return re.map((r, i) => Math.hypot(r, im[i]));
+        }),
+      });
     } else {
-      // na součástce stačí její proud; na vodiči rozložení proudů v každém bodě rozmítání
-      const bod = (i: number) => Object.fromEntries(Object.entries(proudy).map(([k, v]) => [k, v[i]]));
       const prvni = proudSipky(obvod, s, bod(0), []);
-      let y: Array<number | null>;
-      let ref = prvni.ref;
-      if (prvni.ref) y = Array.from({ length: n }, (_, i) => proudSipky(obvod, s, bod(i), []).i ?? null);
-      else {
-        useky ??= Array.from({ length: n }, (_, i) => proudyVodicu(obvod, bod(i)));
-        y = useky.map((u, i) => proudSipky(obvod, s, bod(i), u).i ?? null);
-        ref = undefined;
-      }
-      if (y.every((v) => v === null)) continue;
-      out.push({ id: `s:${s.id}`, nazev: `I_${s.popis ?? ref ?? s.id}`, jednotka: 'A', skupina: 'Šipky', y });
+      // AC: proud ve vodiči by potřeboval komplexní rozložení → jen šipky na součástkách
+      if (!prvni.ref && ac) continue;
+      out.push({
+        id: `s:${s.id}`,
+        nazev: `I_${s.popis ?? prvni.ref ?? s.id}`,
+        jednotka: 'A',
+        skupina: 'Šipky',
+        ...lina(() => {
+          if (prvni.ref) {
+            const v = proudy[prvni.ref];
+            if (!v) return new Array(n).fill(null);
+            const znamenko = Math.sign(proudSipky(obvod, s, { [prvni.ref]: 1 }, []).i ?? 1);
+            return ac ? modul(v as never) : v.re.map((x) => znamenko * x);
+          }
+          useky ??= Array.from({ length: n }, (_, i) => proudyVodicu(obvod, bod(i)));
+          return useky.map((u, i) => proudSipky(obvod, s, bod(i), u).i ?? null);
+        }),
+      });
     }
   }
   for (const u of Object.keys(mapa.uzly)) {
     if (u === '0') continue;
     const v = nap(u);
-    if (v) out.push({ id: `u:${u}`, nazev: `U(${u})`, jednotka: 'V', skupina: 'Napětí uzlů', y: v });
+    if (v) out.push({ id: `u:${u}`, nazev: `U(${u})`, jednotka: 'V', skupina: 'Napětí uzlů', ...lina(() => hodnoty(v)!) });
   }
-  for (const [ref, v] of Object.entries(proudy)) out.push({ id: `i:${ref}`, nazev: `I(${ref})`, jednotka: 'A', skupina: 'Proudy', y: v });
+  for (const [ref, v] of Object.entries(proudy)) out.push({ id: `i:${ref}`, nazev: `I(${ref})`, jednotka: 'A', skupina: 'Proudy', ...lina(() => hodnoty(v)!) });
   return out;
 }
 
-/** Výchozí osy: X = rozmítání, Y = první šipka proudu, jinak vybrané uzly. */
+/** Zpětná kompatibilita (bod 67). */
+export function velicinyDC(...a: Parameters<typeof velicinyAnalyzy>): VelicinaGrafu[] {
+  return velicinyAnalyzy(...a).map((v) => (v.id === 'osa' ? Object.assign(v, { id: 'sweep' }) : v));
+}
+
+/** Výchozí osy: X = osa analýzy (u DC šipka U, je-li i šipka I), Y = šipka proudu, jinak vybrané uzly. */
 export function vychoziOsyDC(veliciny: VelicinaGrafu[], uzly: string[]): { x: string; y: string[] } {
+  const osa = veliciny.find((v) => v.skupina === 'Osa')?.id ?? 'osa';
   const sipkaI = veliciny.find((v) => v.skupina === 'Šipky' && v.jednotka === 'A');
   if (sipkaI) {
     const sipkaU = veliciny.find((v) => v.skupina === 'Šipky' && v.jednotka === 'V');
-    return { x: sipkaU?.id ?? 'sweep', y: [sipkaI.id] };
+    return { x: sipkaU?.id ?? osa, y: [sipkaI.id] };
   }
-  return { x: 'sweep', y: uzly.map((u) => `u:${u}`).filter((id) => veliciny.some((v) => v.id === id)) };
+  return { x: osa, y: uzly.map((u) => `u:${u}`).filter((id) => veliciny.some((v) => v.id === id)) };
 }

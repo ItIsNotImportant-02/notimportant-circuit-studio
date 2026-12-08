@@ -62,8 +62,8 @@ test('kompenzace sondy: přechodový děj vykreslí graf', async ({ page }) => {
   await page.getByTestId('obvod-kompenzace-sondy').click();
   await page.getByTestId('spustit').click();
   await page.getByRole('tab', { name: 'Grafy' }).click();
-  await expect(page.getByTestId('graf-tran')).toBeVisible();
-  await expect(page.getByTestId('graf-tran').locator('canvas').first()).toBeVisible();
+  await expect(page.getByTestId('panel-grafu').first()).toBeVisible();
+  await expect(page.getByTestId('panel-grafu').first().locator('canvas').first()).toBeVisible();
 });
 
 test('karta bloku: ověření vzorec vs. ngspice projde', async ({ page }) => {
@@ -506,7 +506,7 @@ test('mínus laboratorního zdroje je zem: obvod bez značky země měří (chyb
   await expect(page.getByTestId('stav-chyby')).toContainText('0 chyb');
 });
 
-test('graf DC rozmítání: volba veličin na osách X a Y (chyba 67)', async ({ page }) => {
+test('grafy: pravým klikem do grafu, více grafů, osa X, barva a nastavení (chyby 67, 68)', async ({ page }) => {
   const o = structuredClone(DELIC);
   o.id = 'delic-dc-e2e';
   o.nazev = 'Dělič DC';
@@ -516,17 +516,30 @@ test('graf DC rozmítání: volba veličin na osách X a Y (chyba 67)', async ({
   await page.getByTestId('obvod-delic-dc-e2e').click();
   await page.getByTestId('spustit').click();
   await page.getByRole('tab', { name: 'Grafy' }).click();
-  await expect(page.getByTestId('graf-dc')).toBeVisible();
-  // proud R1 na osu Y, napětí uzlu na osu X
-  await page.getByTestId('osa-y').locator('summary').click();
-  await page.getByTestId('osa-y').getByText('I(R1) [A]').click();
-  const x = page.getByTestId('osa-x');
-  const moznost = await x.locator('option', { hasText: /^U\(/ }).first().getAttribute('value');
+  // výchozí graf DC rozmítání
+  await expect(page.getByTestId('panel-grafu')).toHaveCount(1);
+  // pravý klik na R1 → proud do nového grafu
+  await page.locator('[data-ref="R1"]').first().click({ button: 'right' });
+  await expect(page.getByTestId('menu-grafu')).toBeVisible();
+  await page.getByTestId('menu-grafu').getByLabel('Do grafu').selectOption('novy');
+  await page.getByTestId('do-grafu-y-i:R1').click();
+  await expect(page.getByTestId('panel-grafu')).toHaveCount(2);
+  const druhy = page.getByTestId('panel-grafu').nth(1);
+  await expect(druhy.getByTestId('krivka')).toContainText('I(R1)');
+  // na osu X napětí uzlu, log Y, barva, nastavení rozsahu
+  const x = druhy.getByTestId('osa-x');
+  const moznost = await x.locator('option', { hasText: /^U\(A\)/ }).first().getAttribute('value');
   await x.selectOption(moznost!);
-  await expect(page.getByTestId('osa-y').locator('summary')).toContainText('I(R1)');
-  await page.getByTestId('osa-y').locator('summary').click();
-  await expect(page.getByTestId('graf-dc').locator('canvas').first()).toBeVisible();
-  await page.getByTestId('graf-dc').screenshot({ path: process.env.E2E_SNIMEK ?? '/dev/null' }).catch(() => undefined);
+  await druhy.getByLabel('Barva I(R1)').fill('#ff0000');
+  await druhy.getByTestId('nastaveni-grafu').click();
+  await druhy.getByLabel('Y od').fill('0');
+  await druhy.getByLabel('Y od').blur();
+  await expect(druhy.locator('canvas').first()).toBeVisible();
+  await druhy.locator('canvas').first().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: process.env.E2E_SNIMEK ?? '/dev/null' }).catch(() => undefined);
+  // druhý graf jde odebrat
+  await druhy.getByTestId('odebrat-graf').click();
+  await expect(page.getByTestId('panel-grafu')).toHaveCount(1);
 });
 
 test('Předvolby: zoom rozhraní, pás nástrojů, rozložení panelů (chyby 38–40)', async ({ page }) => {

@@ -231,9 +231,48 @@ export interface Obvod {
   analyzy: Analyza[];
   simulace: NastaveniSimulace;
   pristroje?: Pristroj[];
-  /** nastavení grafů (chyba 67): veličiny na osách DC rozmítání (sweep, s:<šipka>, u:<uzel>, i:<ref>) */
-  grafy?: { dc?: NastaveniOsGrafu };
+  /**
+   * nastavení grafů: `panely` jsou uživatelské grafy (bod 68), `dc` starší volba os DC rozmítání (bod 67).
+   * Veličiny: osa (čas/kmitočet/rozmítané napětí), s:<šipka>, u:<uzel>, i:<ref>.
+   */
+  grafy?: { dc?: NastaveniOsGrafu; panely?: PanelGrafu[] };
   upraveno?: string;
+}
+
+export interface KrivkaGrafu {
+  /** veličina (s:<šipka>, u:<uzel>, i:<ref>) */
+  id: string;
+  /** barva čáry (#rrggbb), jinak podle pořadí */
+  barva?: string;
+  /** jas / sytost čáry 0.1–1 */
+  jas?: number;
+  tloustka?: number;
+  skryta?: boolean;
+  /** body v místech výpočtu */
+  body?: boolean;
+  /** čárkovaná */
+  carkovana?: boolean;
+}
+
+export interface PanelGrafu {
+  id: string;
+  nazev?: string;
+  /** analýza, ze které graf kreslí; bez ní první dostupná (přechodový děj, DC, AC) */
+  analyza?: 'tran' | 'dc' | 'ac';
+  /** veličina na ose X; bez ní osa analýzy (čas, kmitočet, rozmítané napětí) */
+  x?: string;
+  logX?: boolean;
+  logY?: boolean;
+  /** vlastní popisky os (jinak z veličin) */
+  popisX?: string;
+  popisY?: string;
+  /** pevný rozsah os (prázdné = automaticky) */
+  rozsahX?: { min?: number; max?: number };
+  rozsahY?: { min?: number; max?: number };
+  /** skrýt mřížku */
+  bezMrizky?: boolean;
+  vyska?: number;
+  rady: KrivkaGrafu[];
 }
 
 export interface NastaveniOsGrafu {
