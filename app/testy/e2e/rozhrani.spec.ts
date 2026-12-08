@@ -506,6 +506,29 @@ test('mínus laboratorního zdroje je zem: obvod bez značky země měří (chyb
   await expect(page.getByTestId('stav-chyby')).toContainText('0 chyb');
 });
 
+test('graf DC rozmítání: volba veličin na osách X a Y (chyba 67)', async ({ page }) => {
+  const o = structuredClone(DELIC);
+  o.id = 'delic-dc-e2e';
+  o.nazev = 'Dělič DC';
+  o.analyzy = [{ typ: 'dc', zdroj: 'PS1', od: '0', do: '10', krok: '1' }] as typeof o.analyzy;
+  await page.request.post('/api/ulozObvod', { data: [o] });
+  await page.goto('/');
+  await page.getByTestId('obvod-delic-dc-e2e').click();
+  await page.getByTestId('spustit').click();
+  await page.getByRole('tab', { name: 'Grafy' }).click();
+  await expect(page.getByTestId('graf-dc')).toBeVisible();
+  // proud R1 na osu Y, napětí uzlu na osu X
+  await page.getByTestId('osa-y').locator('summary').click();
+  await page.getByTestId('osa-y').getByText('I(R1) [A]').click();
+  const x = page.getByTestId('osa-x');
+  const moznost = await x.locator('option', { hasText: /^U\(/ }).first().getAttribute('value');
+  await x.selectOption(moznost!);
+  await expect(page.getByTestId('osa-y').locator('summary')).toContainText('I(R1)');
+  await page.getByTestId('osa-y').locator('summary').click();
+  await expect(page.getByTestId('graf-dc').locator('canvas').first()).toBeVisible();
+  await page.getByTestId('graf-dc').screenshot({ path: process.env.E2E_SNIMEK ?? '/dev/null' }).catch(() => undefined);
+});
+
 test('Předvolby: zoom rozhraní, pás nástrojů, rozložení panelů (chyby 38–40)', async ({ page }) => {
   await otevriDelic(page);
   // pravé tlačítko na pásu otevře Předvolby u editoru pásu

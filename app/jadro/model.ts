@@ -231,7 +231,15 @@ export interface Obvod {
   analyzy: Analyza[];
   simulace: NastaveniSimulace;
   pristroje?: Pristroj[];
+  /** nastavení grafů (chyba 67): veličiny na osách DC rozmítání (sweep, s:<šipka>, u:<uzel>, i:<ref>) */
+  grafy?: { dc?: NastaveniOsGrafu };
   upraveno?: string;
+}
+
+export interface NastaveniOsGrafu {
+  x: string;
+  y: string[];
+  logY?: boolean;
 }
 
 export function novyObvod(id: string, nazev: string): Obvod {

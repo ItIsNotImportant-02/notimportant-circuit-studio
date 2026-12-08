@@ -122,6 +122,27 @@ function bezSiti(o: Obvod & { site?: unknown }): BezSiti {
   return zbytek;
 }
 
+function ngspiceBezi(info: Stav['info']): boolean {
+  return !!(info?.ngspice && !(info.ngspice as { chyba?: string }).chyba);
+}
+
+/**
+ * Stav ngspice pro stavový řádek. Simulační proces startuje souběžně s oknem (a v režimu na pozadí
+ * i později), takže první dotaz může selhat: zkoušet znovu, dokud ngspice neodpoví.
+ */
+async function nactiInfo(set: (z: Partial<Stav>) => void, pokusu = 8): Promise<void> {
+  for (let i = 0; i < pokusu; i++) {
+    try {
+      const info = await api.info();
+      set({ info });
+      if (ngspiceBezi(info)) return;
+    } catch {
+      /* IPC ještě není připravené */
+    }
+    if (i + 1 < pokusu) await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+  }
+}
+
 export const useStav = create<Stav>((set, get) => ({
   obrazovka: { typ: 'domov' },
   bloky: new Map(),
@@ -163,7 +184,7 @@ export const useStav = create<Stav>((set, get) => ({
   async start() {
     const predvolby = await api.nactiPredvolby();
     set({ predvolby });
-    api.info().then((info) => set({ info })).catch(() => undefined);
+    void nactiInfo(set);
     if (predvolby.pracovniProstor) {
       try {
         await get().obnovPrehled();
@@ -323,6 +344,8 @@ export const useStav = create<Stav>((set, get) => ({
       if (beh !== cisloBehu) return;
       const tran = v.analyzy.find((a) => a.typ === 'tran');
       set({ vysledek: v, cas: tran ? undefined : get().cas });
+      // simulace prošla → ngspice běží; stav ve stavovém řádku mohl zůstat z neúspěšného startu (chyba 67)
+      if (v.ok && !ngspiceBezi(get().info)) void nactiInfo(set, 1);
       if (!v.ok && !m.tichy) get().hlaska(v.hlaseni.find((h) => h.uroven === 'chyba')?.zprava ?? 'Simulace selhala.', 'chyba');
       if (!v.ok && v.hlaseni.length) set({ zalozka: 'zpravy' });
     } catch (e) {

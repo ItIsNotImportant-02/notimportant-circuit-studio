@@ -153,3 +153,37 @@ describe('správa bloků (chyba 59)', () => {
     expect((await p.seznamBloku()).map((b) => b.id)).toEqual(['delic']);
   });
 });
+
+describe('osy grafu DC rozmítání (chyba 67)', () => {
+  it('VA charakteristika diody: X = šipka U_AK, Y = šipka I', async () => {
+    const { velicinyDC, vychoziOsyDC } = await import('../../rozhrani/velicinyGrafu');
+    const { polohyPinuSoucastky } = await import('../../jadro/geometrie');
+    const { najdiAnalyzu } = await import('../../jadro/vysledky');
+    const o = novyObvod('d', 'd');
+    o.soucastky = [
+      { ref: 'V1', typ: 'zdroj_napeti', hodnoty: { dc: '1' }, piny: ['A', '0'] },
+      { ref: 'R1', typ: 'rezistor', hodnoty: { hodnota: '10' }, piny: ['A', 'K0'] },
+      { ref: 'D1', typ: 'dioda', hodnoty: {}, piny: ['K0', '0'], umisteni: { x: 10, y: 10, rot: 0 } } as Soucastka,
+    ];
+    o.analyzy = [{ typ: 'dc', zdroj: 'V1', od: '0', do: '2', krok: '0.1' }];
+    const pp = polohyPinuSoucastky(o.soucastky[2]);
+    o.kresba = { vodice: [], navesti: [], sipky: [
+      { id: 'su', druh: 'napeti', a: pp[0], b: pp[1], popis: 'AK' },
+      { id: 'si', druh: 'proud', a: pp[0], b: pp[1], popis: 'A' },
+    ] } as unknown as Obvod['kresba'];
+    const v = await simulujObvod(o, sim, {}, { uroven: 'realna' });
+    expect(v.ok).toBe(true);
+    const vel = velicinyDC(najdiAnalyzu(v, 'dc')!, v.mapa!, o, undefined);
+    const u = vel.find((x) => x.id === 's:su')!;
+    const i = vel.find((x) => x.id === 's:si')!;
+    expect(u.nazev).toBe('U_AK');
+    expect(i.nazev).toBe('I_A');
+    // na konci rozmítání vede: U_AK ≈ 0,6–0,9 V, I = (2 V − U_AK) / 10 Ω
+    const n = u.y.length - 1;
+    expect(u.y[n]!).toBeGreaterThan(0.5);
+    expect(u.y[n]!).toBeLessThan(1);
+    expect(i.y[n]!).toBeCloseTo((2 - u.y[n]!) / 10, 3);
+    expect(vel.some((x) => x.id === 'i:D1')).toBe(true);
+    expect(vychoziOsyDC(vel, [])).toEqual({ x: 's:su', y: ['s:si'] });
+  });
+});

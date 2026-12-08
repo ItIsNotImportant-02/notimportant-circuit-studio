@@ -9,7 +9,9 @@ import { najdiAnalyzu, napetiUzlu, modulDb, fazeStupne, napetiPracovnihoBodu, pr
 import { formatujHodnotu } from '../../jadro/jednotky';
 import { definice } from '../../jadro/soucastky';
 import type { VysledekObvodu } from '../../jadro/simulace';
-import type { Obvod } from '../../jadro/model';
+import type { NastaveniOsGrafu, Obvod, VysledekAnalyzy } from '../../jadro/model';
+import type { MapaVysledku } from '../../jadro/netlist';
+import { velicinyDC, vychoziOsyDC, type VelicinaGrafu } from '../velicinyGrafu';
 import { api } from '../api';
 
 const fh = (x: number | undefined, j: string, c = 4) => (x === undefined || !Number.isFinite(x) ? '—' : formatujHodnotu(x, j, { cislic: c }));
@@ -233,12 +235,7 @@ function Grafy({ v }: { v: VysledekObvodu }) {
             <MereniPrubehu t={tran.vektory.time?.re ?? []} uzly={vybrane} v={(u) => napetiUzlu(tran, mapa, u)?.re} />
           </div>
         )}
-        {dc && vybrane.length > 0 && (
-          <div>
-            <div className="lbl">DC rozmítání</div>
-            <Graf x={dc.vektory[dc.osa ?? '']?.re ?? []} rady={vybrane.map((u) => ({ nazev: u, y: napetiUzlu(dc, mapa, u)?.re ?? [], jednotka: 'V' }))} osaX={dc.osa ?? 'x'} vyska={200} />
-          </div>
-        )}
+        {dc && <GrafDC dc={dc} mapa={mapa} uzly={vybrane} />}
         {noise && (
           <div>
             <div className="lbl">Šum – spektrální hustota na výstupu</div>
@@ -247,6 +244,94 @@ function Grafy({ v }: { v: VysledekObvodu }) {
         )}
         {!acData && !tran && !dc && !noise && !sweep && <div className="dim">Grafy jsou pro analýzy DC, AC a přechodový děj. Vyber analýzu v pásu nástrojů a spusť simulaci (F5).</div>}
       </div>
+    </div>
+  );
+}
+
+/** Graf DC rozmítání s volbou veličin na osách (chyba 67): šipky U a I, uzly, proudy součástek. */
+function GrafDC({ dc, mapa, uzly }: { dc: VysledekAnalyzy; mapa: MapaVysledku; uzly: string[] }) {
+  const obvod = useStav((s) => s.obvod);
+  const site = useStav((s) => s.site);
+  const defBloku = useStav((s) => s.defBloku);
+  const veliciny = useMemo(() => (obvod ? velicinyDC(dc, mapa, obvod, site, defBloku) : []), [dc, mapa, obvod?.soucastky, obvod?.bloky, obvod?.kresba, site, defBloku]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ulozene = obvod?.grafy?.dc;
+  const platne = (id: string) => veliciny.some((v) => v.id === id);
+  const vychozi = vychoziOsyDC(veliciny, uzly);
+  const osy = ulozene && platne(ulozene.x) && ulozene.y.some(platne) ? { ...ulozene, y: ulozene.y.filter(platne) } : { ...vychozi, logY: false };
+  const nastav = (z: Partial<NastaveniOsGrafu>) => {
+    const o = useStav.getState().obvod;
+    if (!o) return;
+    useStav.setState({ obvod: { ...o, grafy: { ...o.grafy, dc: { ...osy, ...z } } }, neulozeno: true });
+  };
+  const vx = veliciny.find((v) => v.id === osy.x) ?? veliciny[0];
+  const vy = osy.y.map((id) => veliciny.find((v) => v.id === id)!).filter(Boolean);
+  const data = useMemo(() => {
+    if (!vx) return undefined;
+    // osa X musí růst: body seřadit podle X (U_AK, proud…)
+    const poradi = vx.y.map((_, i) => i).filter((i) => vx.y[i] != null && Number.isFinite(vx.y[i]!));
+    poradi.sort((a, b) => (vx.y[a] as number) - (vx.y[b] as number));
+    const jednotkaY = vy[0]?.jednotka;
+    return {
+      x: poradi.map((i) => vx.y[i] as number),
+      rady: vy.map((v) => ({ nazev: v.nazev, y: poradi.map((i) => v.y[i]), jednotka: v.jednotka, osa: v.jednotka === jednotkaY ? ('y' as const) : ('y2' as const) })),
+    };
+  }, [vx, vy.map((v) => v.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!vx) return null;
+  const skupiny = [...new Set(veliciny.map((v) => v.skupina))];
+  const popisOsy = (v: VelicinaGrafu) => `${v.nazev} [${v.jednotka}]`;
+  const y1 = vy.filter((v) => v.jednotka === vy[0]?.jednotka);
+  const y2 = vy.filter((v) => v.jednotka !== vy[0]?.jednotka);
+  return (
+    <div data-testid="graf-dc">
+      <div className="radek" style={{ gap: 10, flexWrap: 'wrap', marginBottom: 4 }}>
+        <span className="lbl">DC rozmítání</span>
+        <label className="radek" style={{ gap: 4, fontSize: 12 }}>
+          Osa X
+          <select className="field" value={vx.id} onChange={(e) => nastav({ x: e.target.value })} aria-label="Osa X" data-testid="osa-x">
+            {skupiny.map((g) => (
+              <optgroup key={g} label={g}>
+                {veliciny.filter((v) => v.skupina === g).map((v) => (
+                  <option key={v.id} value={v.id}>{popisOsy(v)}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <details className="vyber-osy" data-testid="osa-y" style={{ position: 'relative' }}>
+          <summary style={{ fontSize: 12, cursor: 'pointer' }}>Osa Y: {vy.map((v) => v.nazev).join(', ') || '—'}</summary>
+          <div className="sloupec" style={{ gap: 2, fontSize: 12, padding: 6, maxHeight: 220, overflow: 'auto', background: 'var(--panel)', border: '1px solid var(--line)', position: 'absolute', top: '100%', left: 0, zIndex: 20, minWidth: 200, boxShadow: '0 4px 12px rgba(0,0,0,.15)' }}>
+            {skupiny.filter((g) => g !== 'Rozmítání').map((g) => (
+              <div key={g} className="sloupec" style={{ gap: 2 }}>
+                <span className="lbl">{g}</span>
+                {veliciny.filter((v) => v.skupina === g).map((v) => (
+                  <label key={v.id} className="radek" style={{ gap: 6 }}>
+                    <input type="checkbox" checked={osy.y.includes(v.id)} onChange={(e) => nastav({ y: e.target.checked ? [...osy.y, v.id] : osy.y.filter((x) => x !== v.id) })} style={{ accentColor: 'var(--accent)' }} />
+                    <span className="mono">{popisOsy(v)}</span>
+                  </label>
+                ))}
+              </div>
+            ))}
+          </div>
+        </details>
+        <label className="radek" style={{ gap: 4, fontSize: 12 }}>
+          <input type="checkbox" checked={!!osy.logY} onChange={(e) => nastav({ logY: e.target.checked })} data-testid="log-y" />
+          log Y
+        </label>
+      </div>
+      {data && vy.length > 0 ? (
+        <Graf
+          x={data.x}
+          rady={data.rady}
+          osaX={popisOsy(vx)}
+          jednotkaX={vx.jednotka}
+          osaY={y1.length ? `${y1.map((v) => v.nazev).join(', ')} [${y1[0].jednotka}]` : undefined}
+          osaY2={y2.length ? `${y2.map((v) => v.nazev).join(', ')} [${y2[0].jednotka}]` : undefined}
+          logY={!!osy.logY}
+          vyska={220}
+        />
+      ) : (
+        <div className="dim">Vyber veličinu pro osu Y.</div>
+      )}
     </div>
   );
 }

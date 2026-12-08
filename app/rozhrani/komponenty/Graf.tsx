@@ -35,7 +35,7 @@ export function dekadyLog(min: number, max: number): number[] {
   return out;
 }
 
-export function Graf({ x, rady, osaX, osaY, jednotkaX = '', logX = false, vyska = 220, kurzor, onKurzor, titulek, osaY2, napoveda }: { x: number[]; rady: Rada[]; osaX: string; osaY?: string; jednotkaX?: string; logX?: boolean; vyska?: number; kurzor?: number; onKurzor?: (x: number) => void; titulek?: string; osaY2?: string; napoveda?: boolean }) {
+export function Graf({ x, rady, osaX, osaY, jednotkaX = '', logX = false, vyska = 220, kurzor, onKurzor, titulek, osaY2, napoveda, logY = false }: { x: number[]; rady: Rada[]; osaX: string; osaY?: string; jednotkaX?: string; logX?: boolean; vyska?: number; kurzor?: number; onKurzor?: (x: number) => void; titulek?: string; osaY2?: string; napoveda?: boolean; logY?: boolean }) {
   const el = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot>(undefined);
   const zpetna = useRef(onKurzor);
@@ -54,7 +54,7 @@ export function Graf({ x, rady, osaX, osaY, jednotkaX = '', logX = false, vyska 
       width: sirka,
       height: vyska,
       title: titulek,
-      scales: { x: { time: false, distr: logX ? 3 : 1 }, y: { auto: true }, y2: { auto: true } },
+      scales: { x: { time: false, distr: logX ? 3 : 1 }, y: { auto: true, distr: logY ? 3 : 1 }, y2: { auto: true } },
       axes: [
         {
           stroke: text,
@@ -67,7 +67,7 @@ export function Graf({ x, rady, osaX, osaY, jednotkaX = '', logX = false, vyska 
           font: '11px IBM Plex Mono',
           labelFont: '11px IBM Plex Mono',
         },
-        { stroke: text, grid: { stroke: mrizka, width: 1 }, ticks: { stroke: mrizka }, values: (_u, v) => v.map((y) => (y == null || !Number.isFinite(y) ? '' : formatujHodnotu(y, rady.find((r) => r.osa !== 'y2')?.jednotka ?? '', { cislic: 4 }))), size: 76, font: '11px IBM Plex Mono', ...(osaY ? { label: osaY, labelSize: 18, labelFont: '11px IBM Plex Mono' } : {}) },
+        { stroke: text, grid: { stroke: mrizka, width: 1 }, ticks: { stroke: mrizka }, ...(logY ? { splits: (_u: uPlot, _i: number, min: number, max: number) => dekadyLog(min, max) } : {}), values: (_u, v) => v.map((y) => (y == null || !Number.isFinite(y) || (logY && y <= 0) ? '' : formatujHodnotu(y, rady.find((r) => r.osa !== 'y2')?.jednotka ?? '', { cislic: 4 }))), size: 76, font: '11px IBM Plex Mono', ...(osaY ? { label: osaY, labelSize: 18, labelFont: '11px IBM Plex Mono' } : {}) },
         ...(rady.some((r) => r.osa === 'y2') ? [{ scale: 'y2', side: 1, stroke: text, grid: { show: false }, values: (_u: uPlot, v: number[]) => v.map((y) => formatujHodnotu(y, rady.find((r) => r.osa === 'y2')?.jednotka ?? '', { cislic: 3 })), size: 70, font: '11px IBM Plex Mono', label: osaY2 } as uPlot.Axis] : []),
       ],
       legend: { show: true, live: true },
@@ -95,7 +95,7 @@ export function Graf({ x, rady, osaX, osaY, jednotkaX = '', logX = false, vyska 
         ],
       },
     };
-    const p = new uPlot(opts, [xd, ...rady.map((r) => r.y)] as uPlot.AlignedData, el.current);
+    const p = new uPlot(opts, [xd, ...rady.map((r) => (logY && r.osa !== 'y2' ? r.y.map((v) => (v != null && v > 0 ? v : null)) : r.y))] as uPlot.AlignedData, el.current);
     if (napoveda) el.current.setAttribute('data-bez-kurzoru', '');
     plot.current = p;
     const ro = new ResizeObserver(() => {
@@ -106,7 +106,7 @@ export function Graf({ x, rady, osaX, osaY, jednotkaX = '', logX = false, vyska 
       ro.disconnect();
       p.destroy();
     };
-  }, [x, rady, osaX, osaY, jednotkaX, logX, vyska, titulek, osaY2, napoveda]);
+  }, [x, rady, osaX, osaY, jednotkaX, logX, logY, vyska, titulek, osaY2, napoveda]);
 
   useEffect(() => {
     const p = plot.current;

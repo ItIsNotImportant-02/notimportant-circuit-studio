@@ -107,6 +107,7 @@ export const schemaObvodu = z.object({
     napajeni: z.record(z.string(), z.string()).optional(),
   }),
   pristroje: z.array(z.object({ id: z.string(), typ: z.enum(['multimetr', 'osciloskop', 'generator', 'zdroj_lab', 'bode', 'wattmetr', 'logicky_analyzator']), ref: z.string().optional(), nastaveni: z.record(z.string(), z.unknown()) })).optional(),
+  grafy: z.object({ dc: z.object({ x: z.string(), y: z.array(z.string()), logY: z.boolean().optional() }).optional() }).optional(),
   upraveno: z.string().optional(),
 });
 
